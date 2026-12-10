@@ -142,19 +142,38 @@ export function decodeTrack(hash) {
 function xml(t) {
   return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
-// track : la trace (trk) en plus des waypoints, par défaut dès deux points (un point seul n'est pas une trace)
-export function toGPX(name, points, track = points.length > 1) {
+// Repère tracé autour d'un point seul : cercle de r mètres et croix dont le centre est le point exact. Whympr (et
+// d'autres applis de trace) n'affichent pas un waypoint seul, une trace vide reste invisible : le repère, lui, se voit.
+export function targetPath(p, r = 25) {
+  const dLat = r / 111320,
+    dLon = r / (111320 * Math.cos((p.lat * Math.PI) / 180)),
+    at = (n, e) => ({ lat: p.lat + n * dLat, lon: p.lon + e * dLon }),
+    ring = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i * Math.PI) / 12; // du nord, dans le sens des aiguilles d'une montre
+    ring.push(at(Math.cos(a), Math.sin(a)));
+  }
+  return [at(0, 0), ...ring, at(0, 0), at(-1, 0), at(0, 0), at(0, 1), at(0, 0), at(0, -1), at(0, 0)];
+}
+// Waypoints, puis la trace : la suite des points dès deux points, le repère tracé (targetPath) pour un point seul.
+// track = false : waypoints seuls.
+export function toGPX(name, points, track = true) {
   const n = name || 'Suivi ESAM',
     w = points.map(
       (p, i) =>
         `  <wpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time><name>${xml(
-          i + 1 + (p.label ? ` · ${p.label}` : '')
+          points.length === 1 && !p.label ? n : i + 1 + (p.label ? ` · ${p.label}` : '')
         )}</name></wpt>`
     ),
-    tp = points.map(
-      (p) => `      <trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
-    );
-  const trk = track ? `  <trk><name>${xml(n)}</name><trkseg>\n${tp.join('\n')}\n    </trkseg></trk>\n` : '';
+    tp =
+      points.length === 1
+        ? targetPath(points[0]).map((q) => `      <trkpt lat="${f6(q.lat)}" lon="${f6(q.lon)}"></trkpt>`)
+        : points.map(
+            (p) =>
+              `      <trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
+          );
+  const trk =
+    track && points.length ? `  <trk><name>${xml(n)}</name><trkseg>\n${tp.join('\n')}\n    </trkseg></trk>\n` : '';
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GPS ESAM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata><name>${xml(n)}</name></metadata>\n${w.join('\n')}${w.length ? '\n' : ''}${trk}</gpx>\n`
