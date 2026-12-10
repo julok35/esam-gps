@@ -16,6 +16,7 @@ import {
   isDup,
   placePoint
 } from '../js/track.js';
+import { distM } from '../js/parser.js';
 
 const H = 3600000;
 // chien perdu : collier le matin, nouveau signalement le soir 1,5 km plus au nord-est, puis le lendemain
@@ -232,14 +233,24 @@ test('photo dont le signalement est déjà au suivi sans clé : elle l’adopte,
   assert.equal(r2.pts.length, 1);
 });
 
-test('GPX : un point seul part en waypoint sans trace, deux points avec la trace', () => {
+test('GPX : un point seul part en waypoint et en repère tracé (cercle et croix centrés sur le point)', () => {
   const one = toGPX('Point ESAM', [{ lat: 45.1, lon: 5.9, t: 0, label: '' }]);
   assert.match(one, /<wpt lat="45\.100000" lon="5\.900000">/);
-  assert.doesNotMatch(one, /<trk>/);
-  assert.equal(parseGPX(one).points.length, 1);
+  assert.match(one, /<trk><name>Point ESAM<\/name><trkseg>/);
+  const tp = [...one.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)">/g)].map((m) => ({ lat: +m[1], lon: +m[2] }));
+  assert.ok(tp.length > 20);
+  assert.deepEqual(tp[0], { lat: 45.1, lon: 5.9 });
+  assert.deepEqual(tp[tp.length - 1], { lat: 45.1, lon: 5.9 });
+  for (const q of tp) assert.ok(distM(q, { lat: 45.1, lon: 5.9 }) < 26, `${q.lat},${q.lon}`);
+  const far = Math.max(...tp.map((q) => distM(q, { lat: 45.1, lon: 5.9 })));
+  assert.ok(far > 24, String(far));
+  // relu par l'appli : le waypoint, pas les points du repère
+  const back = parseGPX(one);
+  assert.equal(back.points.length, 1);
+  assert.equal(back.points[0].lat, 45.1);
   const two = toGPX('Suivi', [
     { lat: 45.1, lon: 5.9, t: 0, label: '' },
     { lat: 45.2, lon: 6, t: 3600000, label: '' }
   ]);
-  assert.match(two, /<trk><name>Suivi<\/name><trkseg>/);
+  assert.equal((two.match(/<trkpt /g) || []).length, 2);
 });
