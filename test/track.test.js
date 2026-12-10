@@ -231,3 +231,15 @@ test('photo dont le signalement est déjà au suivi sans clé : elle l’adopte,
   assert.equal(r2.how, 'moved');
   assert.equal(r2.pts.length, 1);
 });
+
+test('GPX : un point seul part en waypoint sans trace, deux points avec la trace', () => {
+  const one = toGPX('Point ESAM', [{ lat: 45.1, lon: 5.9, t: 0, label: '' }]);
+  assert.match(one, /<wpt lat="45\.100000" lon="5\.900000">/);
+  assert.doesNotMatch(one, /<trk>/);
+  assert.equal(parseGPX(one).points.length, 1);
+  const two = toGPX('Suivi', [
+    { lat: 45.1, lon: 5.9, t: 0, label: '' },
+    { lat: 45.2, lon: 6, t: 3600000, label: '' }
+  ]);
+  assert.match(two, /<trk><name>Suivi<\/name><trkseg>/);
+});

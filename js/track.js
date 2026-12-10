@@ -3,7 +3,7 @@
 import { distM, bearing } from './parser.js';
 import { fmtDist, fmtWhen, CARD, f6, $, esc, copy, openTile } from './util.js';
 import { setTrack, fitTrack, probe } from './map.js';
-import { shareText } from './share.js';
+import { shareText, shareFile, gpxSaid } from './share.js';
 import { altitudes, fmtAlt, fmtDelta } from './place.js';
 import { samplePath, pointAlts, climbs, slope, profileSvg } from './profile.js';
 
@@ -142,7 +142,8 @@ export function decodeTrack(hash) {
 function xml(t) {
   return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
-export function toGPX(name, points) {
+// track : la trace (trk) en plus des waypoints, par défaut dès deux points (un point seul n'est pas une trace)
+export function toGPX(name, points, track = points.length > 1) {
   const n = name || 'Suivi ESAM',
     w = points.map(
       (p, i) =>
@@ -153,11 +154,10 @@ export function toGPX(name, points) {
     tp = points.map(
       (p) => `      <trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
     );
+  const trk = track ? `  <trk><name>${xml(n)}</name><trkseg>\n${tp.join('\n')}\n    </trkseg></trk>\n` : '';
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GPS ESAM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
-    `  <metadata><name>${xml(n)}</name></metadata>\n${w.join('\n')}${w.length ? '\n' : ''}  <trk><name>${xml(
-      n
-    )}</name><trkseg>\n${tp.join('\n')}\n    </trkseg></trk>\n</gpx>\n`
+    `  <metadata><name>${xml(n)}</name></metadata>\n${w.join('\n')}${w.length ? '\n' : ''}${trk}</gpx>\n`
   );
 }
 export function parseGPX(text) {
@@ -630,24 +630,9 @@ export function initTrack(onChange) {
   });
   $('trackGpx').addEventListener('click', () => {
     const n = (trackName() || 'suivi').replace(/[^\w\u00C0-\u017F-]+/g, '_');
-    const blob = new Blob([toGPX(trackName(), loadTrack())], { type: 'application/gpx+xml' });
-    let file;
-    try {
-      file = new File([blob], `suivi-${n}.gpx`, { type: 'application/gpx+xml' });
-    } catch (e) {}
-    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))
-      navigator.share({ title: 'Suivi ESAM', files: [file] }).catch(() => {});
-    else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `suivi-${n}.gpx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-      }, 10000);
-    }
+    shareFile(toGPX(trackName(), loadTrack()), `suivi-${n}.gpx`, (how) => {
+      if (how !== 'cancel') trackSay(gpxSaid(how));
+    });
   });
   $('trackFile').addEventListener('change', (e) => {
     const f = e.target.files[0];

@@ -2,8 +2,10 @@
 import { $, f6, copy, state } from './util.js';
 import { toDMM } from './parser.js';
 import { placeText } from './place.js';
+import { toGPX } from './track.js';
 
 let qrMode = 'app',
+  gpxHow = '',
   sentFor = ''; // point (« lat,lon ») dont la transmission est affichée sous les boutons
 
 function appUrl(c) {
@@ -37,9 +39,12 @@ function sent(how) {
       ? `${t} · WhatsApp ouvert avec le message : choisissez la conversation et envoyez.`
       : how === 'copied'
         ? `${t} · Message copié : collez-le dans la conversation.`
-        : `${t} · Point partagé.`;
+        : how === 'gpx'
+          ? `${t} · ${gpxSaid(gpxHow)}.`
+          : `${t} · Point partagé.`;
   $('shareDone').hidden = false;
-  $('shareSum').textContent = how === 'wa' ? `WhatsApp ${t}` : how === 'copied' ? `copié ${t}` : `partagé ${t}`;
+  $('shareSum').textContent =
+    how === 'wa' ? `WhatsApp ${t}` : how === 'copied' ? `copié ${t}` : how === 'gpx' ? `GPX ${t}` : `partagé ${t}`;
 }
 function unsent() {
   if (sentFor === keyOf(state.current)) return;
@@ -95,6 +100,45 @@ export function shareText(text, btn, o) {
   else copied();
 }
 
+// Fichier GPX (Whympr, applis de carte) : partage natif du fichier, sinon téléchargement. Un partage refusé par le
+// téléphone (Chrome sur Android refuse les .gpx, certains navigateurs refusent tout fichier) bascule sur le
+// téléchargement au lieu de ne rien faire. done(how) : 'shared', 'downloaded' ou 'cancel' (partage fermé).
+export function shareFile(text, name, done) {
+  const type = 'application/gpx+xml';
+  let file = null,
+    can = false;
+  try {
+    file = new File([text], name, { type });
+    can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch (e) {}
+  const download = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    done('downloaded');
+  };
+  if (!can) {
+    download();
+    return;
+  }
+  navigator.share({ files: [file], title: name }).then(
+    () => done('shared'),
+    (e) => {
+      if (e && e.name === 'AbortError') done('cancel');
+      else download();
+    }
+  );
+}
+export function gpxSaid(how) {
+  return how === 'shared'
+    ? 'Fichier GPX partagé'
+    : 'Fichier GPX enregistré dans les téléchargements : ouvrez-le, puis choisissez Whympr';
+}
+
 // onUse : appelé quand le point est partagé (pour l'historique)
 export function initShare(onUse) {
   $('qrBtn').addEventListener('click', () => {
@@ -124,6 +168,21 @@ export function initShare(onUse) {
     onUse();
     window.open(`https://wa.me/?text=${encodeURIComponent(message(state.current))}`, '_blank', 'noopener');
     sent('wa');
+  });
+  // Fichier GPX du point seul (un waypoint) : à ouvrir dans Whympr
+  $('gpxBtn').addEventListener('click', () => {
+    const c = state.current;
+    if (!c) return;
+    onUse();
+    const d = new Date(),
+      z = (n) => String(n).padStart(2, '0'),
+      when = `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`,
+      file = `point-esam-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.gpx`;
+    shareFile(toGPX(`Point ESAM ${when}`, [{ lat: c.lat, lon: c.lon, t: d.getTime(), label: '' }]), file, (how) => {
+      if (how === 'cancel') return;
+      gpxHow = how;
+      sent('gpx');
+    });
   });
   $('copyMsg').addEventListener('click', () => {
     if (state.current) {
