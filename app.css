@@ -496,3 +496,4 @@ small { font-size: var(--fs-sm); }
 .fix-pm .btn { min-height: 56px; padding: 0; }
 .fix-pm svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .fix-pm .fix-nav svg { width: 22px; height: 22px; }
+.gpx-btn { margin-top: 6px; }
