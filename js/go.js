@@ -1,4 +1,4 @@
-/* Aller sur place : contrôle du point, liens AirOps, itinéraire Google Maps et autre appli GPS (sans DOM, testé sous Node).
+/* Aller sur place : contrôle du point, liens AirOps, itinéraire Google Maps, Cartes IGN et autre appli GPS (sans DOM, testé sous Node).
    AirOps (carte MapLibre) ne lit que #zoom/lat/lon dans l'URL : aucun paramètre ne pose de repère. Le repère se pose par
    sa recherche ; l'appli copie donc les coordonnées avant d'ouvrir la carte, l'utilisateur n'a plus qu'à les coller. */
 
@@ -45,6 +45,11 @@ export function airopsUrl(lat, lon) {
 // Itinéraire en voiture, sans départ : Google Maps part de la position actuelle du téléphone
 export function routeUrl(lat, lon) {
   return `https://www.google.com/maps/dir/?api=1&destination=${n6(lat)},${n6(lon)}&travelmode=driving`;
+}
+// Appli Cartes IGN : lien qu'elle ouvre elle-même (App Link Android, lien universel iOS), centré sur le point avec un
+// repère et son nom. Elle n'accepte en partage que des fichiers : un texte partagé vers elle l'ouvre sans le point.
+export function ignUrl(lat, lon) {
+  return `https://cartes-ign.ign.fr?lng=${n6(lon)}&lat=${n6(lat)}&z=15&titre=Point%20ESAM`;
 }
 // Lien geo: (Android) : propose OsmAnd, Waze, Organic Maps... avec un repère nommé
 export function geoUrl(lat, lon) {

@@ -1,6 +1,6 @@
 /* GPS ESAM : point d'entrée. Lecture du texte, affichage du résultat, liens, événements. */
 import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile } from './util.js';
-import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl } from './go.js';
+import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
 import { parse, toDMM, toDMS, toUTM } from './parser.js';
 import { initMap, updateMap, startGeo } from './map.js';
 import { initShare, drawQR, shareText } from './share.js';
@@ -300,6 +300,7 @@ function render() {
 
   // ouvrir le point dans d'autres cartes
   $('links').innerHTML =
+    `<a class="wide" target="_blank" rel="noopener" href="${ignUrl(c.lat, c.lon)}">Appli Cartes IGN</a>` +
     `<a target="_blank" rel="noopener" href="https://cartes.gouv.fr/explorer-les-cartes/?c=${lo},${
       la
     }&z=16&permalink=yes">cartes.gouv.fr</a>` +

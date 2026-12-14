@@ -3,6 +3,7 @@ import { $, f6, copy, state } from './util.js';
 import { toDMM } from './parser.js';
 import { placeText } from './place.js';
 import { toGPX } from './track.js';
+import { ignUrl } from './go.js';
 
 let qrMode = 'app',
   gpxHow = '',
@@ -18,7 +19,7 @@ function message(c) {
   const p = placeText(c);
   return `Point ESAM\n${f6(c.lat)}, ${f6(c.lon)}\nDMM : ${toDMM(c.lat, true)} ${toDMM(c.lon, false)}${
     p ? `\n${p}` : ''
-  }\nCarte : ${mapsUrl(c)}\nAppli GPS ESAM : ${appUrl(c)}`;
+  }\nCarte : ${mapsUrl(c)}\nCartes IGN : ${ignUrl(c.lat, c.lon)}\nAppli GPS ESAM : ${appUrl(c)}`;
 }
 
 // Transmission faite : dite en clair sous les boutons et dans le résumé de la tuile repliée. Effacée dès qu'un autre
