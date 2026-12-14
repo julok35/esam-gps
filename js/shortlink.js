@@ -1,6 +1,6 @@
 /* Liens courts Google Maps (maps.app.goo.gl) : lus par le relais relais/worker.js, qui suit leurs redirections (une page
    web ne le peut pas). Le lien court est remplacé, dans le texte, par le lien complet ou la position renvoyés. */
-import { parse } from './parser.js';
+import { parse, mapsPlace } from './parser.js';
 
 // Adresse du relais une fois installé (README, « Relais des liens courts »), sans paramètre. Vide : pas de relais,
 // l'appli explique comment copier les coordonnées depuis Google Maps. Son origine doit figurer dans le connect-src
@@ -9,7 +9,8 @@ export const RELAY = 'https://esam-gps-relais.esam-gps.workers.dev/';
 const WAIT_MS = 10000;
 
 /**
- * Texte qui remplace le lien court : « lat, lon » ou le lien complet, lisible par parse().
+ * Texte qui remplace le lien court : « lat, lon » ou le lien complet, lisible par parse() (position, ou lieu désigné
+ * par son nom, voir mapsPlace).
  * @param {{ url?: string, lat?: number, lon?: number }} d réponse du relais
  * @returns {string | null}
  */
@@ -17,7 +18,8 @@ export function relayText(d) {
   if (!d) return null;
   if (typeof d.lat === 'number' && typeof d.lon === 'number' && Math.abs(d.lat) <= 90 && Math.abs(d.lon) <= 180)
     return `${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}`;
-  if (typeof d.url === 'string' && /^https:\/\/\S+$/.test(d.url) && parse(d.url).ok) return d.url;
+  // lien complet : avec une position, ou d'un lieu désigné par son nom (son adresse est cherchée ensuite)
+  if (typeof d.url === 'string' && /^https:\/\/\S+$/.test(d.url) && (parse(d.url).ok || mapsPlace(d.url))) return d.url;
   return null;
 }
 

@@ -124,9 +124,25 @@ test('relais : autres chemins à coordonnées reconnus, lieu nommé non', async 
     [named]: { to: `https://www.google.com/sorry/index?continue=${encodeURIComponent(named)}` }
   });
   const r = await ask(SHORT);
-  assert.equal(r.status, 502);
-  assert.match(r.body.error, /lieu désigné par son nom/);
+  // lieu nommé bloqué par Google : le lien sans position est renvoyé, l'appli cherchera l'adresse du lieu
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { url: named });
   assert.deepEqual(asked, [SHORT, named]); // la page /sorry/ n'est pas demandée
+});
+
+// Cas réel du 14/12/2026 : partage d'un lieu dans l'appli Google Maps (?g_st=ac), page bloquée depuis Cloudflare
+test('relais : lieu partagé depuis l\u2019appli Google Maps, lien renvoyé avec nom et adresse', async () => {
+  const named =
+    'https://www.google.com/maps/place/Auberge+de+Cl%C3%A9ment,+80+route+du+Grand-Serre,+26350+Valherbasse/data=!4m2!3m1!1s0x478acb6ab8d8a559:0xda7ecaf359f20174!18m1!1e1?entry=gps&coh=192189&skid=80f18c55&g_st=ac';
+  fakeGoogle({ [SHORT]: { to: named } });
+  globalThis.fetch = ((f) => async (u, o) => (String(u) === named ? new Response('', { status: 429 }) : f(u, o)))(
+    globalThis.fetch
+  );
+  const r = await ask(SHORT);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { url: named });
+  assert.equal(relayText(r.body), named);
+  assert.equal(parse(named).place, 'Auberge de Clément, 80 route du Grand-Serre, 26350 Valherbasse');
 });
 
 test('relais : contrôle anti-robot de Google dit clairement', async () => {
@@ -158,12 +174,13 @@ test('relais : réponse lisible par l’appli seulement', async () => {
   assert.equal(pre.headers.get('Access-Control-Allow-Origin'), APP);
 });
 
-test('relais : Google ne donne rien', async () => {
+test('relais : page sans position', async () => {
   const named = 'https://www.google.com/maps/place/Inconnu';
   fakeGoogle({ [SHORT]: { to: named }, [named]: { page: '<html></html>' } });
   const r = await ask(SHORT);
-  assert.equal(r.status, 502);
-  assert.match(r.body.error, /aucune position/);
+  // page lue mais sans position : le lien est renvoyé, l'appli cherche l'adresse du lieu
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { url: named });
 });
 
 test('appli : réponse du relais vérifiée avant de remplacer le lien', () => {
@@ -172,7 +189,16 @@ test('appli : réponse du relais vérifiée avant de remplacer le lien', () => {
     relayText({ url: 'https://www.google.com/maps?q=45.271283,5.9342' }),
     'https://www.google.com/maps?q=45.271283,5.9342'
   );
-  assert.equal(relayText({ url: 'https://www.google.com/maps/place/Refuge' }), null); // rien à lire
+  // lieu désigné par son nom : gardé, son adresse sera cherchée
+  assert.equal(
+    relayText({ url: 'https://www.google.com/maps/place/Refuge' }),
+    'https://www.google.com/maps/place/Refuge'
+  );
+  assert.equal(
+    relayText({ url: 'https://www.google.com/maps/@45.1,5.2,14z' }),
+    'https://www.google.com/maps/@45.1,5.2,14z'
+  );
+  assert.equal(relayText({ url: 'https://exemple.fr/' }), null); // rien à lire
   assert.equal(relayText({ url: 'javascript:alert(1)' }), null);
   assert.equal(relayText({ lat: 200, lon: 5 }), null);
   assert.equal(relayText({ error: 'x' }), null);
