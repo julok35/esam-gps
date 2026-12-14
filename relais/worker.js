@@ -1,8 +1,8 @@
 /* Relais des liens courts Google Maps (maps.app.goo.gl, goo.gl/maps) pour GPS ESAM : Cloudflare Worker, fichier unique.
    Un lien court ne contient pas la position : il faut suivre ses redirections, ce qu'une page web ne peut pas faire
    (Google n'autorise pas les requêtes d'autres sites). Ce relais les suit et renvoie le lien complet, que l'appli lit
-   comme un lien collé ; quand ce lien complet ne porte pas de position (lieu désigné par son nom), il lit la position
-   dans la page Google Maps et la renvoie aussi.
+   comme un lien collé ; quand ce lien complet ne porte pas de position (lieu désigné par son nom), il essaie de lire
+   la position dans la page Google Maps, ce que le contrôle anti-robot de Google empêche le plus souvent (BLOCKED).
 
    GET /?u=<lien court>  ->  200 { url, lat?, lon? }  |  400 / 502 { error }
    Seuls les liens courts Google Maps sont suivis (pas un relais ouvert), seules les pages de GPS ESAM peuvent lire la
@@ -13,8 +13,16 @@ const ORIGINS = ['https://julok35.github.io', 'http://localhost:8765'];
 const SHORT = /^https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+)(?:\?[\w=&.%-]*)?$/;
 // hôtes que le relais accepte de suivre : Google et sa page de consentement aux cookies (Europe)
 const FOLLOW = /^(?:maps\.app\.goo\.gl|goo\.gl|(?:www\.|maps\.)?google\.[a-z.]+|consent\.google\.[a-z.]+)$/;
-// lien complet qui porte déjà une position : repère, recherche par coordonnées, ou centre de la carte
-const HAS_POS = /!3d-?\d|[?&](?:q|query|ll|destination|daddr)=(?:loc:)?-?\d+\.\d+(?:,|%2C)|\/@-?\d+\.\d+,-?\d+\.\d+/i;
+// Lien complet qui porte déjà une position, lue ensuite par l'appli (mapsPin, js/parser.js) : repère (!3d…!4d…),
+// paramètre q / query / ll / destination / daddr, chemin /maps/search/, /maps/place/ ou /maps/dir/ suivi de
+// « lat,lon » (« lat,+lon » dans le partage de l'appli Google Maps), ou centre de la carte (/@lat,lon). Un lieu
+// désigné par son nom (/maps/search/Mairie+de+Biviers/) n'en porte pas.
+const HAS_POS =
+  /!3d-?\d|[?&](?:q|query|ll|destination|daddr)=(?:loc:)?-?\d+\.\d+(?:,|%2C)|\/@-?\d+\.\d+,-?\d+\.\d+|\/maps\/(?:search|place|dir)\/+-?\d+\.\d+,(?:\+|%20|%2B)?-?\d+\.\d+/i;
+// Contrôle anti-robot de Google (/sorry/, réponse 429) : depuis les adresses de Cloudflare, Google le déclenche pour
+// toute page Maps. Seuls les liens qui portent la position dans leurs redirections peuvent donc être lus.
+const BLOCKED = 'Google bloque le relais (contrôle anti-robot)';
+const NAMED = 'lieu désigné par son nom, sans coordonnées dans le lien : Google bloque la lecture de sa page';
 const HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
@@ -54,10 +62,12 @@ async function resolve(short) {
       if (/^consent\./.test(next.hostname) && next.searchParams.get('continue'))
         next = new URL(next.searchParams.get('continue'));
       if (next.protocol !== 'https:' || !FOLLOW.test(next.hostname)) throw new Error('redirection inattendue');
+      if (/^\/sorry\//.test(next.pathname)) throw new Error(url === short ? BLOCKED : NAMED);
       url = next.href;
       if (HAS_POS.test(url)) return { url };
       continue;
     }
+    if (r.status === 429) throw new Error(url === short ? BLOCKED : NAMED);
     if (!r.ok) throw new Error(`Google a répondu ${r.status}`);
     if (HAS_POS.test(url)) return { url };
     const pos = posInPage((await r.text()).slice(0, 3000000));

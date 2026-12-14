@@ -72,6 +72,55 @@ test('relais : état initial de la carte (longitude avant latitude)', async () =
   assert.equal(r.body.lon, 5.9342);
 });
 
+test('relais : partage de l\u2019appli Google Maps (/maps/search/lat,+lon), page non téléchargée', async () => {
+  const full =
+    'https://www.google.com/maps/search/45.223486,+5.130588/data=!18m1!1e1?entry=tts&g_ep=EgoyMDI2MTIxMA&skid=abc';
+  const asked = fakeGoogle({
+    [SHORT]: { to: full },
+    [full]: { to: `https://www.google.com/sorry/index?continue=${encodeURIComponent(full)}` }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.url, full);
+  assert.deepEqual(asked, [SHORT]);
+  const p = parse(relayText(r.body));
+  assert.ok(p.ok);
+  assert.equal(p.best.lat.toFixed(6), '45.223486');
+  assert.equal(p.best.lon.toFixed(6), '5.130588');
+});
+
+test('relais : autres chemins à coordonnées reconnus, lieu nommé non', async () => {
+  for (const full of [
+    'https://www.google.com/maps/place/45.223486,5.130588/data=!4m2',
+    'https://www.google.com/maps/dir//45.223486,5.130588/data=!4m2',
+    'https://www.google.com/maps/search/45.223486,%2B5.130588'
+  ]) {
+    const asked = fakeGoogle({ [SHORT]: { to: full } });
+    const r = await ask(SHORT);
+    assert.equal(r.body.url, full, full);
+    assert.equal(asked.length, 1, full);
+  }
+  const named = 'https://www.google.com/maps/search/Mairie+de+Biviers/data=!4m2';
+  const asked = fakeGoogle({
+    [SHORT]: { to: named },
+    [named]: { to: `https://www.google.com/sorry/index?continue=${encodeURIComponent(named)}` }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 502);
+  assert.match(r.body.error, /lieu désigné par son nom/);
+  assert.deepEqual(asked, [SHORT, named]); // la page /sorry/ n'est pas demandée
+});
+
+test('relais : contrôle anti-robot de Google dit clairement', async () => {
+  fakeGoogle({ [SHORT]: { to: 'https://www.google.com/sorry/index?continue=https%3A%2F%2Fmaps.app.goo.gl%2Fx' } });
+  let r = await ask(SHORT);
+  assert.equal(r.status, 502);
+  assert.equal(r.body.error, 'Google bloque le relais (contrôle anti-robot)');
+  globalThis.fetch = async () => new Response('', { status: 429 });
+  r = await ask(SHORT);
+  assert.equal(r.body.error, 'Google bloque le relais (contrôle anti-robot)');
+});
+
 test('relais : pas un relais ouvert', async () => {
   fakeGoogle({});
   for (const u of ['https://exemple.fr/x', 'https://goo.gl/abc', 'http://maps.app.goo.gl/abc', 'maps.app.goo.gl/abc'])

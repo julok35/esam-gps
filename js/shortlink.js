@@ -5,7 +5,7 @@ import { parse } from './parser.js';
 // Adresse du relais une fois installé (README, « Relais des liens courts »), sans paramètre. Vide : pas de relais,
 // l'appli explique comment copier les coordonnées depuis Google Maps. Son origine doit figurer dans le connect-src
 // de la Content-Security-Policy de index.html (vérifié par test/shortlink.test.js).
-export const RELAY = '';
+export const RELAY = 'https://esam-gps-relais.esam-gps.workers.dev/';
 const WAIT_MS = 10000;
 
 /**
