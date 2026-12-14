@@ -89,6 +89,24 @@ test('relais : partage de l\u2019appli Google Maps (/maps/search/lat,+lon), page
   assert.equal(p.best.lon.toFixed(6), '5.130588');
 });
 
+// Cas réel du 14/12/2026 (« Repère placé ») : Google redirige parfois vers son domaine national, google.fr
+test('relais : redirection vers www.google.fr, page non téléchargée', async () => {
+  const full =
+    'https://www.google.fr/maps/search/45.242088,+5.784632/data=!18m1!1e1?entry=tts&g_ep=EgoyMDI2MTIwOS4wIPu8ASoASAFQAw%3D%3D&skid=8d571452-613f-4a0e-81b2-a630750cd83b';
+  const asked = fakeGoogle({
+    [SHORT]: { to: full },
+    [full]: { to: `https://www.google.fr/sorry/index?continue=${encodeURIComponent(full)}` }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.url, full);
+  assert.deepEqual(asked, [SHORT]);
+  const p = parse(relayText(r.body));
+  assert.ok(p.ok);
+  assert.equal(p.best.lat.toFixed(6), '45.242088');
+  assert.equal(p.best.lon.toFixed(6), '5.784632');
+});
+
 test('relais : autres chemins à coordonnées reconnus, lieu nommé non', async () => {
   for (const full of [
     'https://www.google.com/maps/place/45.223486,5.130588/data=!4m2',
