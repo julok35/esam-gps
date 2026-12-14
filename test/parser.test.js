@@ -49,6 +49,7 @@ const CASES = [
     true
   ],
   ['lien Google Maps /search/', 'https://www.google.com/maps/search/45.271283,+5.934200?entry=tts', 'DD', true],
+  ['lien Google Maps /search/, + encodé', 'https://www.google.com/maps/search/45.271283,%2B5.934200', 'DD', true],
   ['lien Google Maps itinéraire', 'https://www.google.com/maps/dir//45.271283,5.934200/@45.20,5.80,12z', 'DD', true],
   ['lien Cartes IGN (longitude d\u2019abord)', 'https://cartes-ign.ign.fr?lng=5.934200&lat=45.271283&z=15', 'DD', true],
   ['DMM sans symboles', 'N45 16.277 E5 56.052', 'DMM', true],

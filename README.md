@@ -147,11 +147,13 @@ Un lien court Google Maps ne contient pas la position : il faut suivre ses redir
 
 Installation, une fois :
 
-1. Sur https://dash.cloudflare.com (compte gratuit), Workers et Pages, Créer, Worker « Hello World », nommé par exemple `esam-gps-relais`, puis Déployer.
+1. Sur https://dash.cloudflare.com (compte gratuit), Workers et Pages, Créer, Worker « Hello World », nommé par exemple `esam-gps-relais`, puis Déployer. Le tableau de bord attribue de lui-même un sous-domaine `workers.dev` tiré du nom du compte (souvent le nom de la personne) : le changer dans les réglages du compte Workers (ici `esam-gps`).
 2. Modifier le code, remplacer tout le contenu par celui de `relais/worker.js`, Déployer. L'adresse est de la forme `https://esam-gps-relais.<sous-domaine>.workers.dev/`.
 3. Dans l'appli : cette adresse dans `RELAY` de `js/shortlink.js`, et son origine (sans le `/` final) ajoutée au `connect-src` de la Content-Security-Policy de `index.html` (un test le vérifie), puis nouvelle version (`V` de `sw.js` et `VERSION` de `js/util.js`).
 
-Vérification : `https://esam-gps-relais.<sous-domaine>.workers.dev/?u=<lien court>` doit répondre `{"url": "https://www.google.com/maps/..."}` (ou `lat` et `lon`). Google change parfois ses pages : si les liens courts ne se lisent plus, c'est là qu'il faut regarder (`posInPage`, `HAS_POS`) ; l'appli retombe alors sur l'explication pour copier les coordonnées.
+Relais en service : `https://esam-gps-relais.esam-gps.workers.dev/` (Worker `esam-gps-relais`, plan Free). Après une modification de `relais/worker.js`, recopier le fichier dans l'éditeur du Worker (tout sélectionner, coller) et Déployer : le relais ne suit pas le dépôt tout seul.
+
+Vérification : `https://esam-gps-relais.esam-gps.workers.dev/?u=<lien court>` doit répondre `{"url": "https://www.google.com/maps/..."}`. Le relais s'arrête dès qu'une redirection porte la position (`HAS_POS`) : repère `!3d…!4d…`, paramètre `q=` / `query=` / `ll=` / `destination=`, chemin `/maps/search/lat,+lon` (celui du partage de l'appli Google Maps), `/maps/place/lat,lon` ou `/maps/dir//lat,lon`, centre de carte `/@lat,lon`. Il ne télécharge alors aucune page. Pour un lieu désigné par son nom, sans position dans le lien, il faudrait lire la page Google Maps : depuis les adresses de Cloudflare, Google répond par son contrôle anti-robot (`/sorry/`, 429), et le relais renvoie une erreur claire ; l'appli explique alors comment copier les coordonnées depuis Google Maps. Google change parfois ses liens : si les liens courts ne se lisent plus, c'est `HAS_POS` qu'il faut regarder.
 
 ## Licence
 

@@ -472,7 +472,8 @@ function parseUTM(t) {
 const MAPS_URL =
   /https?:\/\/(?:[\w-]+\.)*(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi;
 const SHORT_URL = /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\//i;
-const PAIR = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+// « lat,lon », « lat, lon » ou « lat,+lon » (espace encodé %2B dans certains liens de partage)
+const PAIR = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*\+?(-?\d{1,3}(?:\.\d+)?)\s*$/;
 
 /**
  * Position du repère d'un lien Google Maps complet, ou null.
