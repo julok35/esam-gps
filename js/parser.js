@@ -45,8 +45,9 @@
  * Résultat de parse(). conf : 'check' dès qu'il y a un avertissement ou une autre lecture possible ;
  * norm : texte normalisé ; agree : ajouté par ocr.js (« 5/8 » lectures concordantes) pour une photo.
  * ocr.js modifie aussi best.notes et alts après le vote entre lectures.
- * short : le texte ne contient qu'un lien court Google Maps (maps.app.goo.gl), sans position.
- * @typedef {{ ok: false, empty?: true, short?: true, norm?: string }
+ * short : le texte ne contient qu'un lien court Google Maps (maps.app.goo.gl), sans position ; place : il ne contient
+ * qu'un lien Google Maps de lieu désigné par son nom, sans position (voir mapsPlace), la position est à chercher.
+ * @typedef {{ ok: false, empty?: true, short?: true, place?: string, norm?: string }
  *         | { ok: true, best: Candidate, alts: Candidate[], conf: 'ok'|'check', norm: string, agree?: string }} ParseResult
  */
 
@@ -520,17 +521,50 @@ export function shortLinks(text) {
   return (text.match(MAPS_URL) || []).filter((u) => SHORT_URL.test(u));
 }
 
+/**
+ * Lieu désigné par son nom dans un lien Google Maps sans position (« Nom, adresse, code postal commune »), ou null.
+ * C'est ce que donne le partage d'un lieu (commerce, mairie...) dans l'appli Google Maps, une fois le lien court suivi.
+ * @param {string} url
+ * @returns {string | null}
+ */
+export function mapsPlace(url) {
+  if (mapsPin(url)) return null;
+  let dec = url;
+  try {
+    dec = decodeURIComponent(url.replace(/\+/g, ' '));
+  } catch (e) {}
+  const m = dec.split(/[?#]/)[0].match(/\/maps\/(?:place|search)\/([^/]+)/);
+  let t = m ? m[1] : '';
+  if (!t) {
+    let q = null;
+    try {
+      q = new URL(url).searchParams;
+    } catch (e) {}
+    t = (q && (q.get('q') || q.get('query'))) || '';
+  }
+  t = t.replace(/\s+/g, ' ').trim();
+  return /[A-Za-zÀ-ÿ]{3}/.test(t) ? t : null;
+}
+
 // Texte où chaque lien Google Maps complet (ou à paramètres lat / lng) est remplacé par « lat, lon » ;
-// short : un lien court Google Maps y figure
+// short : un lien court Google Maps y figure ; place : lieu désigné par son nom dans un lien sans position (le lien
+// est alors retiré du texte : ses nombres, identifiants de Google, ne sont pas des coordonnées)
 function mapsLinks(text) {
-  let short = false;
+  let short = false,
+    place = null;
   const out = text.replace(MAPS_URL, (u) => {
     if (SHORT_URL.test(u)) {
       short = true;
       return ' ';
     }
     const p = mapsPin(u);
-    return p ? ` ${p.lat}, ${p.lon} ` : u;
+    if (p) return ` ${p.lat}, ${p.lon} `;
+    const n = mapsPlace(u);
+    if (n) {
+      place = place || n;
+      return ' ';
+    }
+    return u;
   });
   // autres liens à paramètres lat et lng / lon (Cartes IGN : longitude d'abord) : remis dans l'ordre latitude, longitude
   const fixed = out.replace(/https?:\/\/\S+/gi, (u) => {
@@ -542,7 +576,7 @@ function mapsLinks(text) {
       lo = q && (q.get('lng') || q.get('lon'));
     return la && lo && PAIR.test(`${la},${lo}`) ? ` ${la}, ${lo} ` : u;
   });
-  return { text: fixed, short };
+  return { text: fixed, short, place };
 }
 
 /**
@@ -567,7 +601,12 @@ export function parse(text) {
       }
   });
   cands = cands.filter((c) => Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180 && !(c.lat === 0 && c.lon === 0));
-  if (!cands.length) return links.short ? { ok: false, short: true, norm: t } : { ok: false, norm: t };
+  if (!cands.length)
+    return links.short
+      ? { ok: false, short: true, norm: t }
+      : links.place
+        ? { ok: false, place: links.place, norm: t }
+        : { ok: false, norm: t };
   cands.sort((a, b) => b.score - a.score);
   const best = cands[0];
   const alts = [];

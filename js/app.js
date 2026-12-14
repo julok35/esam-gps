@@ -3,6 +3,7 @@ import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile } 
 import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
 import { parse, toDMM, toDMS, toUTM, shortLinks } from './parser.js';
 import { RELAY, expandShort } from './shortlink.js';
+import { geocode, addressNote } from './geocode.js';
 import { initMap, updateMap, startGeo } from './map.js';
 import { initShare, drawQR, shareText } from './share.js';
 import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './history.js';
@@ -188,8 +189,61 @@ function shortHtml() {
       : `Le lien <b>maps.app.goo.gl</b> n\u2019a pas pu être lu (${esc(short.err || 'erreur')}).`;
   return (
     '<div class="status"><span class="pill check">Lien court sans coordonnées</span></div>' +
-    `<p class="flush">${why} Dans Google Maps, ouvrez le lien, puis touchez les coordonnées du repère (barre de recherche ou fiche du point) pour les copier, et collez-les ici. ` +
-    'Ou demandez à l\u2019expéditeur les coordonnées elles-mêmes.</p>'
+    `<p class="flush">${why} ${HOW_COPY}</p>`
+  );
+}
+
+// Comment copier soi-même la position depuis Google Maps (point posé ou lieu désigné par son nom)
+const HOW_COPY =
+  'Dans Google Maps, ouvrez le lien. Pour un lieu (commerce, mairie\u2026), appuyez longuement dessus : un repère se pose. ' +
+  'Touchez alors les coordonnées du repère (en haut, ou dans sa fiche) pour les copier, et collez-les ici. ' +
+  'Ou demandez à l\u2019expéditeur les coordonnées elles-mêmes.';
+
+// ---------- Lieu désigné par son nom ----------
+// Lien Google Maps d'un lieu sans position (partage d'un commerce, d'une mairie...) : son adresse est cherchée une fois
+// (js/geocode.js). Trouvée, elle donne un point « à vérifier », jamais fiable d'office : c'est la position de
+// l'adresse, pas celle du lieu. Le champ garde le lien : le point se retrouve tant que l'adresse trouvée est gardée.
+const spot = { key: '', busy: false, err: '', hit: null };
+// Résultat de parse() d'un lien de lieu, complété par l'adresse trouvée pour ce lieu
+function withSpot(r) {
+  if (!r || r.ok || !r.place || !spot.hit || spot.key !== r.place) return r;
+  const a = spot.hit,
+    p = parse(`${a.lat.toFixed(6)}, ${a.lon.toFixed(6)}`);
+  if (!p.ok) return r;
+  p.best.fmt = 'Adresse';
+  p.best.seg = `${r.place} \u2192 ${a.label}`;
+  p.best.notes.push({ lvl: 'warn', t: addressNote(a) });
+  p.conf = 'check';
+  return p;
+}
+function spotHtml(place) {
+  if (navigator.onLine && place !== spot.key) {
+    spot.key = place;
+    spot.busy = true;
+    spot.err = '';
+    spot.hit = null;
+    geocode(place).then(
+      (a) => {
+        spot.busy = false;
+        spot.hit = a;
+        if (lastParse && lastParse.place === place) update();
+      },
+      (e) => {
+        spot.busy = false;
+        spot.err = e.message;
+        if (lastParse && lastParse.place === place) render();
+      }
+    );
+  }
+  const what = `Le lien désigne un lieu par son nom, sans ses coordonnées : <b>${esc(place)}</b>.`;
+  if (spot.busy && place === spot.key)
+    return `<div class="status"><span class="pill none">Recherche de l\u2019adresse</span></div><p class="flush">${what} Recherche de son adresse\u2026</p>`;
+  const why = !navigator.onLine
+    ? 'Pas de réseau pour chercher son adresse.'
+    : `Son adresse n\u2019a pas été trouvée (${esc(spot.err || 'erreur')}).`;
+  return (
+    '<div class="status"><span class="pill check">Lieu sans coordonnées</span></div>' +
+    `<p class="flush">${what} ${why} ${HOW_COPY}</p>`
   );
 }
 
@@ -213,8 +267,10 @@ function render() {
           ? '<div class="status"><span class="pill none">Saisie en cours</span></div>'
           : r && r.short
             ? shortHtml()
-            : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
-              '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
+            : r && r.place
+              ? spotHtml(r.place)
+              : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
+                '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
     $('resSum').textContent =
       r && r.empty
         ? r.why
@@ -226,7 +282,9 @@ function render() {
           ? ''
           : r && r.short && short.busy
             ? 'lecture du lien'
-            : 'aucune coordonnée';
+            : r && r.place && spot.busy
+              ? 'recherche de l\u2019adresse'
+              : 'aucune coordonnée';
     $('eqCard').hidden = true;
     $('shareCard').hidden = true;
     $('pilotCard').hidden = true;
@@ -237,7 +295,11 @@ function render() {
             ? short.busy
               ? 'Lecture du lien court Google Maps'
               : 'Lien court Google Maps : position non lue'
-            : 'Aucune coordonnée trouvée'
+            : r && r.place
+              ? spot.busy
+                ? 'Recherche de l\u2019adresse du lieu'
+                : 'Lieu sans coordonnées : adresse non trouvée'
+              : 'Aucune coordonnée trouvée'
         );
     } else if (r.why) say(r.why);
     setHash('');
@@ -299,6 +361,7 @@ function render() {
     h += `<div class="place" id="place"></div>${goBlock(c, chk)}<div class="trk" id="trk"></div>`;
   } else {
     // douteux : un seul message, dans l'ordre ce qui cloche, ce qui est bloqué, la preuve à comparer, quoi faire
+    const addr = c.fmt === 'Adresse';
     h +=
       `<section class="hold" aria-labelledby="holdT"><h3 class="hold-t" id="holdT" tabindex="-1">${photo ? 'Lecture douteuse' : 'Coordonnées douteuses'} : vérifiez avant tout envoi</h3>${
         notes.length ? `<ul class="notes">${notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''
@@ -314,9 +377,14 @@ function render() {
       )
         .map((x) => `<span class="sl"><i>${x[0]}</i>${esc(x[1])}</span>`)
         .join('')}<small>Soit ${la}, ${lo} en degrés décimaux</small></div></div>` +
-      `<p class="flush">Comparez chiffre par chiffre avec ${
-        photo ? 'la photo' : 'votre source (SMS, message, écran)'
-      }. Corrigez avec les molettes, ou confirmez si tout est identique.</p>${alts}` +
+      // point tiré d'une adresse (lieu désigné par son nom) : rien à comparer chiffre par chiffre, il se vérifie sur la carte
+      `<p class="flush">${
+        addr
+          ? 'Vérifiez sur la carte (tuile « Carte et guidage ») que le point tombe bien sur le lieu. Corrigez avec les molettes, ou confirmez s\u2019il est au bon endroit.'
+          : `Comparez chiffre par chiffre avec ${
+              photo ? 'la photo' : 'votre source (SMS, message, écran)'
+            }. Corrigez avec les molettes, ou confirmez si tout est identique.`
+      }</p>${alts}` +
       // latitude et longitude inversées : remettre dans l'ordre est l'action principale
       `${
         chk.swap
@@ -324,7 +392,7 @@ function render() {
           : ''
       }<div class="row2"><button class="btn${
         chk.swap ? ' sec' : ''
-      }" type="button" data-fix="1">Corriger</button><button class="btn sec" type="button" data-verify="1">Identique : confirmer</button></div></section>`;
+      }" type="button" data-fix="1">Corriger</button><button class="btn sec" type="button" data-verify="1">${addr ? 'Bon endroit : confirmer' : 'Identique : confirmer'}</button></div></section>`;
     if (sh) h += `<div class="seg1">Photo du ${esc(fmtWhen(sh.t))} (${SRC[sh.src]})</div>`;
     h += `<div class="place" id="place"></div>${goBlock(c, chk, 'holdB')}`;
   }
@@ -534,7 +602,7 @@ function eqText(c) {
 function update(verified) {
   chosen = 0;
   // texte retouché après une lecture de photo douteuse : il reste à vérifier
-  lastParse = carryDoubt(lastParse, parse(src.value));
+  lastParse = carryDoubt(lastParse, withSpot(parse(src.value)));
   if (verified && lastParse.ok) {
     lastParse.verified = true;
     lastParse.byHand = 'fix';
@@ -604,8 +672,8 @@ function setNet() {
 }
 window.addEventListener('online', () => {
   setNet();
-  // lien court collé sans réseau : lu dès que le réseau revient
-  if (lastParse && lastParse.short && !short.busy) render();
+  // lien court ou lieu collé sans réseau : lu dès que le réseau revient
+  if (lastParse && ((lastParse.short && !short.busy) || (lastParse.place && !spot.busy))) render();
 });
 window.addEventListener('offline', setNet);
 setNet();
@@ -664,6 +732,7 @@ document.addEventListener('visibilitychange', () => {
 // frappe : courte pause avant un état d'erreur ; texte collé ou déposé : résultat tout de suite
 src.addEventListener('input', (e) => {
   if (short.err) short.link = ''; // lien court non lu : nouvel essai au prochain texte
+  if (spot.err) spot.key = ''; // adresse non trouvée : nouvel essai au prochain texte
   typed(!/^insertFrom(Paste|Drop)/.test(e.inputType || ''));
 });
 // champ quitté : la saisie est posée, le point affiché entre dans l'historique
