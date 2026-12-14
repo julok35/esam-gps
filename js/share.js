@@ -3,6 +3,7 @@ import { $, f6, copy, state } from './util.js';
 import { toDMM } from './parser.js';
 import { placeText } from './place.js';
 import { toGPX } from './track.js';
+import { ignUrl } from './go.js';
 
 let qrMode = 'app',
   gpxHow = '',
@@ -18,7 +19,7 @@ function message(c) {
   const p = placeText(c);
   return `Point ESAM\n${f6(c.lat)}, ${f6(c.lon)}\nDMM : ${toDMM(c.lat, true)} ${toDMM(c.lon, false)}${
     p ? `\n${p}` : ''
-  }\nCarte : ${mapsUrl(c)}\nAppli GPS ESAM : ${appUrl(c)}`;
+  }\nCarte : ${mapsUrl(c)}\nCartes IGN : ${ignUrl(c.lat, c.lon)}\nAppli GPS ESAM : ${appUrl(c)}`;
 }
 
 // Transmission faite : dite en clair sous les boutons et dans le résumé de la tuile repliée. Effacée dès qu'un autre
@@ -103,6 +104,7 @@ export function shareText(text, btn, o) {
 // Fichier GPX (Whympr, applis de carte) : partage natif du fichier, sinon téléchargement. Un partage refusé par le
 // téléphone (Chrome sur Android refuse les .gpx, certains navigateurs refusent tout fichier) bascule sur le
 // téléchargement au lieu de ne rien faire. done(how) : 'shared', 'downloaded' ou 'cancel' (partage fermé).
+// Le message (gpxSaid) ne nomme aucune appli de carte : chacun ouvre le fichier avec la sienne.
 export function shareFile(text, name, done) {
   const type = 'application/gpx+xml';
   let file = null,
@@ -136,7 +138,7 @@ export function shareFile(text, name, done) {
 export function gpxSaid(how) {
   return how === 'shared'
     ? 'Fichier GPX partagé'
-    : 'Fichier GPX enregistré dans les téléchargements : ouvrez-le, puis choisissez Whympr';
+    : 'Fichier GPX téléchargé : touchez « Ouvrir » dans le bandeau du navigateur, puis choisissez votre appli de carte';
 }
 
 // onUse : appelé quand le point est partagé (pour l'historique)
@@ -169,7 +171,7 @@ export function initShare(onUse) {
     window.open(`https://wa.me/?text=${encodeURIComponent(message(state.current))}`, '_blank', 'noopener');
     sent('wa');
   });
-  // Fichier GPX du point seul (un waypoint) : à ouvrir dans Whympr
+  // Fichier GPX du point seul (un waypoint) : à ouvrir dans une appli de carte (Whympr, etc.)
   $('gpxBtn').addEventListener('click', () => {
     const c = state.current;
     if (!c) return;

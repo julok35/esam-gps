@@ -181,6 +181,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 /* « Ouvrir le point dans » : de vrais boutons (comme .btn.sec), la flèche dit qu'une autre appli s'ouvre */
 .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .links a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--hit); padding: 8px 4px; font: 700 var(--fs-md)/1.15 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; text-align: center; color: var(--fg); text-decoration: none; border-radius: var(--r-m); background: var(--surface); border: var(--b-ctl) solid var(--ctl); overflow-wrap: anywhere; }
+.links a.wide { grid-column: 1 / -1; }
 .links a::after { content: "↗"; font: 700 1rem/1 var(--f-body); }
 .hist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .hist button { width: 100%; min-height: var(--hit); text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 4px 10px; flex-wrap: wrap; font: 500 var(--fs-md) var(--f-body); font-variant-numeric: tabular-nums; padding: 8px 10px; border-radius: var(--r-m); border: var(--b-ctl) solid var(--ctl); background: var(--field); color: var(--fg); cursor: pointer; }

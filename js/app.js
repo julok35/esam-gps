@@ -1,7 +1,8 @@
 /* GPS ESAM : point d'entrée. Lecture du texte, affichage du résultat, liens, événements. */
 import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile } from './util.js';
-import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl } from './go.js';
-import { parse, toDMM, toDMS, toUTM } from './parser.js';
+import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
+import { parse, toDMM, toDMS, toUTM, shortLinks } from './parser.js';
+import { RELAY, expandShort } from './shortlink.js';
 import { initMap, updateMap, startGeo } from './map.js';
 import { initShare, drawQR, shareText } from './share.js';
 import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './history.js';
@@ -154,6 +155,44 @@ function warnings(r, c) {
   return l;
 }
 
+// ---------- Lien court Google Maps ----------
+// Lu par le relais (js/shortlink.js) une fois par lien : la réponse remplace le lien dans le champ, qui se relit.
+// Sans relais, sans réseau ou en cas d'échec : explication, et comment copier les coordonnées depuis Google Maps.
+const short = { link: '', busy: false, err: '' };
+function shortHtml() {
+  const link = shortLinks(src.value)[0] || '';
+  if (RELAY && navigator.onLine && link && link !== short.link) {
+    short.link = link;
+    short.busy = true;
+    short.err = '';
+    expandShort(link).then(
+      (t) => {
+        short.busy = false;
+        if (src.value.indexOf(link) < 0) return;
+        src.value = src.value.replace(link, t);
+        typed();
+      },
+      (e) => {
+        short.busy = false;
+        short.err = e.message;
+        if (src.value.indexOf(link) >= 0) render();
+      }
+    );
+  }
+  if (short.busy && link === short.link)
+    return '<div class="status"><span class="pill none">Lecture du lien court</span></div><p class="flush">Le lien <b>maps.app.goo.gl</b> est ouvert par le relais de l\u2019appli pour en tirer la position\u2026</p>';
+  const why = !RELAY
+    ? 'Un lien <b>maps.app.goo.gl</b> ne contient pas la position : il faut l\u2019ouvrir pour la connaître.'
+    : !navigator.onLine
+      ? 'Pas de réseau : le lien <b>maps.app.goo.gl</b>, qui ne contient pas la position, ne peut pas être ouvert.'
+      : `Le lien <b>maps.app.goo.gl</b> n\u2019a pas pu être lu (${esc(short.err || 'erreur')}).`;
+  return (
+    '<div class="status"><span class="pill check">Lien court sans coordonnées</span></div>' +
+    `<p class="flush">${why} Dans Google Maps, ouvrez le lien, puis touchez les coordonnées du repère (barre de recherche ou fiche du point) pour les copier, et collez-les ici. ` +
+    'Ou demandez à l\u2019expéditeur les coordonnées elles-mêmes.</p>'
+  );
+}
+
 function render() {
   const r = lastParse;
   closeFix();
@@ -172,15 +211,34 @@ function render() {
           : '<div class="status"><span class="pill none">En attente de coordonnées</span></div>'
         : wait
           ? '<div class="status"><span class="pill none">Saisie en cours</span></div>'
-          : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
-            '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
+          : r && r.short
+            ? shortHtml()
+            : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
+              '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
     $('resSum').textContent =
-      r && r.empty ? (r.why ? (r.wait ? 'lecture en cours' : 'aucun point') : '') : wait ? '' : 'aucune coordonnée';
+      r && r.empty
+        ? r.why
+          ? r.wait
+            ? 'lecture en cours'
+            : 'aucun point'
+          : ''
+        : wait
+          ? ''
+          : r && r.short && short.busy
+            ? 'lecture du lien'
+            : 'aucune coordonnée';
     $('eqCard').hidden = true;
     $('shareCard').hidden = true;
     $('pilotCard').hidden = true;
     if (!(r && r.empty)) {
-      if (!wait) say('Aucune coordonnée trouvée');
+      if (!wait)
+        say(
+          r && r.short
+            ? short.busy
+              ? 'Lecture du lien court Google Maps'
+              : 'Lien court Google Maps : position non lue'
+            : 'Aucune coordonnée trouvée'
+        );
     } else if (r.why) say(r.why);
     setHash('');
     updateMap();
@@ -300,6 +358,7 @@ function render() {
 
   // ouvrir le point dans d'autres cartes
   $('links').innerHTML =
+    `<a class="wide" target="_blank" rel="noopener" href="${ignUrl(c.lat, c.lon)}">Appli Cartes IGN</a>` +
     `<a target="_blank" rel="noopener" href="https://cartes.gouv.fr/explorer-les-cartes/?c=${lo},${
       la
     }&z=16&permalink=yes">cartes.gouv.fr</a>` +
@@ -543,7 +602,11 @@ function useCurrent() {
 function setNet() {
   $('net').hidden = navigator.onLine;
 }
-window.addEventListener('online', setNet);
+window.addEventListener('online', () => {
+  setNet();
+  // lien court collé sans réseau : lu dès que le réseau revient
+  if (lastParse && lastParse.short && !short.busy) render();
+});
 window.addEventListener('offline', setNet);
 setNet();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -600,6 +663,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Événements ----------
 // frappe : courte pause avant un état d'erreur ; texte collé ou déposé : résultat tout de suite
 src.addEventListener('input', (e) => {
+  if (short.err) short.link = ''; // lien court non lu : nouvel essai au prochain texte
   typed(!/^insertFrom(Paste|Drop)/.test(e.inputType || ''));
 });
 // champ quitté : la saisie est posée, le point affiché entre dans l'historique

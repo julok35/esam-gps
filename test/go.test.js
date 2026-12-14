@@ -1,7 +1,7 @@
 // AirOps et Itinéraire : contrôle du point (France métropolitaine, latitude d'abord) et liens produits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl } from '../js/go.js';
+import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from '../js/go.js';
 
 test('inter 124 Montaud : point valide et liens', () => {
   assert.deepEqual(checkPoint(45.236499, 5.544161), { ok: true });
@@ -41,4 +41,16 @@ test('hors de France ou invalide : désactivé avec un message', () => {
   assert.match(r.msg, /hors de France/);
   assert.equal(checkPoint(NaN, 5).ok, false);
   assert.equal(checkPoint('45', 5).ok, false);
+});
+
+// Cartes IGN lit lng, lat, z et titre dans l'URL (url-intent-handler.js de l'appli) : repère posé sur le point
+test('lien Cartes IGN : longitude et latitude nommées, 6 décimales, titre', () => {
+  assert.equal(
+    ignUrl(45.236499, 5.544161),
+    'https://cartes-ign.ign.fr?lng=5.544161&lat=45.236499&z=15&titre=Point%20ESAM'
+  );
+  const q = new URLSearchParams(ignUrl(48.1, -4.5).split('?')[1]);
+  assert.equal(q.get('lng'), '-4.500000');
+  assert.equal(q.get('lat'), '48.100000');
+  assert.equal(q.get('titre'), 'Point ESAM');
 });

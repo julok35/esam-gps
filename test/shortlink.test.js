@@ -1,0 +1,125 @@
+// Liens courts Google Maps : relais (relais/worker.js, Google simulé) et lecture de sa réponse par l'appli.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker from '../relais/worker.js';
+import { RELAY, relayText } from '../js/shortlink.js';
+import { parse, shortLinks, distM } from '../js/parser.js';
+
+const APP = 'https://julok35.github.io';
+const SHORT = 'https://maps.app.goo.gl/9CbwJ6hP7Qx3abcd8';
+const REF = { lat: 45.271283, lon: 5.9342 };
+
+// Google simulé : chaque adresse demandée répond par une redirection ou une page ; asked garde l'ordre des appels
+function fakeGoogle(routes) {
+  const asked = [];
+  globalThis.fetch = async (url, o) => {
+    asked.push(String(url));
+    assert.equal(o.redirect, 'manual');
+    const r = routes[String(url)];
+    if (!r) return new Response('', { status: 404 });
+    if (r.to) return new Response(null, { status: 302, headers: { Location: r.to } });
+    return new Response(r.page, { status: 200 });
+  };
+  return asked;
+}
+async function ask(u, origin = APP) {
+  const r = await worker.fetch(
+    new Request(`https://relais.exemple/?u=${encodeURIComponent(u)}`, { headers: { Origin: origin } })
+  );
+  return { status: r.status, cors: r.headers.get('Access-Control-Allow-Origin'), body: await r.json() };
+}
+
+test('relais : repère posé, page de consentement européenne contournée', async () => {
+  const full =
+    "https://www.google.com/maps/place/45%C2%B016'16.6%22N/@45.2712834,5.9316251,17z/data=!3d45.271283!4d5.9342";
+  const asked = fakeGoogle({
+    [SHORT]: { to: `https://consent.google.com/ml?continue=${encodeURIComponent(full)}&gl=FR` }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 200);
+  assert.equal(r.cors, APP);
+  assert.equal(r.body.url, full);
+  assert.deepEqual(asked, [SHORT]); // la page complète n'est pas téléchargée : le lien suffit
+  const t = relayText(r.body);
+  assert.equal(t, full);
+  assert.ok(distM(parse(t).best, REF) < 1);
+});
+
+test('relais : lieu désigné par son nom, position lue dans la page', async () => {
+  const named = 'https://maps.google.com/maps?q=Refuge+de+la+Pra&ftid=0x478a:0x408a&entry=gps';
+  fakeGoogle({
+    [SHORT]: { to: named },
+    [named]: {
+      page: '<meta content="https://maps.google.com/maps/api/staticmap?center=45.271283%2C5.9342&amp;zoom=15" property="og:image">'
+    }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.lat, 45.271283);
+  assert.equal(r.body.lon, 5.9342);
+  assert.equal(relayText(r.body), '45.271283, 5.934200');
+});
+
+test('relais : état initial de la carte (longitude avant latitude)', async () => {
+  const named = 'https://www.google.com/maps/place/Refuge';
+  fakeGoogle({
+    [SHORT]: { to: named },
+    [named]: { page: 'window.APP_INITIALIZATION_STATE=[[[1523.4,5.9342,45.271283],[0,0,0]]]' }
+  });
+  const r = await ask(SHORT);
+  assert.equal(r.body.lat, 45.271283);
+  assert.equal(r.body.lon, 5.9342);
+});
+
+test('relais : pas un relais ouvert', async () => {
+  fakeGoogle({});
+  for (const u of ['https://exemple.fr/x', 'https://goo.gl/abc', 'http://maps.app.goo.gl/abc', 'maps.app.goo.gl/abc'])
+    assert.equal((await ask(u)).status, 400, u);
+  // redirection vers un autre site : refusée
+  fakeGoogle({ [SHORT]: { to: 'https://exemple.fr/piege' } });
+  assert.equal((await ask(SHORT)).status, 502);
+});
+
+test('relais : réponse lisible par l’appli seulement', async () => {
+  fakeGoogle({ [SHORT]: { to: 'https://www.google.com/maps?q=45.271283,5.9342' } });
+  assert.equal((await ask(SHORT, 'https://autre-site.fr')).cors, null);
+  const pre = await worker.fetch(
+    new Request('https://relais.exemple/', { method: 'OPTIONS', headers: { Origin: APP } })
+  );
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), APP);
+});
+
+test('relais : Google ne donne rien', async () => {
+  const named = 'https://www.google.com/maps/place/Inconnu';
+  fakeGoogle({ [SHORT]: { to: named }, [named]: { page: '<html></html>' } });
+  const r = await ask(SHORT);
+  assert.equal(r.status, 502);
+  assert.match(r.body.error, /aucune position/);
+});
+
+test('appli : réponse du relais vérifiée avant de remplacer le lien', () => {
+  assert.equal(relayText({ lat: 45.271283, lon: 5.9342 }), '45.271283, 5.934200');
+  assert.equal(
+    relayText({ url: 'https://www.google.com/maps?q=45.271283,5.9342' }),
+    'https://www.google.com/maps?q=45.271283,5.9342'
+  );
+  assert.equal(relayText({ url: 'https://www.google.com/maps/place/Refuge' }), null); // rien à lire
+  assert.equal(relayText({ url: 'javascript:alert(1)' }), null);
+  assert.equal(relayText({ lat: 200, lon: 5 }), null);
+  assert.equal(relayText({ error: 'x' }), null);
+  assert.equal(relayText(null), null);
+});
+
+test('appli : liens courts repérés dans le texte', () => {
+  assert.deepEqual(shortLinks(`Repère placé\n${SHORT}`), [SHORT]);
+  assert.deepEqual(shortLinks('https://www.google.com/maps?q=45.27,5.93'), []);
+});
+
+test('appli : le relais configuré est autorisé par la Content-Security-Policy', () => {
+  if (!RELAY) return;
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const csp = html.match(/connect-src ([^;]+)/)[1].split(/\s+/);
+  assert.ok(csp.includes(new URL(RELAY).origin), `ajouter ${new URL(RELAY).origin} au connect-src de index.html`);
+});
