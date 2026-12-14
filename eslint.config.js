@@ -34,6 +34,8 @@ export default [
     }
   },
   { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: globals.serviceworker } },
+  // relais des liens courts : Cloudflare Worker (module, API fetch des workers)
+  { files: ['relais/**/*.js'], languageOptions: { sourceType: 'module', globals: globals.serviceworker } },
   { files: ['test/**/*.js', 'eslint.config.js'], languageOptions: { globals: globals.node } },
   // scénario de bout en bout : script Node qui rend compte dans la console, et code exécuté dans la page
   {

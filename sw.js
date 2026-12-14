@@ -35,6 +35,7 @@ const SHELL = [
   'js/profile.js',
   'js/pipeline.js',
   'js/shot.js',
+  'js/shortlink.js',
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png',

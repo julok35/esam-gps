@@ -510,6 +510,15 @@ export function mapsPin(url) {
   return at ? { lat: at[1], lon: at[2] } : null;
 }
 
+/**
+ * Liens courts Google Maps du texte (maps.app.goo.gl, goo.gl/maps), dans l'ordre.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function shortLinks(text) {
+  return (text.match(MAPS_URL) || []).filter((u) => SHORT_URL.test(u));
+}
+
 // Texte où chaque lien Google Maps complet (ou à paramètres lat / lng) est remplacé par « lat, lon » ;
 // short : un lien court Google Maps y figure
 function mapsLinks(text) {
