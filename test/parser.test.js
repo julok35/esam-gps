@@ -29,6 +29,28 @@ const CASES = [
   ['lien Google Maps @', 'https://www.google.com/maps/@45.271283,5.9342,15z', 'DD', true],
   ['lien Google Maps ?q=', 'https://maps.google.com/?q=45.271283,5.9342', 'DD', true],
   ['lien geo:', 'geo:45.271283,5.934200', 'DD', true],
+  // lien d'un repère : la position du repère (!3d !4d), pas le centre de la carte (@), ici à 200 m
+  [
+    'lien Google Maps de repère',
+    "https://www.google.com/maps/place/45%C2%B016'16.6%22N+5%C2%B056'03.1%22E/@45.2712834,5.9316251,17z/data=!3m1!4b1!4m4!3m3!8m2!3d45.271283!4d5.9342?entry=ttu",
+    'DD',
+    true
+  ],
+  [
+    'lien Google Maps de lieu nommé',
+    'https://www.google.com/maps/place/Refuge/@45.2601,5.9001,14z/data=!3m1!4b1!4m6!3m5!1s0x478a8b4b2c9c1d3f:0x408ab2ae4bb2b50!8m2!3d45.271283!4d5.9342!16s%2Fm%2F02q7ylh?entry=ttu',
+    'DD',
+    true
+  ],
+  [
+    'lien Google Maps, virgule encodée',
+    'https://www.google.com/maps/search/?api=1&query=45.271283%2C5.934200',
+    'DD',
+    true
+  ],
+  ['lien Google Maps /search/', 'https://www.google.com/maps/search/45.271283,+5.934200?entry=tts', 'DD', true],
+  ['lien Google Maps itinéraire', 'https://www.google.com/maps/dir//45.271283,5.934200/@45.20,5.80,12z', 'DD', true],
+  ['lien Cartes IGN (longitude d\u2019abord)', 'https://cartes-ign.ign.fr?lng=5.934200&lat=45.271283&z=15', 'DD', true],
   ['DMM sans symboles', 'N45 16.277 E5 56.052', 'DMM', true],
   ['NMEA', '4516.277,N,00556.052,E', 'NMEA', false],
   ['ordre inversé', '5.934200, 45.271283', 'DD', false],
@@ -151,4 +173,26 @@ test('distance et cap', () => {
   assert.ok(Math.abs(distM(a, b) - 1112) < 2);
   assert.ok(Math.abs(bearing(a, b)) < 0.01);
   assert.ok(Math.abs(bearing(a, { lat: 45, lon: 6.01 }) - 90) < 0.1);
+});
+
+test('lien court Google Maps : aucune position, signalé comme tel', () => {
+  for (const t of ['https://maps.app.goo.gl/9CbwJ6hP7Qx3abcd8', 'Repère placé\nhttps://goo.gl/maps/AbCd123']) {
+    const r = parse(t);
+    assert.equal(r.ok, false);
+    assert.equal(r.short, true);
+  }
+  // le lien court n'empêche pas de lire des coordonnées écrites à côté
+  near(parse('45.271283, 5.934200 https://maps.app.goo.gl/9CbwJ6hP7Qx3abcd8'), REF);
+  assert.equal(parse('rien ici').short, undefined);
+});
+
+test('message de partage de l\u2019appli : un seul point, sans alerte', () => {
+  const r = parse(
+    "Point ESAM\n45.271283, 5.934200\nDMM : N 45°16.277' E 005°56.052'\n" +
+      'Carte : https://www.google.com/maps/search/?api=1&query=45.271283,5.934200\n' +
+      'Cartes IGN : https://cartes-ign.ign.fr?lng=5.934200&lat=45.271283&z=15&titre=Point%20ESAM\n' +
+      'Appli GPS ESAM : https://exemple.fr/esam-gps/#45.271283,5.934200'
+  );
+  near(r, REF);
+  assert.equal(r.conf, 'ok');
 });

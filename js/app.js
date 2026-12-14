@@ -172,15 +172,20 @@ function render() {
           : '<div class="status"><span class="pill none">En attente de coordonnées</span></div>'
         : wait
           ? '<div class="status"><span class="pill none">Saisie en cours</span></div>'
-          : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
-            '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
+          : r && r.short
+            ? '<div class="status"><span class="pill check">Lien court sans coordonnées</span></div>' +
+              '<p class="flush">Un lien <b>maps.app.goo.gl</b> ne contient pas la position : il faut l\u2019ouvrir pour la connaître, ce que cette appli ne peut pas faire. ' +
+              'Dans Google Maps, ouvrez le lien, puis touchez les coordonnées du repère (barre de recherche ou fiche du point) pour les copier, et collez-les ici. ' +
+              'Ou demandez à l\u2019expéditeur les coordonnées elles-mêmes.</p>'
+            : '<div class="status"><span class="pill check">Aucune coordonnée trouvée</span></div>' +
+              '<p class="flush">Le texte doit contenir une latitude puis une longitude, par exemple <b>45.1033, 5.9139</b> ou <b>N\u00a045°06.199’ E\u00a0005°54.834’</b>.</p>';
     $('resSum').textContent =
       r && r.empty ? (r.why ? (r.wait ? 'lecture en cours' : 'aucun point') : '') : wait ? '' : 'aucune coordonnée';
     $('eqCard').hidden = true;
     $('shareCard').hidden = true;
     $('pilotCard').hidden = true;
     if (!(r && r.empty)) {
-      if (!wait) say('Aucune coordonnée trouvée');
+      if (!wait) say(r && r.short ? 'Lien court Google Maps : aucune coordonnée dedans' : 'Aucune coordonnée trouvée');
     } else if (r.why) say(r.why);
     setHash('');
     updateMap();
