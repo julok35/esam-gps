@@ -104,6 +104,8 @@ export function shareText(text, btn, o) {
 // Fichier GPX (Whympr, applis de carte) : partage natif du fichier, sinon téléchargement. Un partage refusé par le
 // téléphone (Chrome sur Android refuse les .gpx, certains navigateurs refusent tout fichier) bascule sur le
 // téléchargement au lieu de ne rien faire. done(how) : 'shared', 'downloaded' ou 'cancel' (partage fermé).
+// Whympr n'a ni lien direct ni lecture des liens geo: (vérifié sur Android) : le chemin le plus court reste le
+// bouton « Ouvrir » du bandeau de téléchargement de Chrome, d'où gpxSaid.
 export function shareFile(text, name, done) {
   const type = 'application/gpx+xml';
   let file = null,
@@ -137,7 +139,7 @@ export function shareFile(text, name, done) {
 export function gpxSaid(how) {
   return how === 'shared'
     ? 'Fichier GPX partagé'
-    : 'Fichier GPX enregistré dans les téléchargements : ouvrez-le, puis choisissez Whympr';
+    : 'Fichier GPX téléchargé : touchez « Ouvrir » dans le bandeau de Chrome, choisissez Whympr (« Toujours » : la question ne revient plus), puis dans Whympr Importer et Enregistrer';
 }
 
 // onUse : appelé quand le point est partagé (pour l'historique)
