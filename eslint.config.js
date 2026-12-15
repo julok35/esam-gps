@@ -36,7 +36,13 @@ export default [
   { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: globals.serviceworker } },
   // relais des liens courts : Cloudflare Worker (module, API fetch des workers)
   { files: ['relais/**/*.js'], languageOptions: { sourceType: 'module', globals: globals.serviceworker } },
-  { files: ['test/**/*.js', 'eslint.config.js'], languageOptions: { globals: globals.node } },
+  { files: ['test/**/*.js', 'eslint.config.js', 'favori/build.js'], languageOptions: { globals: globals.node } },
+  // favori Pat'rouille : script classique lancé dans la page d'une fiche, qui y trouve sa carte (map) et Leaflet (L)
+  {
+    files: ['favori/patrouille.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser, map: 'readonly', L: 'readonly' } }
+  },
+  { files: ['favori/build.js'], rules: { 'no-console': 'off' } },
   // scénario de bout en bout : script Node qui rend compte dans la console, et code exécuté dans la page
   {
     files: ['e2e/**/*.js'],

@@ -21,6 +21,7 @@ Convertisseur de coordonnées GPS de l'Équipe de Secours Animalier en Montagne 
 - Itinéraire : Google Maps en voiture depuis la position du téléphone (l'appli Maps sur Android), ou « Autre appli GPS » par un lien geo: (OsmAnd, Waze...). AirOps et Itinéraire n'apparaissent qu'avec un point ; ils restent grisés, la raison dite une fois, tant que le point est douteux, hors de France métropolitaine (latitude 41 à 51,5, longitude -5,5 à 10) ou semble inversé (l'inversion est alors proposée)
 - Transmettre le point : partage natif, WhatsApp, QR code (appli, Google Maps, autre appli GPS par un lien geo:), copie du message, fichier GPX du point (Whympr, applis de carte : le point en waypoint, et un repère tracé autour, cercle de 25 m et croix centrée sur le point, car Whympr n'affiche que les traces ; sur Android, Chrome refuse de partager un fichier .gpx, il est donc téléchargé, et l'appli dit de l'ouvrir depuis le bandeau du navigateur avec son appli de carte, sans en nommer aucune), ouverture dans l'appli Cartes IGN (lien `cartes-ign.ign.fr?lng=…&lat=…&titre=Point ESAM`, que l'appli ouvre elle-même, centrée sur le point avec un repère ; ce lien est aussi dans le message partagé, car Cartes IGN n'accepte en partage que des fichiers : choisie dans « Partager le point », elle s'ouvre sans le point), cartes.gouv.fr ou Google Maps ; une fois le point parti, la tuile le dit (« Point partagé », « Message copié », avec l'heure) jusqu'au point suivant
 - Autres formats (DD, DMM, DMS, UTM), chacun copié d'un toucher, avec une aide courte sur ces sigles
+- Favori Pat'rouille (tuile du même nom) : un favori du navigateur à lancer sur une fiche intervention de Pat'rouille. Il liste les points de la carte de la fiche (et le centre des zones et des cercles), chacun avec sa description, un bouton « Copier » et un lien « Ouvrir dans GPS ESAM » qui affiche le point ici. Il ne lit que la carte, n'envoie rien et ne modifie rien dans Pat'rouille (voir « Favori Pat'rouille »)
 - Installable sur l'écran d'accueil, fonctionne hors ligne une fois préparée
 
 ## Organisation
@@ -53,10 +54,14 @@ Site statique sans build, servi tel quel (GitHub Pages).
 | `relais/worker.js` | Relais des liens courts Google Maps : Cloudflare Worker à installer à part (voir « Relais des liens courts ») |
 | `js/geocode.js` | Lieu désigné par son nom dans un lien Google Maps : recherche de son adresse dans la Base Adresse Nationale (sans DOM, testé sous Node) |
 | `js/profile.js` | Relief du suivi : échantillons le long du parcours, dénivelés, profil en SVG (sans DOM, testé sous Node) |
+| `js/favori.js` | Tuile « Favori Pat'rouille » : adresse `javascript:` du favori (sans DOM, testée sous Node), bouton à glisser, copie du script |
+| `js/favori-code.js` | Version réduite du favori, fabriquée par `npm run favori` : ne pas modifier à la main |
+| `favori/patrouille.js` | Source lisible du favori, lancée dans la page d'une fiche Pat'rouille (elle n'est pas chargée par l'appli) |
+| `favori/build.js` | Fabrique `js/favori-code.js` à partir de la source (terser, outil de développement) |
 | `js/share.js`, `js/history.js`, `js/util.js` | Partage et QR, historique, outils communs |
 | `sw.js` | Service worker : appli hors ligne, moteur de lecture et tuiles en cache |
 | `test/` | Tests Node (`node --test`), dont une vraie photo d'écran Garmin en niveaux de gris |
-| `e2e/` | Scénario de bout en bout dans un navigateur (Playwright, hors dépôt) : photo seule et lot de photos, étape par étape |
+| `e2e/` | Scénario de bout en bout dans un navigateur (Playwright, hors dépôt) : photo seule et lot de photos, étape par étape (`parcours.js`) ; favori Pat'rouille sur une fausse fiche (`favori.js`) |
 | `eslint.config.js`, `.prettierrc.json`, `.editorconfig` | Règles de qualité et de mise en forme |
 | `vendor/` | Leaflet 1.9.4, qrcode-generator 1.4.4, tesseract.js 7.0.0 (bibliothèque, worker, moteur WebAssembly et langue), polices (licence OFL ; Montserrat et Roboto Condensed sont variables, de 100 à 900, déclarées comme telles dans `fonts.css`) |
 
@@ -107,6 +112,17 @@ Photo(s) ─► pipeline.js, la même chaîne pour une photo seule (auto.js l'af
 - `state` (`js/util.js`) est le seul état partagé : point affiché et position du téléphone. Après un changement, `updateMap()` met à jour la carte, le dénivelé et la boussole.
 - Les bibliothèques de `vendor/` (Leaflet, qrcode, Tesseract) sont chargées en scripts classiques et utilisées comme variables globales (`L`, `qrcode`, `Tesseract`).
 
+### Favori Pat'rouille
+
+L'appli ne peut pas lire une fiche de Pat'rouille : un navigateur interdit à un site de lire la page d'un autre, et passer par un relais ferait sortir la session et la fiche de Pat'rouille. La lecture se fait donc dans la page de la fiche, par un favori dont l'adresse est un script (`javascript:...`). L'appli ne fait que fournir ce favori (tuile « Favori Pat'rouille ») et recevoir le point choisi, par le même lien `#lat,lon` que le QR code « Appli ESAM ».
+
+- Source : `favori/patrouille.js`. Après toute modification, `npm run favori` refait `js/favori-code.js` ; un test refuse une version réduite qui ne correspond plus à la source. Une mise à jour de terser peut changer la version réduite : relancer alors la commande.
+- L'adresse du favori doit rester sous 5 000 caractères (`FAVORI_MAX`, vérifié par les tests) : au-delà, le champ « URL » d'un favori de Chrome sur Android la coupe au collage, et le favori ne se lance plus. Le texte collé doit finir par `})()`.
+- Règles de confidentialité, à tenir à chaque évolution (`test/favori.test.js` et `e2e/favori.js` les vérifient) : aucune requête ni stockage ; seule la carte est lue (points, zones, leurs bulles et étiquettes), jamais le reste de la fiche ; téléphones et e-mails masqués dans les descriptions ; tout texte inséré par `textContent` ; le lien vers l'appli ne porte que les coordonnées, après le `#`, sans page d'origine (`rel="noreferrer"`).
+- Le favori dépend de la page de Pat'rouille : une carte Leaflet dans la variable globale `map`. Si elle change, il affiche « Carte introuvable » ; adapter alors la source.
+- Sur téléphone, un favori de ce type ne se lance que depuis la barre d'adresse (taper son nom, toucher la proposition marquée d'une étoile), pas depuis la liste des favoris.
+- Une copie de l'appli servie à une autre adresse fournit un favori qui renvoie vers cette copie.
+
 ### Qualité du code
 
 ```
@@ -114,6 +130,7 @@ npm install          # une fois : ESLint et Prettier (outils de développement s
 npm run lint         # règles ESLint
 npm run format       # mise en forme Prettier (format:check pour vérifier sans modifier)
 npm run check        # tout ce que vérifie la CI : lint, mise en forme, tests
+npm run favori       # après une modification de favori/patrouille.js : refait js/favori-code.js
 ```
 
 La CI refuse un push qui ne passe pas le lint ou la mise en forme. Le site lui-même n'a aucune dépendance ni étape de build.
@@ -128,7 +145,7 @@ Conventions, vérifiées par ESLint : `const` / `let` (jamais `var`), fonctions 
 npm test
 ```
 
-Les tests n'ont besoin d'aucune dépendance. Ils tournent aussi à chaque push et à chaque pull request (GitHub Actions). Tout nouveau piège de lecture rencontré sur le terrain doit devenir un cas dans `test/parser.test.js`. Le barème du parser a été réglé sur ces cas : après toute modification d'un poids, relancer les tests.
+Les tests n'ont besoin d'aucune dépendance (sans `npm install`, seule la comparaison du favori réduit avec sa source est sautée). Ils tournent aussi à chaque push et à chaque pull request (GitHub Actions). Tout nouveau piège de lecture rencontré sur le terrain doit devenir un cas dans `test/parser.test.js`. Le barème du parser a été réglé sur ces cas : après toute modification d'un poids, relancer les tests.
 
 ### Scénario de bout en bout
 
@@ -137,6 +154,8 @@ npm run e2e                    # option : -- --shots dossier, pour garder des ca
 ```
 
 `e2e/parcours.js` ouvre l'appli dans Chromium et vérifie que la même photo, lue seule puis dans un lot, donne la même chose (point, étapes, zone lue, date, suivi), et que les règles de sécurité tiennent dans les deux parcours : aucun point affiché pendant une lecture ni après une photo sans coordonnées, lecture fiable repliée en une ligne avec « Point de l'animal » à l'écran, lecture douteuse dépliée et jamais transmise (preuve affichée dans le bloc de retenue, vérification annulable), correction faite sur place au suivi, relance sans doublon ; pour un texte tapé : pas d'erreur pendant la frappe, ni AirOps ni Itinéraire sans point, valeur copiée toujours lisible ; et que la page tient son ordre : « Transmettre le point » ouvert juste après un point sûr, à moins d'un écran de défilement, rien de rouge à l'ouverture, titres et zones annoncées ; il vérifie aussi les molettes (choix, − et +, ‹ ›) et la lisibilité terrain (commandes de 48 px au moins, aucun texte sous 13 px, pas de défilement de côté, en 390 et 360 de large). Playwright n'est pas une dépendance du dépôt (`npm i -g playwright`) : le scénario n'est pas lancé par la CI, il est à rejouer à la main après toute modification de `js/shot.js`, `js/auto.js`, `js/batch.js`, `js/app.js` ou `js/track.js`.
+
+`e2e/favori.js` suit le favori Pat'rouille de bout en bout : l'appli le fournit (bouton à glisser, copie du script), puis il est lancé sur une fausse fiche intervention servie sous l'adresse de Pat'rouille, avec des données personnelles autour de la carte. Le scénario vérifie la liste obtenue (points, points superposés, doublons, cercle, zones, zone en creux, tracé signalé), qu'aucune donnée personnelle n'en sort, qu'aucune requête ne part et que rien n'est gardé ni modifié, puis que le lien « Ouvrir dans GPS ESAM » affiche le point dans l'appli sans lui dire de quelle fiche il vient, et que le favori se refuse hors d'une fiche avec carte.
 
 ## Mise en ligne
 

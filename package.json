@@ -9,17 +9,19 @@
   },
   "scripts": {
     "test": "node --test",
-    "e2e": "node e2e/parcours.js",
+    "e2e": "node e2e/parcours.js && node e2e/favori.js",
+    "favori": "node favori/build.js",
     "lint": "eslint .",
-    "format": "prettier --write \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" eslint.config.js",
-    "format:check": "prettier --check \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" eslint.config.js",
+    "format": "prettier --write \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" eslint.config.js",
+    "format:check": "prettier --check \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" eslint.config.js",
     "check": "npm run lint && npm run format:check && npm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.14.0",
     "globals": "17.14.0",
-    "prettier": "3.9.10"
+    "prettier": "3.9.10",
+    "terser": "5.51.4"
   },
   "overrides": {
     "minimatch": "11.0.5"
