@@ -83,6 +83,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .btn.sec { background: var(--surface); color: var(--fg); border-color: var(--ctl); }
 .btn.done { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 .btn.wide { display: flex; width: auto; } /* remplit la tuile sans déborder de ses marges */
+.fav-drag { cursor: grab; text-decoration: none; } /* favori Pat'rouille : un lien à glisser dans la barre de favoris */
 /* désactivé : fond et contour neutres, tirets, texte lisible ; ne ressemble plus à un bouton jaune */
 .btn:disabled, .chip:disabled { background: var(--dis-bg); border-color: var(--dis-line); border-style: dashed; color: var(--dis-fg); cursor: not-allowed; }
 

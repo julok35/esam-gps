@@ -11,6 +11,7 @@ import { initAuto, forget } from './auto.js';
 import { initFix, openFix, closeFix } from './fix.js';
 import { initPlace, showPlace, placeText } from './place.js';
 import { initCompass } from './compass.js';
+import { initFavori } from './favori.js';
 import { confidence, trusted, carryDoubt } from './trust.js';
 import {
   initTrack,
@@ -905,6 +906,7 @@ initTrack(() => {
 });
 initPlace();
 initCompass();
+initFavori();
 $('ver').textContent = `v${VERSION}`;
 drawHist();
 let h0 = (location.hash || '').slice(1);
