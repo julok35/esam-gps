@@ -1,6 +1,6 @@
 /* Petits outils partagés : DOM, échappement, formats, copie. */
 // Version affichée dans le bandeau ; doit suivre le cache V de sw.js (vérifié par les tests)
-export const VERSION = '1.45';
+export const VERSION = '1.46';
 
 export const $ = function (id) {
   return document.getElementById(id);
@@ -123,9 +123,11 @@ export function clip(text) {
 // _v : version de l'ordre de la page. Quand l'état par défaut d'une tuile change (TILES_RESET), l'état gardé par un
 // téléphone sous une version précédente est oublié pour cette tuile seulement : le nouveau défaut s'applique.
 // v2 : « Transmettre le point » ouvert par défaut, « Suivi des points » replié (il s'ouvrait à chaque point).
+// v3 : la page devient six écrans. Une tuile seule sur son écran, ou la première de son écran, est ouverte par
+// défaut (transmettre, suivi, autres formats, drone, carte) : un écran ne s'ouvre pas sur une tuile repliée.
 const TILES = 'esam-gps-tiles',
-  TILES_V = 2,
-  TILES_RESET = ['shareCard', 'trackCard'];
+  TILES_V = 3,
+  TILES_RESET = ['shareCard', 'trackCard', 'eqCard', 'pilotCard', 'mapCard'];
 export function tilesFor(st) {
   if (st && typeof st === 'object' && st._v === TILES_V) return st;
   const out = { _v: TILES_V };
@@ -157,6 +159,11 @@ export function initTiles() {
       saveTiles(s);
     });
   });
+}
+// Pictogramme d'un bouton : un symbole de la planche d'index.html (<symbol id="i-nom">), sans texte pour les
+// lecteurs d'écran (le libellé du bouton suffit)
+export function ico(name) {
+  return `<svg class="bi" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 // Ouvre la tuile qui contient un élément (avant d'y faire défiler l'écran)
 export function openTile(id) {

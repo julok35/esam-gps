@@ -1,0 +1,59 @@
+// Écrans de l'appli : l'écran affiché d'après le défilement, les pastilles de la barre, et la page elle-même (chaque
+// écran a son onglet, chaque bouton mène à un écran qui existe, chaque pictogramme est dessiné).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { SCREENS, screenAt, badges } from '../js/nav.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+test('écran affiché : le plus proche de la position de défilement, jamais hors des écrans', () => {
+  assert.equal(screenAt(0, 390, 6), 0);
+  assert.equal(screenAt(390, 390, 6), 1);
+  assert.equal(screenAt(194, 390, 6), 0, 'moins de la moitié glissée : encore le premier');
+  assert.equal(screenAt(196, 390, 6), 1, 'plus de la moitié glissée : le suivant');
+  assert.equal(screenAt(5 * 390 + 40, 390, 6), 5, 'rebond en bout de course');
+  assert.equal(screenAt(-30, 390, 6), 0);
+  assert.equal(screenAt(800, 0, 6), 0, 'page pas encore mesurée');
+});
+
+test('pastilles : rien sans point, point prêt, point à vérifier, points du suivi', () => {
+  assert.deepEqual(badges({ state: 'empty', send: false, drone: false, track: 0 }), {});
+  const ok = badges({ state: 'ok', send: true, drone: true, track: 3 });
+  assert.deepEqual(Object.keys(ok), ['send', 'drone', 'track']);
+  assert.equal(ok.track.text, '3');
+  assert.equal(ok.track.label, '3 points au suivi');
+  assert.equal(badges({ state: 'ok', send: true, drone: true, track: 1 }).track.label, '1 point au suivi');
+  // point douteux : signalé sur l'onglet Point, et rien n'est annoncé prêt à envoyer
+  const doubt = badges({ state: 'check', send: false, drone: false, track: 0 });
+  assert.deepEqual(Object.keys(doubt), ['point']);
+  assert.equal(doubt.point.kind, 'warn');
+});
+
+test('page : un écran et un onglet par nom, dans le même ordre', () => {
+  const scr = [...html.matchAll(/<section class="scr" id="scr-(\w+)"/g)].map((m) => m[1]),
+    tabs = [...html.matchAll(/<button class="tab" type="button" data-nav="(\w+)" aria-controls="scr-(\w+)"/g)];
+  assert.deepEqual(scr, SCREENS);
+  assert.deepEqual(
+    tabs.map((m) => m[1]),
+    SCREENS
+  );
+  for (const m of tabs) assert.equal(m[1], m[2]);
+  for (const k of SCREENS) assert.match(html, new RegExp(`id="tb-${k}"`), `pastille de l'onglet ${k}`);
+});
+
+test('page : chaque bouton « aller à » mène à un écran qui existe', () => {
+  const go = [...html.matchAll(/data-nav="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(go.length > SCREENS.length, 'des boutons en plus des onglets');
+  for (const k of go) assert.ok(SCREENS.includes(k), k);
+});
+
+test('pictogrammes : chaque symbole appelé (page et modules) est dans la planche', () => {
+  const have = new Set([...html.matchAll(/<symbol id="i-([\w-]+)"/g)].map((m) => m[1])),
+    used = [...html.matchAll(/href="#i-([\w-]+)"/g)].map((m) => m[1]),
+    app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  for (const m of app.matchAll(/ico\(\s*'([\w-]+)'\s*\)/g)) used.push(m[1]);
+  assert.ok(used.length > 20);
+  for (const k of used) assert.ok(have.has(k), `symbole « ${k} » absent de la planche`);
+  for (const k of have) assert.ok(used.includes(k), `symbole « ${k} » jamais appelé`);
+});

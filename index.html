@@ -18,6 +18,26 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/><circle cx="8" cy="12" r="1.6"/><path d="M3 17l4-4 3 3 2-2 4 4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
+  <symbol id="i-drone" viewBox="0 0 24 24"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M7.5 7.5l2.5 2.5M16.5 7.5L14 10M7.5 16.5l2.5-2.5M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-track" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M6.8 16.2l3.8-6M13.8 9.4l3.6 2.9"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 1.9M12 16.8v.2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.2A8 8 0 1 1 20 11.5z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM20 14v2M14 20h2M18.5 18.5H20V20"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 17c0-3 6-1 6-5"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 20v-7a4 4 0 0 1 4-4h8"/><path d="M14 5l4 4-4 4"/></symbol>
+  <symbol id="i-air" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13L21 3"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></symbol>
+</svg>
 <header class="band">
   <div class="band-in">
     <img alt="Logo ESAM" src="logo.png" width="40" height="40">
@@ -30,265 +50,359 @@
   <p class="cmp-msg" id="cmpMsg" role="status" hidden></p>
 </header>
 
-<main>
-  <section class="block dog" id="dogCard" aria-labelledby="resumeH" hidden>
-    <h2 class="tt" id="resumeH">Suivi déjà sur ce téléphone</h2>
-    <div class="resume" id="resume" role="group" aria-labelledby="resumeTxt" hidden>
-      <p class="flush" id="resumeTxt"></p>
-      <div class="row2">
-        <button class="btn" type="button" id="resumeGo">Continuer ce suivi</button>
-        <button class="btn sec" type="button" id="resumeNew">Repartir de zéro</button>
-      </div>
-    </div>
-  </section>
-  <details class="block tile" id="inCard" open>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><h2 class="tt">Lire les coordonnées</h2></summary>
-    <div class="tile-b">
-      <div class="row2">
-        <label class="btn big">Photographier<input class="sr-only" id="cam" type="file" accept="image/*" capture="environment"></label>
-        <label class="btn big sec">Choisir des photos<input class="sr-only" id="gal" type="file" accept="image/*" multiple></label>
-      </div>
-    <p class="hint flush" id="photoMsg" role="alert" hidden></p>
-    <p class="hint flush">Photographiez l'écran du GPS de face et en entier : la lecture se fait seule.</p>
-    <div class="steps" id="steps" hidden>
-      <div class="st-head" id="stepsHead"><svg class="st-ic" id="stepsIc" viewBox="0 0 24 24" aria-hidden="true"></svg><b class="st-sum" id="stepsSum" role="status"></b><button class="st-more" type="button" id="stepsMore" aria-expanded="false" aria-controls="stepsList">Détail</button></div>
-      <ol class="st-list" id="stepsList" aria-label="Étapes de la lecture"></ol>
-    </div>
-    <button class="btn sec wide" type="button" id="stepsStop" hidden>Arrêter et cadrer à la main</button>
-
-    <div class="crop" id="cropBox" data-tab="frame" hidden>
-      <div class="crop-tabs" role="group" aria-label="Réglage de la photo"><button type="button" data-tab="frame" aria-pressed="true">Cadrer</button><button type="button" data-tab="tilt" aria-pressed="false">Redresser</button><button type="button" data-tab="persp" aria-pressed="false">Perspective</button></div>
-      <p class="crop-hint" data-grp="frame">Posez le cadre jaune sur les coordonnées : tirez ses coins, pincez pour zoomer.</p>
-      <p class="crop-hint" data-grp="tilt">Tournez la photo jusqu’à ce que le texte suive les lignes.</p>
-      <p class="crop-hint" data-grp="persp">Posez les quatre ronds sur les coins de l’écran photographié.</p>
-      <div class="crop-stage" id="stage">
-        <canvas id="cv" role="img" aria-label="Photo à lire, cadre de lecture en jaune"></canvas>
-        <div class="sel" id="sel"><span class="h tl" data-h="tl"></span><span class="h tr" data-h="tr"></span><span class="h bl" data-h="bl"></span><span class="h br" data-h="br"></span></div>
-        <div class="guides" aria-hidden="true"></div>
-        <svg class="quad" id="quadSvg" aria-hidden="true" hidden><polygon id="quadPoly" points=""></polygon></svg>
-        <span class="qh" data-q="0" hidden></span><span class="qh" data-q="1" hidden></span><span class="qh" data-q="2" hidden></span><span class="qh" data-q="3" hidden></span>
-        <div class="zoombar"><button type="button" id="zIn" aria-label="Zoomer">+</button><button type="button" id="zOut" aria-label="Dézoomer">−</button></div>
-      </div>
-      <div class="crop-grp" data-grp="frame">
-        <button class="btn sec" type="button" id="cropAll">Toute la photo</button>
-        <button class="btn sec" type="button" id="rot">Pivoter d’un quart</button>
-      </div>
-      <div class="crop-grp tilt" data-grp="tilt">
-        <div class="tilt-bar"><input type="range" id="tilt" min="-45" max="45" step="0.5" value="0" aria-label="Inclinaison de la photo"><output id="tVal" for="tilt">0°</output></div>
-        <button class="btn sec" type="button" id="tL" aria-label="Tourner d’un demi-degré à gauche">−0,5°</button>
-        <button class="btn sec" type="button" id="tR" aria-label="Tourner d’un demi-degré à droite">+0,5°</button>
-        <button class="btn sec" type="button" id="tAuto">Aligner sur le texte</button>
-      </div>
-      <div class="crop-grp persp-row" id="perspRow" data-grp="persp">
-        <button class="btn sec" type="button" id="pAuto">Trouver les bords</button>
-        <button class="btn sec" type="button" id="pOrig">Photo d’origine</button>
-      </div>
-      <div class="crop-act">
-        <button class="btn" type="button" id="ocrGo">Lire les coordonnées</button>
-        <button class="btn" type="button" id="pApply">Remettre de face et lire</button>
-        <button class="btn sec" type="button" id="cropClose">Fermer</button>
-      </div>
-      <div class="zoneview" id="zoneView" hidden>
-        <p class="crop-hint">Partie de la photo qui a été lue : comparez-la avec le point.</p>
-        <canvas class="zone" id="zoneCv" role="img" aria-label="Partie de la photo lue, contraste renforcé"></canvas>
-        <button class="btn sec wide" type="button" id="reCrop">Recadrer</button>
-      </div>
-      <div class="prog" id="prog" hidden><div id="progBar"></div><span id="progTxt"></span></div>
-    </div>
-    <div class="enh" id="enhBox" hidden>
-      <p class="crop-hint">Réglez jusqu’à voir les chiffres bien nets, puis relisez.</p>
-      <canvas class="zone" id="enhCv" role="img" aria-label="Aperçu de la partie lue avec ce réglage"></canvas>
-      <div class="enh-row"><label for="enhC">Contraste</label><input type="range" id="enhC" min="0.6" max="2" step="0.1" value="1"><output id="enhCV" for="enhC">×1</output></div>
-      <div class="enh-row"><label for="enhS">Netteté</label><input type="range" id="enhS" min="0" max="2" step="0.1" value="0"><output id="enhSV" for="enhS">×0</output></div>
-      <div class="row3">
-        <button class="btn" type="button" id="enhGo">Relire</button>
-        <button class="btn sec" type="button" id="enhAuto">Réglage automatique</button>
-        <button class="btn sec" type="button" id="enhClose">Fermer</button>
-      </div>
-    </div>
-
-    <div class="srcwrap">
-      <div class="srchead"><label class="lbl" for="src">Ou collez le texte reçu</label><button class="clr" id="clear" type="button" aria-label="Effacer le texte">Effacer</button></div>
-      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="SMS, lien Google Maps, coordonnées…"></textarea>
-    </div>
-    </div>
-  </details>
-  <details class="block tile" id="batchCard" open hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/><circle cx="8" cy="12" r="1.6"/><path d="M3 17l4-4 3 3 2-2 4 4"/></svg><h2 class="tt">Lot de photos</h2><small class="ts" id="batchSum"></small></summary>
-    <div class="tile-b">
-      <p class="hint flush">Rangées par heure de prise de vue. Touchez « Lire tout », puis « Vérifier » sur les photos qui le demandent.</p>
-      <ol class="blist" id="batchList"></ol>
-      <div class="row3">
-        <button class="btn" type="button" id="batchGo">Lire tout</button>
-        <button class="btn sec" type="button" id="batchAdd">Ajouter des photos</button>
-        <button class="btn sec" type="button" id="batchClear">Vider</button>
-      </div>
-      <p class="hint flush" id="batchMsg" role="status" hidden></p>
-    </div>
-  </details>
-  <details class="block tile fixer" id="fixCard" open hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><h2 class="tt">Corriger la lecture</h2></summary>
-    <div class="tile-b">
-      <p class="hint flush">Faites tourner chaque chiffre vers le haut ou le bas pour retrouver ce qu'affiche la photo.</p>
-    <canvas class="zone" id="fixZone" hidden aria-label="Zone lue sur la photo"></canvas>
-    <div id="fixRows"></div>
-    <div class="fix-pm" role="group" aria-label="Chiffre choisi">
-      <button class="btn sec fix-nav" type="button" id="fixPrev" aria-label="Chiffre à gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="btn sec" type="button" id="fixMinus" aria-label="Diminuer le chiffre choisi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <button class="btn sec" type="button" id="fixPlus" aria-label="Augmenter le chiffre choisi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
-      <button class="btn sec fix-nav" type="button" id="fixNext" aria-label="Chiffre à droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
-    <p class="fix-out" id="fixOut" aria-live="polite"></p>
-    <div class="row3">
-      <button class="btn" type="button" id="fixOk">Valider</button>
-      <button class="btn sec" type="button" id="fixReset">Remettre</button>
-      <button class="btn sec" type="button" id="fixCancel">Annuler</button>
-    </div>
-    </div>
-  </details>
-  <details class="block tile" id="resCard" open>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg><h2 class="tt">Point de l'animal</h2><small class="ts" id="resSum"></small></summary>
-    <div class="tile-b">
-      <div class="result" id="result"></div>
-    </div>
-  </details>
-  <p class="sr-only" id="announce" aria-live="polite"></p>
-  <details class="block tile" id="shareCard" open hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg><h2 class="tt">Transmettre le point</h2><small class="ts" id="shareSum"></small></summary>
-    <div class="tile-b">
-      <div class="grid2">
-        <button class="btn" type="button" id="shareBtn">Partager le point</button>
-        <button class="btn wa" type="button" id="waBtn">WhatsApp</button>
-        <button class="btn sec" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrBox">QR code du point</button>
-        <button class="btn sec" type="button" id="copyMsg">Copier le message</button>
-      </div>
-      <button class="btn sec wide gpx-btn" type="button" id="gpxBtn">Fichier GPX du point</button>
-      <p class="sent" id="shareDone" role="status" hidden></p>
-    <div class="qr" id="qrBox" hidden>
-      <div class="seg3" role="group" aria-label="Contenu du QR code">
-        <button type="button" data-qr="app" class="on" aria-pressed="true">Appli ESAM</button>
-        <button type="button" data-qr="maps" aria-pressed="false">Google Maps</button>
-        <button type="button" data-qr="geo" aria-pressed="false">Autre appli GPS</button>
-      </div>
-      <div id="qrImg" class="qrimg"></div>
-      <p class="hint" id="qrTxt"></p>
-    </div>
-      <span class="lbl">Ouvrir le point dans</span>
-      <div class="links" id="links"></div>
-    </div>
-  </details>
-  <details class="block tile" id="pilotCard" open hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M7.5 7.5l2.5 2.5M16.5 7.5L14 10M7.5 16.5l2.5-2.5M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg><h2 class="tt">Saisie drone DJI Pilot 2</h2></summary>
-    <div class="tile-b">
-      <p class="hint flush pilot-how">Dans Pilot 2, <b>Modifier les repères</b> : recopiez les champs dans cet ordre, longitude, latitude, puis altitude. Un toucher copie une valeur.</p>
-      <div class="pilot" id="pilot"></div>
-    </div>
-  </details>
-  <details class="block tile" id="mapCard" open>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><h2 class="tt">Carte et guidage</h2><small class="ts" id="mapSum"></small></summary>
-    <div class="tile-b">
-      <div class="maphead" role="group" aria-labelledby="mapCenter">
-        <span class="lbl" id="mapCenter">Centrer sur</span>
-        <button class="chip" type="button" id="fitBoth">Les deux</button>
-        <button class="chip" type="button" id="goTarget">Point</button>
-        <button class="chip" type="button" id="goMe">Moi</button>
-        <button class="chip" type="button" id="trackFit">Suivi</button>
-      </div>
-      <div id="map" role="region" aria-label="Carte"></div>
-      <div class="dist" id="dist">
-        <div><span>Distance</span><b id="dD">-</b></div>
-        <div><span>Cap</span><b id="dB">-</b></div>
-        <div><span>Dénivelé</span><b id="dZ">-</b><small id="dZme"></small></div>
-        <div><span>Précision</span><b id="dA">-</b></div>
-      </div>
-      <p class="hint" id="geoMsg" role="status" hidden></p>
-    </div>
-  </details>
-  <details class="block tile" id="trackCard" hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M6.8 16.2l3.8-6M13.8 9.4l3.6 2.9"/></svg><h2 class="tt">Suivi des points</h2><small class="ts" id="trackSum"></small></summary>
-    <div class="tile-b">
-      <div class="tp-name">
-        <label class="lbl" for="trackName">Nom de l'animal</label>
-        <input class="tname" type="text" id="trackName" placeholder="ex. Pirate" maxlength="40" autocomplete="off" aria-describedby="nameMsg">
-        <p class="hint flush name-msg" id="nameMsg">À saisir avant de partager : il accompagne le message de suivi et le fichier GPX.</p>
-      </div>
-      <div class="grid2">
-        <button class="btn" type="button" id="trackShare">Partager le suivi</button>
-        <button class="btn sec" type="button" id="trackCopy">Copier le suivi</button>
-      </div>
-      <button class="btn sec wide gpx-btn" type="button" id="trackGpx">Fichier GPX du suivi</button>
-      <p class="hint flush" id="trackMsg" role="status" hidden></p>
-      <p class="hint flush">Corrigez la date d'un point si le signalement est plus ancien.</p>
-      <ol class="tlist" id="trackList"></ol>
-      <p class="hint flush" id="trackOne" hidden>Un seul point : ajoutez le signalement suivant pour mesurer le trajet.</p>
-      <div class="dist tstats" id="trackStats"></div>
-      <div class="tprof" id="trackProfile"></div>
-      <details class="tp-more" id="trackMore">
-        <summary>Poursuivre plus tard ou sur un autre téléphone</summary>
-        <div class="tp-more-b">
-          <p class="hint flush">Le lien, ouvert dans GPS ESAM, y installe le suivi ; le GPX (fichier de trace) s'ouvre dans les applis de carte et les GPS.</p>
-          <p class="hint flush name-msg" id="gpxName" hidden>Sans nom de l'animal (champ « Nom de l'animal » plus haut), le lien et le GPX partent sans.</p>
-          <div class="grid2">
-            <button class="btn sec" type="button" id="trackLink">Partager le lien du suivi</button>
-            <button class="btn sec" type="button" id="trackLinkCopy">Copier le lien du suivi</button>
-            <label class="btn sec" for="trackFile">Importer GPX ou lien</label>
-            <input id="trackFile" type="file" accept=".gpx,.txt,application/gpx+xml,text/plain" hidden>
-          </div>
+<main class="pager" id="pager">
+  <section class="scr" id="scr-point" aria-label="Point">
+    <section class="block dog" id="dogCard" aria-labelledby="resumeH" hidden>
+      <h2 class="tt" id="resumeH">Suivi déjà sur ce téléphone</h2>
+      <div class="resume" id="resume" role="group" aria-labelledby="resumeTxt" hidden>
+        <p class="flush" id="resumeTxt"></p>
+        <div class="row2">
+          <button class="btn" type="button" id="resumeGo">Continuer ce suivi</button>
+          <button class="btn sec" type="button" id="resumeNew">Repartir de zéro</button>
         </div>
-      </details>
-      <button class="btn sec wide" type="button" id="trackClear">Vider le suivi</button>
-    </div>
-  </details>
-  <details class="block tile" id="eqCard" hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/></svg><h2 class="tt">Autres formats</h2><small class="ts" id="eqSum"></small></summary>
-    <div class="tile-b">
-      <p class="hint flush">Touchez un format pour le copier.</p>
-      <div class="eq" id="eq"></div>
-      <div class="grid2">
-        <button class="btn" type="button" id="eqShare">Partager les formats</button>
-        <button class="btn sec" type="button" id="eqCopy">Copier les formats</button>
       </div>
-      <details class="eqhelp">
-        <summary>Que veulent dire DD, DMM, DMS, UTM ?</summary>
-        <dl>
-          <dt>DD</dt><dd>Degrés décimaux : 45.187560. Pour les cartes en ligne et DJI.</dd>
-          <dt>DMM</dt><dd>Degrés et minutes décimales : N 45°11.2536'. L'affichage habituel des GPS Garmin.</dd>
-          <dt>DMS</dt><dd>Degrés, minutes, secondes : N 45°11'15.2". Cartes papier.</dd>
-          <dt>UTM</dt><dd>Quadrillage en mètres : zone, puis distances est et nord. Cartes IGN au 1:25 000.</dd>
+    </section>
+    <details class="block tile" id="inCard" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><h2 class="tt">Lire les coordonnées</h2></summary>
+      <div class="tile-b">
+        <div class="row2">
+          <label class="btn big pic"><svg class="bi" aria-hidden="true"><use href="#i-cam"/></svg>Photographier<input class="sr-only" id="cam" type="file" accept="image/*" capture="environment"></label>
+          <label class="btn big pic sec"><svg class="bi" aria-hidden="true"><use href="#i-photos"/></svg>Choisir des photos<input class="sr-only" id="gal" type="file" accept="image/*" multiple></label>
+        </div>
+      <p class="hint flush" id="photoMsg" role="alert" hidden></p>
+      <p class="hint flush">Photographiez l'écran du GPS de face et en entier : la lecture se fait seule.</p>
+      <div class="steps" id="steps" hidden>
+        <div class="st-head" id="stepsHead"><svg class="st-ic" id="stepsIc" viewBox="0 0 24 24" aria-hidden="true"></svg><b class="st-sum" id="stepsSum" role="status"></b><button class="st-more" type="button" id="stepsMore" aria-expanded="false" aria-controls="stepsList">Détail</button></div>
+        <ol class="st-list" id="stepsList" aria-label="Étapes de la lecture"></ol>
+      </div>
+      <button class="btn sec wide" type="button" id="stepsStop" hidden>Arrêter et cadrer à la main</button>
+
+      <div class="crop" id="cropBox" data-tab="frame" hidden>
+        <div class="crop-tabs" role="group" aria-label="Réglage de la photo"><button type="button" data-tab="frame" aria-pressed="true">Cadrer</button><button type="button" data-tab="tilt" aria-pressed="false">Redresser</button><button type="button" data-tab="persp" aria-pressed="false">Perspective</button></div>
+        <p class="crop-hint" data-grp="frame">Posez le cadre jaune sur les coordonnées : tirez ses coins, pincez pour zoomer.</p>
+        <p class="crop-hint" data-grp="tilt">Tournez la photo jusqu’à ce que le texte suive les lignes.</p>
+        <p class="crop-hint" data-grp="persp">Posez les quatre ronds sur les coins de l’écran photographié.</p>
+        <div class="crop-stage" id="stage">
+          <canvas id="cv" role="img" aria-label="Photo à lire, cadre de lecture en jaune"></canvas>
+          <div class="sel" id="sel"><span class="h tl" data-h="tl"></span><span class="h tr" data-h="tr"></span><span class="h bl" data-h="bl"></span><span class="h br" data-h="br"></span></div>
+          <div class="guides" aria-hidden="true"></div>
+          <svg class="quad" id="quadSvg" aria-hidden="true" hidden><polygon id="quadPoly" points=""></polygon></svg>
+          <span class="qh" data-q="0" hidden></span><span class="qh" data-q="1" hidden></span><span class="qh" data-q="2" hidden></span><span class="qh" data-q="3" hidden></span>
+          <div class="zoombar"><button type="button" id="zIn" aria-label="Zoomer">+</button><button type="button" id="zOut" aria-label="Dézoomer">−</button></div>
+        </div>
+        <div class="crop-grp" data-grp="frame">
+          <button class="btn sec" type="button" id="cropAll">Toute la photo</button>
+          <button class="btn sec" type="button" id="rot">Pivoter d’un quart</button>
+        </div>
+        <div class="crop-grp tilt" data-grp="tilt">
+          <div class="tilt-bar"><input type="range" id="tilt" min="-45" max="45" step="0.5" value="0" aria-label="Inclinaison de la photo"><output id="tVal" for="tilt">0°</output></div>
+          <button class="btn sec" type="button" id="tL" aria-label="Tourner d’un demi-degré à gauche">−0,5°</button>
+          <button class="btn sec" type="button" id="tR" aria-label="Tourner d’un demi-degré à droite">+0,5°</button>
+          <button class="btn sec" type="button" id="tAuto">Aligner sur le texte</button>
+        </div>
+        <div class="crop-grp persp-row" id="perspRow" data-grp="persp">
+          <button class="btn sec" type="button" id="pAuto">Trouver les bords</button>
+          <button class="btn sec" type="button" id="pOrig">Photo d’origine</button>
+        </div>
+        <div class="crop-act">
+          <button class="btn" type="button" id="ocrGo">Lire les coordonnées</button>
+          <button class="btn" type="button" id="pApply">Remettre de face et lire</button>
+          <button class="btn sec" type="button" id="cropClose">Fermer</button>
+        </div>
+        <div class="zoneview" id="zoneView" hidden>
+          <p class="crop-hint">Partie de la photo qui a été lue : comparez-la avec le point.</p>
+          <canvas class="zone" id="zoneCv" role="img" aria-label="Partie de la photo lue, contraste renforcé"></canvas>
+          <button class="btn sec wide" type="button" id="reCrop">Recadrer</button>
+        </div>
+        <div class="prog" id="prog" hidden><div id="progBar"></div><span id="progTxt"></span></div>
+      </div>
+      <div class="enh" id="enhBox" hidden>
+        <p class="crop-hint">Réglez jusqu’à voir les chiffres bien nets, puis relisez.</p>
+        <canvas class="zone" id="enhCv" role="img" aria-label="Aperçu de la partie lue avec ce réglage"></canvas>
+        <div class="enh-row"><label for="enhC">Contraste</label><input type="range" id="enhC" min="0.6" max="2" step="0.1" value="1"><output id="enhCV" for="enhC">×1</output></div>
+        <div class="enh-row"><label for="enhS">Netteté</label><input type="range" id="enhS" min="0" max="2" step="0.1" value="0"><output id="enhSV" for="enhS">×0</output></div>
+        <div class="row3">
+          <button class="btn" type="button" id="enhGo">Relire</button>
+          <button class="btn sec" type="button" id="enhAuto">Réglage automatique</button>
+          <button class="btn sec" type="button" id="enhClose">Fermer</button>
+        </div>
+      </div>
+
+      <div class="srcwrap">
+        <div class="srchead"><label class="lbl" for="src">Ou collez le texte reçu</label><button class="clr" id="clear" type="button" aria-label="Effacer le texte">Effacer</button></div>
+        <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="SMS, lien Google Maps, coordonnées…"></textarea>
+      </div>
+      </div>
+    </details>
+    <details class="block tile" id="batchCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/><circle cx="8" cy="12" r="1.6"/><path d="M3 17l4-4 3 3 2-2 4 4"/></svg><h2 class="tt">Lot de photos</h2><small class="ts" id="batchSum"></small></summary>
+      <div class="tile-b">
+        <p class="hint flush">Rangées par heure de prise de vue. Touchez « Lire tout », puis « Vérifier » sur les photos qui le demandent.</p>
+        <ol class="blist" id="batchList"></ol>
+        <div class="row3">
+          <button class="btn" type="button" id="batchGo">Lire tout</button>
+          <button class="btn sec" type="button" id="batchAdd">Ajouter des photos</button>
+          <button class="btn sec" type="button" id="batchClear">Vider</button>
+        </div>
+        <p class="hint flush" id="batchMsg" role="status" hidden></p>
+      </div>
+    </details>
+    <details class="block tile fixer" id="fixCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><h2 class="tt">Corriger la lecture</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush">Faites tourner chaque chiffre vers le haut ou le bas pour retrouver ce qu'affiche la photo.</p>
+      <canvas class="zone" id="fixZone" hidden aria-label="Zone lue sur la photo"></canvas>
+      <div id="fixRows"></div>
+      <div class="fix-pm" role="group" aria-label="Chiffre choisi">
+        <button class="btn sec fix-nav" type="button" id="fixPrev" aria-label="Chiffre à gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="btn sec" type="button" id="fixMinus" aria-label="Diminuer le chiffre choisi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button class="btn sec" type="button" id="fixPlus" aria-label="Augmenter le chiffre choisi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button class="btn sec fix-nav" type="button" id="fixNext" aria-label="Chiffre à droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <p class="fix-out" id="fixOut" aria-live="polite"></p>
+      <div class="row3">
+        <button class="btn" type="button" id="fixOk">Valider</button>
+        <button class="btn sec" type="button" id="fixReset">Remettre</button>
+        <button class="btn sec" type="button" id="fixCancel">Annuler</button>
+      </div>
+      </div>
+    </details>
+    <details class="block tile" id="resCard" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg><h2 class="tt">Point de l'animal</h2><small class="ts" id="resSum"></small></summary>
+      <div class="tile-b">
+        <div class="result" id="result"></div>
+      </div>
+    </details>
+    <p class="sr-only" id="announce" aria-live="polite"></p>
+    <details class="block tile" id="histCard" hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><h2 class="tt">Historique des points</h2></summary>
+      <div class="tile-b">
+        <ul class="hist" id="hist"></ul>
+      </div>
+    </details>
+  </section>
+  <section class="scr" id="scr-send" aria-label="Envoyer">
+    <div class="block scr-none" id="sendEmpty">
+      <svg class="none-ic" aria-hidden="true"><use href="#i-share"/></svg>
+      <h2 class="tt">Pas encore de point à envoyer</h2>
+      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé. Un point douteux doit être corrigé ou confirmé avant tout envoi.</p>
+      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+    </div>
+    <details class="block tile" id="shareCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg><h2 class="tt">Transmettre le point</h2><small class="ts" id="shareSum"></small></summary>
+      <div class="tile-b">
+        <div class="grid2">
+          <button class="btn pic" type="button" id="shareBtn"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Partager le point</button>
+          <button class="btn pic wa" type="button" id="waBtn"><svg class="bi" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp</button>
+          <button class="btn pic sec" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrBox"><svg class="bi" aria-hidden="true"><use href="#i-qr"/></svg>QR code du point</button>
+          <button class="btn pic sec" type="button" id="copyMsg"><svg class="bi" aria-hidden="true"><use href="#i-copy"/></svg>Copier le message</button>
+        </div>
+        <button class="btn sec wide gpx-btn" type="button" id="gpxBtn"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX du point</button>
+        <p class="sent" id="shareDone" role="status" hidden></p>
+      <div class="qr" id="qrBox" hidden>
+        <div class="seg3" role="group" aria-label="Contenu du QR code">
+          <button type="button" data-qr="app" class="on" aria-pressed="true">Appli ESAM</button>
+          <button type="button" data-qr="maps" aria-pressed="false">Google Maps</button>
+          <button type="button" data-qr="geo" aria-pressed="false">Autre appli GPS</button>
+        </div>
+        <div id="qrImg" class="qrimg"></div>
+        <p class="hint" id="qrTxt"></p>
+      </div>
+        <span class="lbl">Ouvrir le point dans</span>
+        <div class="links" id="links"></div>
+        <p class="hint flush" id="linksHint"></p>
+      </div>
+    </details>
+    <details class="block tile" id="eqCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/></svg><h2 class="tt">Autres formats</h2><small class="ts" id="eqSum"></small></summary>
+      <div class="tile-b">
+        <p class="hint flush">Touchez un format pour le copier.</p>
+        <div class="eq" id="eq"></div>
+        <div class="grid2">
+          <button class="btn" type="button" id="eqShare">Partager les formats</button>
+          <button class="btn sec" type="button" id="eqCopy">Copier les formats</button>
+        </div>
+        <details class="eqhelp">
+          <summary>Que veulent dire DD, DMM, DMS, UTM ?</summary>
+          <dl>
+            <dt>DD</dt><dd>Degrés décimaux : 45.187560. Pour les cartes en ligne et DJI.</dd>
+            <dt>DMM</dt><dd>Degrés et minutes décimales : N 45°11.2536'. L'affichage habituel des GPS Garmin.</dd>
+            <dt>DMS</dt><dd>Degrés, minutes, secondes : N 45°11'15.2". Cartes papier.</dd>
+            <dt>UTM</dt><dd>Quadrillage en mètres : zone, puis distances est et nord. Cartes IGN au 1:25 000.</dd>
+          </dl>
+        </details>
+      </div>
+    </details>
+  </section>
+  <section class="scr" id="scr-drone" aria-label="Drone">
+    <div class="block scr-none" id="droneEmpty">
+      <svg class="none-ic" aria-hidden="true"><use href="#i-drone"/></svg>
+      <h2 class="tt">Pas encore de point pour le drone</h2>
+      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé. Les valeurs à recopier dans DJI Pilot 2 s'affichent ici dès que le point est sûr.</p>
+      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+    </div>
+    <details class="block tile" id="pilotCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M7.5 7.5l2.5 2.5M16.5 7.5L14 10M7.5 16.5l2.5-2.5M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg><h2 class="tt">Saisie drone DJI Pilot 2</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush pilot-how">Dans Pilot 2, <b>Modifier les repères</b> : recopiez les champs dans cet ordre, longitude, latitude, puis altitude. Un toucher copie une valeur.</p>
+        <div class="pilot" id="pilot"></div>
+      </div>
+    </details>
+  </section>
+  <section class="scr" id="scr-map" aria-label="Carte">
+    <details class="block tile" id="mapCard" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><h2 class="tt">Carte et guidage</h2><small class="ts" id="mapSum"></small></summary>
+      <div class="tile-b">
+        <div class="maphead" role="group" aria-labelledby="mapCenter">
+          <span class="lbl" id="mapCenter">Centrer sur</span>
+          <button class="chip" type="button" id="fitBoth">Les deux</button>
+          <button class="chip" type="button" id="goTarget">Point</button>
+          <button class="chip" type="button" id="goMe">Moi</button>
+          <button class="chip" type="button" id="trackFit">Suivi</button>
+        </div>
+        <div id="map" role="region" aria-label="Carte"></div>
+        <div class="dist" id="dist">
+          <div><span>Distance</span><b id="dD">-</b></div>
+          <div><span>Cap</span><b id="dB">-</b></div>
+          <div><span>Dénivelé</span><b id="dZ">-</b><small id="dZme"></small></div>
+          <div><span>Précision</span><b id="dA">-</b></div>
+        </div>
+        <p class="hint" id="geoMsg" role="status" hidden></p>
+      </div>
+    </details>
+  </section>
+  <section class="scr" id="scr-track" aria-label="Suivi">
+    <div class="block scr-none" id="trackEmpty">
+      <svg class="none-ic" aria-hidden="true"><use href="#i-track"/></svg>
+      <h2 class="tt">Aucun point au suivi</h2>
+      <p class="hint flush">Un point sûr lu sur une photo y entre de lui-même. Pour un texte collé, touchez « Ajouter au suivi » sous le point.</p>
+      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+      <label class="btn sec wide" for="trackFile">Importer un suivi (GPX ou lien)</label>
+    </div>
+    <details class="block tile" id="trackCard" open hidden>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M6.8 16.2l3.8-6M13.8 9.4l3.6 2.9"/></svg><h2 class="tt">Suivi des points</h2><small class="ts" id="trackSum"></small></summary>
+      <div class="tile-b">
+        <div class="tp-name">
+          <label class="lbl" for="trackName">Nom de l'animal</label>
+          <input class="tname" type="text" id="trackName" placeholder="ex. Pirate" maxlength="40" autocomplete="off" aria-describedby="nameMsg">
+          <p class="hint flush name-msg" id="nameMsg">À saisir avant de partager : il accompagne le message de suivi et le fichier GPX.</p>
+        </div>
+        <div class="grid2">
+          <button class="btn pic" type="button" id="trackShare"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Partager le suivi</button>
+          <button class="btn pic sec" type="button" id="trackCopy"><svg class="bi" aria-hidden="true"><use href="#i-copy"/></svg>Copier le suivi</button>
+        </div>
+        <button class="btn sec wide gpx-btn" type="button" id="trackGpx"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX du suivi</button>
+        <p class="hint flush" id="trackMsg" role="status" hidden></p>
+        <p class="hint flush">Corrigez la date d'un point si le signalement est plus ancien.</p>
+        <ol class="tlist" id="trackList"></ol>
+        <p class="hint flush" id="trackOne" hidden>Un seul point : ajoutez le signalement suivant pour mesurer le trajet.</p>
+        <div class="dist tstats" id="trackStats"></div>
+        <div class="tprof" id="trackProfile"></div>
+        <details class="tp-more" id="trackMore">
+          <summary>Poursuivre plus tard ou sur un autre téléphone</summary>
+          <div class="tp-more-b">
+            <p class="hint flush">Le lien, ouvert dans GPS ESAM, y installe le suivi ; le GPX (fichier de trace) s'ouvre dans les applis de carte et les GPS.</p>
+            <p class="hint flush name-msg" id="gpxName" hidden>Sans nom de l'animal (champ « Nom de l'animal » plus haut), le lien et le GPX partent sans.</p>
+            <div class="grid2">
+              <button class="btn sec" type="button" id="trackLink">Partager le lien du suivi</button>
+              <button class="btn sec" type="button" id="trackLinkCopy">Copier le lien du suivi</button>
+              <label class="btn sec" for="trackFile">Importer GPX ou lien</label>
+              <input id="trackFile" type="file" accept=".gpx,.txt,application/gpx+xml,text/plain" hidden>
+            </div>
+          </div>
+        </details>
+        <button class="btn sec wide" type="button" id="trackClear">Vider le suivi</button>
+      </div>
+    </details>
+  </section>
+  <section class="scr" id="scr-help" aria-label="Aide">
+    <details class="block tile" id="helpNav" open>
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><h2 class="tt">Les écrans de l'appli</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush">Touchez un pictogramme en bas de l'écran, ou faites glisser l'écran vers la gauche ou la droite.</p>
+        <ul class="scr-list">
+        <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, corriger, AirOps, itinéraire.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli, autres formats.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Saisie du repère dans DJI Pilot 2.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="track"><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><span><b>Suivi</b>Signalements successifs d'un même animal.</span></button></li>
+        </ul>
+      </div>
+    </details>
+    <details class="block tile" id="helpSend">
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><h2 class="tt">Envoyer le point vers mon appli</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush">Il faut d'abord un point sûr à l'écran Point. Ensuite, selon l'appli :</p>
+        <dl class="how">
+          <dt>Google Maps</dt><dd>Écran <b>Envoyer</b>, « Google Maps » : le point sur la carte. Écran <b>Point</b>, « Itinéraire » : le trajet en voiture depuis votre position.</dd>
+          <dt>Waze, OsmAnd, Organic Maps</dt><dd>Écran <b>Envoyer</b>, « Autre appli GPS » : le téléphone propose les applis installées.</dd>
+          <dt>Cartes IGN</dt><dd>Écran <b>Envoyer</b>, « Appli Cartes IGN ».</dd>
+          <dt>Whympr, autre appli de carte, GPS</dt><dd>Écran <b>Envoyer</b>, « Fichier GPX du point ». Sur Android, le fichier est téléchargé : touchez « Ouvrir » dans le bandeau du navigateur, puis choisissez votre appli.</dd>
+          <dt>DJI Pilot 2</dt><dd>Écran <b>Drone</b> : recopiez longitude, latitude puis altitude dans « Modifier les repères ».</dd>
+          <dt>AirOps</dt><dd>Écran <b>Point</b>, « AirOps » : les coordonnées sont copiées et la carte s'ouvre. Collez-les dans la recherche d'AirOps.</dd>
+          <dt>Un collègue</dt><dd>Écran <b>Envoyer</b> : « Partager le point », « WhatsApp », ou « QR code du point » qu'il lit avec son appareil photo.</dd>
+          <dt>Radio, carte papier, autre</dt><dd>Écran <b>Envoyer</b>, « Autres formats » : DD, DMM, DMS, UTM. Un toucher copie le format.</dd>
         </dl>
-      </details>
-    </div>
-  </details>
-  <details class="block tile" id="histCard" hidden>
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><h2 class="tt">Historique des points</h2></summary>
-    <div class="tile-b">
-      <ul class="hist" id="hist"></ul>
-    </div>
-  </details>
-  <details class="block tile" id="favCard">
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><h2 class="tt">Favori Pat'rouille</h2></summary>
-    <div class="tile-b">
-      <p class="hint flush">Un favori du navigateur qui, sur une fiche intervention de Pat'rouille, liste les points de la carte et le centre des zones, à copier ou à ouvrir ici. Il ne lit que la carte, n'envoie rien et ne modifie rien dans Pat'rouille.</p>
-      <span class="lbl">Installer depuis un ordinateur</span>
-      <p class="hint flush">Affichez la barre de favoris (Ctrl + Maj + B), puis faites-y glisser ce bouton. Si Chrome synchronise vos favoris, il arrive aussi sur le téléphone.</p>
-      <a class="btn wide fav-drag" id="favLink">GPS ESAM</a>
-      <span class="lbl">Installer depuis un téléphone</span>
-      <button class="btn sec wide" type="button" id="favCopy">Copier le script</button>
-      <p class="hint flush">Ajoutez ensuite n'importe quelle page aux favoris de Chrome et modifiez ce favori : nommez-le « GPS ESAM », effacez son adresse et collez le script à la place.</p>
-      <p class="hint flush" id="favMsg" role="status" hidden></p>
-      <span class="lbl">Lancer</span>
-      <p class="hint flush">Ouvrez une fiche intervention. Sur ordinateur, cliquez sur le favori. Sur téléphone, tapez « GPS ESAM » dans la barre d'adresse et touchez la proposition marquée d'une étoile : depuis la liste des favoris, Chrome ne le lance pas.</p>
-    </div>
-  </details>
-  <details class="block tile" id="offCard">
-    <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><h2 class="tt">Hors ligne</h2></summary>
-    <div class="tile-b">
-      <button class="btn sec wide" type="button" id="prepOff">Préparer la lecture de photo sans réseau</button>
-      <p class="hint" id="prepMsg" role="status">À faire une fois, avec du réseau (7 Mo) ; la carte, elle, ne garde que les zones déjà vues.</p>
-    </div>
-  </details>
+        <button class="btn sec wide" type="button" data-nav="send"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Aller à l'écran Envoyer</button>
+      </div>
+    </details>
+    <details class="block tile" id="helpInstall">
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><h2 class="tt">Installer l'appli sur le téléphone</h2></summary>
+      <div class="tile-b">
+        <dl class="how">
+          <dt>Android (Chrome)</dt><dd>Menu <b>⋮</b> en haut à droite, puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</dd>
+          <dt>iPhone (Safari)</dt><dd>Bouton <b>Partager</b>, puis « Sur l'écran d'accueil ».</dd>
+          <dt>Sans réseau</dt><dd>Une fois, avec du réseau : « Préparer la lecture de photo sans réseau », dans « Hors ligne » ci-dessous. La carte ne garde que les zones déjà vues : affichez la zone d'intervention avant de partir.</dd>
+          <dt>Mise à jour</dt><dd>L'appli se met à jour seule dès qu'elle a du réseau. Son numéro de version est en haut de l'écran.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="block tile" id="helpTrack">
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><h2 class="tt">Suivre un animal sur plusieurs points</h2></summary>
+      <div class="tile-b">
+        <ol class="how-steps">
+          <li>Un point sûr lu sur une photo entre de lui-même au suivi, daté de la photo. Pour un texte collé, touchez « Ajouter au suivi » sous le point.</li>
+          <li>Écran <b>Suivi</b> : saisissez le nom de l'animal et corrigez la date d'un point si le signalement est plus ancien. L'appli calcule distance, cap, durée et vitesse entre les points.</li>
+          <li>« Partager le suivi » envoie le message. « Fichier GPX du suivi » s'ouvre dans les applis de carte.</li>
+          <li>Pour continuer sur un autre téléphone : « Partager le lien du suivi ». Ouvert dans GPS ESAM, le lien y installe le suivi.</li>
+          <li>À l'ouverture de l'appli, un suivi déjà enregistré est proposé : le continuer ou repartir de zéro.</li>
+        </ol>
+        <button class="btn sec wide" type="button" data-nav="track"><svg class="bi" aria-hidden="true"><use href="#i-track"/></svg>Aller à l'écran Suivi</button>
+      </div>
+    </details>
+    <details class="block tile" id="offCard">
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><h2 class="tt">Hors ligne</h2></summary>
+      <div class="tile-b">
+        <button class="btn sec wide" type="button" id="prepOff"><svg class="bi" aria-hidden="true"><use href="#i-down"/></svg>Préparer la lecture de photo sans réseau</button>
+        <p class="hint" id="prepMsg" role="status">À faire une fois, avec du réseau (7 Mo) ; la carte, elle, ne garde que les zones déjà vues.</p>
+      </div>
+    </details>
+    <details class="block tile" id="favCard">
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><h2 class="tt">Favori Pat'rouille</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush">Un favori du navigateur qui, sur une fiche intervention de Pat'rouille, liste les points de la carte et le centre des zones, à copier ou à ouvrir ici. Il ne lit que la carte, n'envoie rien et ne modifie rien dans Pat'rouille.</p>
+        <span class="lbl">Installer depuis un ordinateur</span>
+        <p class="hint flush">Affichez la barre de favoris (Ctrl + Maj + B), puis faites-y glisser ce bouton. Si Chrome synchronise vos favoris, il arrive aussi sur le téléphone.</p>
+        <a class="btn wide fav-drag" id="favLink">GPS ESAM</a>
+        <span class="lbl">Installer depuis un téléphone</span>
+        <button class="btn sec wide" type="button" id="favCopy">Copier le script</button>
+        <p class="hint flush">Ajoutez ensuite n'importe quelle page aux favoris de Chrome et modifiez ce favori : nommez-le « GPS ESAM », effacez son adresse et collez le script à la place.</p>
+        <p class="hint flush" id="favMsg" role="status" hidden></p>
+        <span class="lbl">Lancer</span>
+        <p class="hint flush">Ouvrez une fiche intervention. Sur ordinateur, cliquez sur le favori. Sur téléphone, tapez « GPS ESAM » dans la barre d'adresse et touchez la proposition marquée d'une étoile : depuis la liste des favoris, Chrome ne le lance pas.</p>
+      </div>
+    </details>
+    <footer class="foot">GPS ESAM · by Julok</footer>
+  </section>
 </main>
-<footer class="foot">GPS ESAM · by Julok</footer>
+<nav class="tabs" id="tabs" aria-label="Écrans de l'appli">
+  <button class="tab" type="button" data-nav="point" aria-controls="scr-point"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-pin"/></svg><b class="tab-b" id="tb-point" hidden></b></span><span class="tab-t">Point</span></button>
+  <button class="tab" type="button" data-nav="send" aria-controls="scr-send"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-share"/></svg><b class="tab-b" id="tb-send" hidden></b></span><span class="tab-t">Envoyer</span></button>
+  <button class="tab" type="button" data-nav="drone" aria-controls="scr-drone"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-drone"/></svg><b class="tab-b" id="tb-drone" hidden></b></span><span class="tab-t">Drone</span></button>
+  <button class="tab" type="button" data-nav="map" aria-controls="scr-map"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-map"/></svg><b class="tab-b" id="tb-map" hidden></b></span><span class="tab-t">Carte</span></button>
+  <button class="tab" type="button" data-nav="track" aria-controls="scr-track"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-track"/></svg><b class="tab-b" id="tb-track" hidden></b></span><span class="tab-t">Suivi</span></button>
+  <button class="tab" type="button" data-nav="help" aria-controls="scr-help"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-help"/></svg><b class="tab-b" id="tb-help" hidden></b></span><span class="tab-t">Aide</span></button>
+</nav>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/qrcode/qrcode.js"></script>

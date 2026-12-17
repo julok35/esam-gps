@@ -1,5 +1,5 @@
 /* GPS ESAM : point d'entrée. Lecture du texte, affichage du résultat, liens, événements. */
-import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile } from './util.js';
+import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile, ico } from './util.js';
 import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
 import { parse, toDMM, toDMS, toUTM, shortLinks } from './parser.js';
 import { RELAY, expandShort } from './shortlink.js';
@@ -12,6 +12,7 @@ import { initFix, openFix, closeFix } from './fix.js';
 import { initPlace, showPlace, placeText } from './place.js';
 import { initCompass } from './compass.js';
 import { initFavori } from './favori.js';
+import { initNav, goScreen } from './nav.js';
 import { confidence, trusted, carryDoubt } from './trust.js';
 import {
   initTrack,
@@ -381,7 +382,7 @@ function render() {
       // point tiré d'une adresse (lieu désigné par son nom) : rien à comparer chiffre par chiffre, il se vérifie sur la carte
       `<p class="flush">${
         addr
-          ? 'Vérifiez sur la carte (tuile « Carte et guidage ») que le point tombe bien sur le lieu. Corrigez avec les molettes, ou confirmez s\u2019il est au bon endroit.'
+          ? 'Vérifiez sur la carte (écran Carte) que le point tombe bien sur le lieu. Corrigez avec les molettes, ou confirmez s\u2019il est au bon endroit.'
           : `Comparez chiffre par chiffre avec ${
               photo ? 'la photo' : 'votre source (SMS, message, écran)'
             }. Corrigez avec les molettes, ou confirmez si tout est identique.`
@@ -425,7 +426,11 @@ function render() {
   drawPilot(c);
   $('pilotCard').hidden = false;
 
-  // ouvrir le point dans d'autres cartes
+  // ouvrir le point dans d'autres cartes : toutes les applis au même endroit. « Autre appli GPS » (lien geo:) suit la
+  // règle d'AirOps et d'Itinéraire : pas hors de France métropolitaine ni pour un point qui semble inversé.
+  $('linksHint').textContent = `${
+    chk.ok ? 'Waze, OsmAnd, Organic Maps : « Autre appli GPS ». ' : ''
+  }Whympr, autre appli de carte ou GPS : « Fichier GPX du point ».`;
   $('links').innerHTML =
     `<a class="wide" target="_blank" rel="noopener" href="${ignUrl(c.lat, c.lon)}">Appli Cartes IGN</a>` +
     `<a target="_blank" rel="noopener" href="https://cartes.gouv.fr/explorer-les-cartes/?c=${lo},${
@@ -433,7 +438,7 @@ function render() {
     }&z=16&permalink=yes">cartes.gouv.fr</a>` +
     `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${la},${
       lo
-    }">Google Maps</a>`;
+    }">Google Maps</a>${chk.ok ? `<a class="wide" data-go="1" href="${geoUrl(c.lat, c.lon)}">${ico('nav')}Autre appli GPS</a>` : ''}`;
 
   // autres formats : chaque ligne se copie d'un toucher, le tout se partage
   $('eq').innerHTML = eqRows(c)
@@ -473,7 +478,9 @@ function goBlock(c, chk, held) {
     const off = `type="button" disabled${held ? ` aria-describedby="${held}"` : ''}`;
     return (
       `<div class="go off"><div class="go-row">` +
-      `<button class="btn big" ${off}>AirOps</button>${qm}<button class="btn big sec" ${off}>Itinéraire</button></div>${
+      `<button class="btn big pic" ${off}>${ico('air')}AirOps</button>${qm}<button class="btn big pic sec" ${off}>${ico(
+        'route'
+      )}Itinéraire</button></div>${
         held
           ? ''
           : `<p class="go-why flush">${esc(chk.msg)}</p>${
@@ -486,13 +493,13 @@ function goBlock(c, chk, held) {
   }
   return (
     `<div class="go"><div class="go-row">` +
-    `<a class="btn big" target="_blank" rel="noopener" data-airops="${ddText(c.lat, c.lon)}" href="${airopsUrl(
+    `<a class="btn big pic" target="_blank" rel="noopener" data-airops="${ddText(c.lat, c.lon)}" href="${airopsUrl(
       c.lat,
       c.lon
-    )}">AirOps</a>${qm}<a class="btn big sec" target="_blank" rel="noopener" data-go="1" href="${esc(
+    )}">${ico('air')}AirOps</a>${qm}<a class="btn big pic sec" target="_blank" rel="noopener" data-go="1" href="${esc(
       routeUrl(c.lat, c.lon)
-    )}">Itinéraire</a></div>` +
-    `<a class="go-alt" data-go="1" href="${geoUrl(c.lat, c.lon)}">Autre appli GPS</a>` +
+    )}">${ico('route')}Itinéraire</a></div>` +
+    `<a class="go-alt" data-go="1" href="${geoUrl(c.lat, c.lon)}">${ico('nav')}Autre appli GPS</a>` +
     `<p class="go-msg flush" id="goMsg" role="status" hidden></p>` +
     `<div class="go-manual" id="goManual" hidden></div>${help}</div>`
   );
@@ -561,13 +568,11 @@ function trackButton() {
   el.innerHTML =
     (i
       ? `<div class="btn ok wide" role="status">Point ${i} du suivi${n ? ` · ${esc(n)}` : ''}</div>`
-      : `<button class="btn sec wide" type="button" data-track="1">Ajouter au suivi${
+      : `<button class="btn sec wide" type="button" data-track="1">${ico('add')}Ajouter au suivi${
           n ? ` · ${esc(n)}` : ' des points'
         }</button>`) +
     (ti && !i ? `<p class="flush">${esc(ti)}</p>` : '') +
-    (n || i
-      ? ''
-      : '<p class="flush">Nom de l\u2019animal : à saisir dans « Suivi des points », avant de le partager.</p>');
+    (n || i ? '' : '<p class="flush">Nom de l\u2019animal : à saisir à l\u2019écran Suivi, avant de le partager.</p>');
 }
 // Annonce de ce que le suivi a fait du point (voir track.placePoint)
 function sayTrack(res) {
@@ -907,6 +912,7 @@ initTrack(() => {
 initPlace();
 initCompass();
 initFavori();
+initNav();
 $('ver').textContent = `v${VERSION}`;
 drawHist();
 let h0 = (location.hash || '').slice(1);
@@ -920,6 +926,7 @@ if (tr0) {
   $('trackMsg').hidden = false;
   $('trackMsg').textContent = importTrack(tr0);
   setHash('');
+  goScreen('track', { now: true }); // l'appli s'ouvre sur le suivi reçu, là où ce message est affiché
 } else askResume(); // suivi déjà enregistré sur ce téléphone : le continuer ou repartir de zéro
 lastParse = parse(src.value);
 render();
