@@ -1,4 +1,5 @@
-/* Fiche terrain ESAM : bandeau Bleu glacier, une colonne au pouce, résultat en gros chiffres, carte pleine largeur. */
+/* Fiche terrain ESAM : bandeau Bleu glacier, six écrans à faire glisser, barre de pictogrammes au pouce, résultat en
+   gros chiffres, carte pleine largeur. */
 :root {
   --noir: #111111; --glacier: #AFC8E8; --jaune: #FFD400; --rouge: #E6332A;
   --bg: #F5F7FA; --surface: #FFFFFF; --fg: #111111; --muted: #4A5361; --line: #E2E6EC;
@@ -28,16 +29,22 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: var(--fs-md); line-height: 1.5; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.band { position: sticky; top: 0; z-index: 1100; background: var(--glacier); color: var(--noir); border-bottom: var(--b-fort) solid var(--noir); padding-top: env(safe-area-inset-top, 0px); }
+html { -webkit-text-size-adjust: 100%; height: 100%; }
+/* la page ne défile pas : bandeau en haut, écrans au milieu (chacun défile pour lui), pictogrammes en bas */
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: var(--fs-md); line-height: 1.5; height: 100vh; height: 100dvh; display: grid; grid-template: "band" auto "pager" minmax(0, 1fr) "tabs" auto / minmax(0, 1fr); overflow: hidden; }
+.band { grid-area: band; position: relative; z-index: 1100; background: var(--glacier); color: var(--noir); border-bottom: var(--b-fort) solid var(--noir); padding-top: env(safe-area-inset-top, 0px); }
 .band-in { max-width: 680px; margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; gap: 10px; }
 .band img { width: 40px; height: 40px; flex: none; }
 .ver { align-self: flex-end; margin-bottom: 3px; font: 600 var(--fs-xs) var(--f-label); letter-spacing: var(--ls-caps); color: var(--encre2); }
 .band h1 { font-family: var(--f-display); font-weight: 400; font-size: var(--fs-2xl); line-height: 1; margin: 0; text-transform: uppercase; }
 .band p { margin: 4px 0 0; font-family: var(--f-label); font-weight: 600; font-size: var(--fs-sm); letter-spacing: var(--ls-caps); text-transform: uppercase; }
 .net { margin-left: auto; font: 600 var(--fs-sm) var(--f-label); letter-spacing: var(--ls-caps); text-transform: uppercase; background: var(--noir); color: var(--jaune); padding: 4px 8px; border-radius: var(--r-s); }
-main { max-width: 680px; margin: 0 auto; padding-inline: 12px; padding-block: 12px 32px; display: grid; gap: 12px; }
+/* Écrans : côte à côte, un par largeur d'écran, glissés au doigt (défilement à crans du navigateur) ; chaque écran
+   défile en hauteur pour lui-même et garde sa place quand on revient. 100cqi : la largeur d'un écran (celle de la
+   rangée), qui n'est pas toujours celle de la fenêtre (barre sur le côté quand le téléphone est à l'horizontale). */
+.pager { container-type: inline-size; grid-area: pager; min-width: 0; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pager::-webkit-scrollbar { display: none; }
+.scr { flex: 0 0 100%; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 12px max(12px, calc(50% - 340px)) 24px; padding-inline: max(12px, calc(50cqi - 340px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .block { background: var(--surface); border: var(--b-fin) solid var(--line); border-radius: var(--r-l); padding: 12px; min-width: 0; }
 .fold { padding: 0; }
 .fold > summary { cursor: pointer; padding: 12px 14px; min-height: var(--hit); font: 600 var(--fs-sm) var(--f-label); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); list-style: none; display: flex; justify-content: space-between; align-items: center; }
@@ -74,7 +81,7 @@ textarea:focus { outline: 2px solid transparent; border-color: var(--fg); box-sh
 /* focus : anneau noir, jaune, noir, visible sur blanc, sur le bandeau glacier, sur fond sombre et sur un bouton jaune */
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible, label.btn:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--ring); }
 .ex-note { font-size: var(--fs-sm); color: var(--muted); }
-.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; font: 700 var(--fs-md)/1.15 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; padding: 10px 14px; border-radius: var(--r-m); border: var(--b-ctl) solid var(--noir); background: var(--jaune); color: var(--noir); cursor: pointer; min-height: var(--hit); min-width: 0; max-width: 100%; overflow-wrap: anywhere; user-select: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font: 700 var(--fs-md)/1.15 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; padding: 10px 14px; border-radius: var(--r-m); border: var(--b-ctl) solid var(--noir); background: var(--jaune); color: var(--noir); cursor: pointer; min-height: var(--hit); min-width: 0; max-width: 100%; overflow-wrap: anywhere; user-select: none; }
 /* boutons en rangée : texte resserré pour rester dans la tuile sur les petits écrans */
 .row2 .btn, .row3 .btn, .row4 .btn, .grid2 .btn, .cp .btn { letter-spacing: var(--ls-btn); padding-inline: 4px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -148,8 +155,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .maphead .chip:active { background: var(--glacier); color: var(--noir); }
 .maphead .chip { white-space: nowrap; }
 @media (max-width: 400px) { .maphead { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 4px; } .maphead .lbl { grid-column: 1 / -1; } }
-/* carte : de quoi s'orienter sans occuper l'écran (40 % en portrait, la moitié à l'horizontale) */
-#map { height: 40vh; height: 40svh; min-height: 240px; max-height: 440px; border-radius: 10px; border: 1.5px solid var(--line); z-index: 0; }
+/* carte : seule sur son écran, elle prend la hauteur qui reste sous le bandeau, les boutons de centrage et les mesures
+   (distance, cap, dénivelé, précision), pour tenir sans défiler ; la moitié de la hauteur à l'horizontale */
+#map { height: 40vh; height: calc(100svh - 500px); min-height: 240px; max-height: 600px; border-radius: 10px; border: 1.5px solid var(--line); z-index: 0; }
 @media (orientation: landscape) and (max-height: 500px) { #map { height: 50vh; height: 50svh; min-height: 180px; } }
 .leaflet-container { font-family: var(--f-body); }
 .dist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -191,16 +199,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .memo strong { font-family: var(--f-label); letter-spacing: var(--ls-caps); text-transform: uppercase; font-size: var(--fs-sm); display: block; margin-bottom: 4px; }
 .memo p { margin: 0; }
 footer { font-size: var(--fs-xs); color: var(--muted); text-align: center; }
-.foot { padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)); font: 600 var(--fs-xs) var(--f-label); letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.foot { padding: 4px 16px 0; font: 600 var(--fs-xs) var(--f-label); letter-spacing: var(--ls-caps); text-transform: uppercase; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip { transition: background .15s, border-color .15s; } .prog div { transition: width .2s; } }
 
 .leaflet-top, .leaflet-bottom { z-index: 900; }
-.result, #resCard, #cropBox, #zoneView, #fixCard, #mapCard { scroll-margin-top: 104px; }
+.result, #resCard, #cropBox, #zoneView, #fixCard, #mapCard { scroll-margin-top: 8px; }
 /* Saisie DJI Pilot 2 : recopie à la main au soleil. Toute la largeur de l'écran, la moitié de sa hauteur,
-   noir sur blanc quel que soit le thème, chiffres aussi grands que la largeur le permet. */
-body { overflow-x: clip; } /* la tuile pleine largeur (100vw) ne doit pas faire défiler la page de côté */
+   noir sur blanc quel que soit le thème, chiffres aussi grands que la largeur le permet. La tuile déborde des marges
+   de son écran (.scr), qui coupe ce qui dépasse sur le côté. */
 #pilotCard { --surface: #FFFFFF; --fg: #000000; --muted: #333333; --line: #000000; --ok: #0B5A26; --ok-bg: #D7F0DF;
-  margin-inline: calc(50% - 50vw); border-radius: 0; border-width: 3px 0; background: #FFFFFF; color: #000000; color-scheme: light; }
+  margin-inline: calc(50% - 50vw); margin-inline: calc(50% - 50cqi); border-radius: 0; border-width: 3px 0; background: #FFFFFF; color: #000000; color-scheme: light; }
 #pilotCard > summary .ic { background: var(--jaune); }
 #pilotCard .tile-b { width: 100%; max-width: 1000px; margin-inline: auto; padding-inline: 10px; }
 /* hauteur : la moitié de l'écran, moins le titre et la consigne de la tuile */
@@ -384,7 +392,7 @@ main:has(#holdZone) #zoneView > .crop-hint, main:has(#holdZone) #zoneCv { displa
 .pin-n.cur { background: var(--jaune); color: var(--noir); border-color: var(--noir); box-shadow: 0 0 0 3px #1E6FD9, 0 2px 8px rgba(0,0,0,.5); transform: scale(1.3); }
 .pin-n { width: 24px; height: 24px; border-radius: 50%; background: #1E6FD9; color: #fff; border: var(--b-ctl) solid #fff; display: grid; place-items: center; font: 700 var(--fs-sm)/1 var(--f-label); box-shadow: 0 0 0 1.5px #1E6FD9, 0 2px 6px rgba(0,0,0,.4); }
 .pin-n.multi { width: 100%; padding: 0 6px; border-radius: var(--r-l); box-sizing: border-box; white-space: nowrap; }
-#steps, #enhBox, #trackCard { scroll-margin-top: 104px; }
+#steps, #enhBox, #trackCard { scroll-margin-top: 8px; }
 
 /* Lot de photos : poignée, vignette, date, état, retrait, « Vérifier » dessous ; ligne soulevée pendant le glisser */
 .blist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
@@ -412,7 +420,7 @@ main:has(#holdZone) #zoneView > .crop-hint, main:has(#holdZone) #zoneCv { displa
 .bx:disabled { background: var(--dis-bg); border-color: var(--dis-line); border-style: dashed; color: var(--dis-fg); cursor: not-allowed; }
 .bp > .chip.go { background: var(--jaune); border-color: var(--noir); color: var(--noir); font-weight: 700; }
 .bp > .chip:disabled { cursor: not-allowed; }
-#batchCard { scroll-margin-top: 104px; }
+#batchCard { scroll-margin-top: 8px; }
 
 /* Relief du suivi : altitude de chaque point, montée / descente de l'étape, profil du terrain */
 .tp-z { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; margin-top: 4px; }
@@ -439,7 +447,7 @@ main:has(#holdZone) #zoneView > .crop-hint, main:has(#holdZone) #zoneCv { displa
 .go-row .btn { text-decoration: none; padding-inline: 6px; }
 .go-q { min-height: var(--hit); border-radius: 50%; border: var(--b-ctl) solid var(--ctl); background: var(--surface); color: var(--fg); font: 700 var(--fs-xl)/1 var(--f-body); cursor: pointer; padding: 0; align-self: center; height: var(--hit); }
 .go-q[aria-expanded="true"] { border-color: var(--noir); background: var(--soft); }
-.go-alt { justify-self: end; display: inline-flex; align-items: center; min-height: var(--hit); font: 600 var(--fs-md) var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; color: var(--fg); text-underline-offset: 3px; padding: 0 4px; }
+.go-alt { justify-self: end; display: inline-flex; align-items: center; gap: 6px; min-height: var(--hit); font: 600 var(--fs-md) var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; color: var(--fg); text-underline-offset: 3px; padding: 0 4px; }
 .go-msg { background: var(--ok-bg); color: var(--ok); border: var(--b-fin) solid var(--ok); border-radius: var(--r-m); padding: 10px 12px; font-weight: 700; font-size: var(--fs-md); }
 .go-why { color: var(--fg); font-weight: 600; font-size: var(--fs-md); }
 .go-manual { background: var(--pale); border: var(--b-ctl) solid var(--rouge); border-radius: var(--r-m); padding: 10px 12px; display: grid; gap: 8px; font-size: var(--fs-md); }
@@ -499,3 +507,52 @@ small { font-size: var(--fs-sm); }
 .fix-pm svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .fix-pm .fix-nav svg { width: 22px; height: 22px; }
 .gpx-btn { margin-top: 6px; }
+
+/* Pictogrammes des boutons : un symbole de la planche d'index.html (svg.sprite), au trait, de la couleur du texte */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.bi { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* bouton à pictogramme : le dessin au-dessus du libellé, plus haut qu'un bouton simple, reconnu avant d'être lu */
+.btn.pic { flex-direction: column; gap: 4px; min-height: 72px; padding-block: 8px; }
+.pic .bi { width: 28px; height: 28px; }
+.btn.wa .bi { stroke-width: 2.2; }
+
+/* Barre des écrans, en bas, sous le pouce : un pictogramme et un mot par écran ; l'écran affiché est en jaune.
+   Pastille : ce qui attend dans l'écran (point à vérifier, point prêt, nombre de points du suivi). */
+.tabs { grid-area: tabs; position: relative; z-index: 1100; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border-top: var(--b-fort) solid var(--noir); padding: 0 max(0px, calc(50% - 340px)) env(safe-area-inset-bottom, 0px); }
+.tab { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 60px; padding: 6px 0 5px; border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 var(--fs-xs)/1.1 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; }
+.tab-i { position: relative; display: grid; place-items: center; width: 50px; height: 30px; border-radius: var(--r-pill); border: var(--b-ctl) solid transparent; }
+.tab-ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tab[aria-current] { color: var(--fg); font-weight: 700; }
+.tab[aria-current] .tab-i { background: var(--jaune); border-color: var(--noir); color: var(--noir); }
+.tab:focus-visible { box-shadow: var(--ring-in); }
+.tab-b { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border-radius: var(--r-pill); border: var(--b-fin) solid var(--surface); font: 700 var(--fs-xs)/1 var(--f-label); letter-spacing: 0; }
+.tab-b-ok { background: var(--ok); color: var(--ok-bg); }
+.tab-b-warn { background: var(--rouge-fonce); color: #FFFFFF; }
+.tab-b-n { background: #1E6FD9; color: #FFFFFF; }
+@media (prefers-color-scheme: dark) { .tabs { border-color: var(--line); } }
+/* téléphone à l'horizontale : la hauteur manque, la largeur non ; la barre passe sur le côté gauche, en colonne */
+@media (orientation: landscape) and (max-height: 500px) {
+  body { grid-template: "band band" auto "tabs pager" minmax(0, 1fr) / auto minmax(0, 1fr); }
+  .tabs { grid-template-columns: none; grid-template-rows: repeat(6, minmax(0, 1fr)); border-top: 0; border-right: var(--b-fort) solid var(--noir); padding: 0 0 0 env(safe-area-inset-left, 0px); }
+  .tab { min-width: 68px; min-height: 0; gap: 1px; padding: 1px 4px; }
+  .tab-i { height: 26px; }
+  .tab-b { top: -4px; }
+}
+/* un doigt qui glisse sur une réglette la règle : il ne change pas d'écran */
+input[type="range"] { touch-action: pan-y; }
+
+/* Écran sans rien encore (pas de point à envoyer, suivi vide) : ce qui manque, et le bouton qui y mène */
+.scr-none { display: grid; gap: 10px; justify-items: start; padding: 16px 14px; }
+.scr-none .btn, .scr-none .hint { justify-self: stretch; }
+.none-ic { width: 46px; height: 46px; padding: 9px; border-radius: var(--r-m); background: var(--soft); color: var(--fg); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Aide : les écrans de l'appli (un bouton par écran), puis « quelle appli, où toucher » */
+.scr-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.scr-go { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: var(--hit); padding: 8px 10px; text-align: left; border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); background: var(--surface); color: var(--fg); font: 500 var(--fs-md)/1.35 var(--f-body); cursor: pointer; }
+.scr-go b { display: block; font: 700 var(--fs-md)/1.3 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; }
+.scr-go:active { background: var(--soft); }
+.how { margin: 0; display: grid; gap: 2px; font-size: var(--fs-md); }
+.how dt { margin-top: 8px; font: 700 var(--fs-md)/1.3 var(--f-label); letter-spacing: var(--ls-btn); text-transform: uppercase; }
+.how dt:first-child { margin-top: 0; }
+.how dd { margin: 0; }
+.how-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: var(--fs-md); }

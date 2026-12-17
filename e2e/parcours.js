@@ -1,5 +1,6 @@
 /* Scénario de bout en bout dans un vrai navigateur : la même photo, lue seule puis dans un lot, doit donner la même
    chose à chaque étape (point, étapes, zone lue, date, suivi), et les règles de sécurité tenir dans les deux parcours.
+   Il suit aussi les écrans de l'appli : pictogrammes du bas, glissement du doigt, écrans vides, aide.
    `npm run e2e` (option : --shots dossier, pour garder des captures au format téléphone).
    Playwright n'est pas une dépendance du dépôt : le scénario se lance là où il est installé (il n'est pas dans la CI).
    Les photos sont dessinées dans la page, sauf la vraie photo d'écran Garmin de test/. */
@@ -197,6 +198,19 @@ async function open(geo, track, tiles) {
   return page;
 }
 const tap = (page, sel) => page.$eval(sel, (e) => e.click());
+// Écran choisi par son pictogramme, dans la barre du bas ; attend la fin du glissement
+async function goTab(page, name) {
+  await tap(page, `#tabs .tab[data-nav="${name}"]`);
+  await settled(page, name);
+}
+// L'écran name est affiché, à sa place (glissement fini), et son onglet marqué
+const settled = (page, name) =>
+  page.waitForFunction((n) => {
+    const r = document.getElementById(`scr-${n}`).getBoundingClientRect(),
+      p = document.getElementById('pager').getBoundingClientRect(),
+      t = document.querySelector('#tabs .tab[aria-current]');
+    return Math.abs(r.left - p.left) < 1 && t && t.dataset.nav === n;
+  }, name);
 const pause = (page, ms) => page.waitForTimeout(ms || 400);
 // Fin de lecture d'une photo seule : un point, ou « Aucun point » (plus « Lecture en cours »)
 async function readOne(page, name, input) {
@@ -283,8 +297,13 @@ const view = (page) =>
       hist: [...document.querySelectorAll('#hist li span')].map(txt),
       photoMsg: $('photoMsg').hidden ? '' : txt($('photoMsg')),
       top: Math.round($('resCard').getBoundingClientRect().top),
-      // même mesure, la page remise en haut : ce qu'on voit sans défiler
-      top0: Math.round($('resCard').getBoundingClientRect().top + window.scrollY)
+      // même mesure, l'écran Point remis en haut : ce qu'on voit sans défiler
+      top0: Math.round($('resCard').getBoundingClientRect().top + $('scr-point').scrollTop),
+      // écran affiché (onglet marqué dans la barre du bas) et pastilles des onglets
+      scr: (document.querySelector('#tabs .tab[aria-current]') || { dataset: {} }).dataset.nav,
+      badges: Object.fromEntries(
+        [...document.querySelectorAll('#tabs .tab-b:not([hidden])')].map((b) => [b.id.slice(3), b.textContent])
+      )
     };
   });
 // Bloc de retenue d'un point douteux : vignette de la zone lue, lecture au format de la source, boutons
@@ -655,10 +674,14 @@ await scene(
 await scene('relance du lot : ni doublon ni point revenu ; photo déplacée : sa date suit au suivi', async (op) => {
   const page = await op();
   await readLot(page, ['a', 'b', 'none']);
-  // le suivi reçoit les points sans s'ouvrir (son résumé les compte) : on l'ouvre pour le reprendre à la main
-  assert.ok(!(await page.$eval('#trackCard', (e) => e.open)), 'suivi replié par défaut');
+  // le suivi reçoit les points sans que l'écran change (la pastille de son onglet les compte) : sur son écran,
+  // la tuile est ouverte, prête à être reprise à la main
+  const v0 = await view(page);
+  assert.equal(v0.scr, 'point', 'lot lu : l’écran reste au point');
+  assert.equal(v0.badges.track, '2', 'pastille du suivi : deux points');
   assert.match(await page.$eval('#trackSum', (e) => e.textContent), /2 pts/);
-  await tap(page, '#trackCard > summary');
+  await goTab(page, 'track');
+  assert.ok(await page.$eval('#trackCard', (e) => e.open), 'suivi ouvert sur son écran');
   // date du point 1 changée dans le suivi, photo 1 descendue, point de la photo b retiré à la main
   await page.fill('#trackList input[data-tt="0"]', '2026-11-01T07:30');
   await page.dispatchEvent('#trackList input[data-tt="0"]', 'change');
@@ -813,8 +836,8 @@ await scene('carte : après un lot, tous ses points sont à l’écran, avec ou 
 await scene(
   'page : transmettre juste après le point, rien de rouge à l’ouverture, titres et zones annoncées',
   async (op) => {
-    // téléphone qui avait gardé « Transmettre » replié, le suivi ouvert et la carte repliée (ancienne version)
-    const page = await op(null, null, { shareCard: false, trackCard: true, mapCard: false });
+    // téléphone qui avait gardé « Transmettre », le suivi et la carte repliés, l'historique ouvert (ancienne version)
+    const page = await op(null, null, { _v: 2, shareCard: false, trackCard: false, mapCard: false, histCard: true });
     const first = await page.evaluate(() => {
       const $ = (id) => document.getElementById(id),
         red = [...document.querySelectorAll('main *')].filter((e) => {
@@ -839,30 +862,36 @@ await scene(
     assert.deepEqual(first.live, ['status', 'status', 'status', 'status']);
     assert.equal(first.zoom, 'Zoomer');
     assert.equal(first.layers, 'Choisir le fond de carte');
-    assert.deepEqual(first.tiles, { _v: 2, mapCard: false }, 'anciens défauts oubliés, choix gardé pour la carte');
+    assert.deepEqual(first.tiles, { _v: 3, histCard: true }, 'anciens défauts oubliés, choix gardé pour l’historique');
     assert.equal(first.clear, 'hidden', 'champ vide : pas de bouton Effacer');
-    // point douteux : rien à transmettre ; point sûr : « Transmettre » ouvert, à moins d'un écran du point
+    // point douteux : rien à transmettre, signalé sur l'onglet Point ; point sûr : l'onglet Envoyer le dit prêt,
+    // et son écran s'ouvre sur « Transmettre », le partage visible sans défiler
     await page.fill('#src', '5.73412, 45.18756');
     await pause(page);
-    nothingToSend({ ...(await view(page)), point: '' }, 'point douteux');
+    let tabs = await view(page);
+    nothingToSend({ ...tabs, point: '' }, 'point douteux');
+    assert.deepEqual(tabs.badges, { point: '!' }, 'point douteux : pastille sur l’onglet Point, rien de prêt');
     await page.fill('#src', '45.18756, 5.73412');
     await pause(page);
+    tabs = await view(page);
+    assert.equal(tabs.scr, 'point', 'point sûr : l’écran ne change pas tout seul');
+    assert.deepEqual(tabs.badges, { send: '✓', drone: '✓' }, 'point sûr : Envoyer et Drone prêts');
+    await goTab(page, 'send');
     const sure = await page.evaluate(() => {
       const $ = (id) => document.getElementById(id),
-        res = $('resCard').getBoundingClientRect(),
         sh = $('shareBtn').getBoundingClientRect(),
-        band = document.querySelector('.band').getBoundingClientRect();
+        gpx = $('gpxBtn').getBoundingClientRect(),
+        bar = $('tabs').getBoundingClientRect();
       return {
         open: $('shareCard').open,
-        reach: sh.bottom - res.top,
-        room: innerHeight - band.height,
-        after: $('resCard').nextElementSibling.nextElementSibling.id,
+        first: document.querySelector('#scr-send > :not([hidden])').id,
+        seen: sh.left >= 0 && sh.right <= innerWidth && sh.top > 0 && gpx.bottom <= bar.top,
         pin: document.querySelector('.leaflet-marker-icon').getAttribute('aria-label')
       };
     });
     assert.ok(sure.open, '« Transmettre le point » ouvert');
-    assert.equal(sure.after, 'shareCard', 'la transmission suit le point');
-    assert.ok(sure.reach <= sure.room, `partage à un écran du point (${sure.reach} px pour ${sure.room})`);
+    assert.equal(sure.first, 'shareCard', 'la transmission en tête de l’écran Envoyer');
+    assert.ok(sure.seen, 'partage, WhatsApp, QR code, copie et GPX à l’écran sans défiler');
     assert.match(sure.pin, /Point de l’animal/);
     // transmis : la fin du parcours est dite
     await tap(page, '#copyMsg');
@@ -873,6 +902,143 @@ await scene(
     await page.fill('#src', '45.20000, 5.70000');
     await pause(page);
     assert.ok(await page.$eval('#shareDone', (e) => e.hidden), 'nouveau point : pas encore transmis');
+  }
+);
+
+await scene(
+  'écrans : pictogrammes du bas, glissement du doigt, écran vide expliqué, suivi reçu par lien, aide',
+  async (op) => {
+    const page = await op(),
+      // doigt glissé à l'horizontale, depuis le point (x, y), de dx pixels (négatif : vers la gauche) : de vrais
+      // événements tactiles, que le navigateur traite comme ceux d'un téléphone
+      cdp = await page.context().newCDPSession(page),
+      swipe = async (x, y, dx) => {
+        const at = (px) => ({ touchPoints: [{ x: Math.round(px), y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', ...at(x) });
+        for (let i = 1; i <= 12; i++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', ...at(x + (dx * i) / 12) });
+          await pause(page, 16);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await pause(page, 900);
+      },
+      seen = (id) =>
+        page.$eval(`#${id}`, (e) => {
+          const r = e.getBoundingClientRect();
+          return !e.hidden && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.top < innerHeight;
+        });
+    // ouverture : écran Point, six pictogrammes nommés, aucune pastille
+    let v = await view(page);
+    assert.equal(v.scr, 'point');
+    assert.deepEqual(v.badges, {});
+    assert.deepEqual(
+      await page.$$eval('#tabs .tab', (l) =>
+        l.map((t) => `${t.textContent.trim()}:${t.querySelectorAll('svg use').length}`)
+      ),
+      ['Point:1', 'Envoyer:1', 'Drone:1', 'Carte:1', 'Suivi:1', 'Aide:1']
+    );
+    // sans point : Envoyer, Drone et Suivi disent ce qui manque, et leur bouton ramène à la lecture
+    for (const [name, id] of [
+      ['send', 'sendEmpty'],
+      ['drone', 'droneEmpty'],
+      ['track', 'trackEmpty']
+    ]) {
+      await goTab(page, name);
+      assert.ok(await seen(id), `écran ${name} vide : explication à l’écran`);
+      await tap(page, `#${id} [data-nav="point"]`);
+      await settled(page, 'point');
+    }
+    // écran Suivi vide : un suivi s'importe quand même (fichier GPX ou lien)
+    await goTab(page, 'track');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#trackEmpty label')]);
+    assert.ok(chooser, 'Importer un suivi : le choix du fichier s’ouvre');
+    await goTab(page, 'point');
+    // un point sûr : les écrans se remplissent, les explications s'effacent
+    await page.fill('#src', '45.18756, 5.73412');
+    await page.dispatchEvent('#src', 'change');
+    await pause(page);
+    assert.deepEqual(await page.$$eval('#sendEmpty, #droneEmpty', (l) => l.map((e) => e.hidden)), [true, true]);
+    // doigt glissé vers la gauche : écran suivant, son pictogramme marqué ; vers la droite : retour
+    await swipe(300, 300, -260);
+    assert.equal((await view(page)).scr, 'send', 'glissé vers la gauche : Envoyer');
+    assert.ok(await seen('shareBtn'), 'Envoyer : le partage est à l’écran');
+    await swipe(300, 300, -260);
+    assert.equal((await view(page)).scr, 'drone', 'glissé encore : Drone');
+    await swipe(100, 300, 260);
+    assert.equal((await view(page)).scr, 'send', 'glissé vers la droite : retour à Envoyer');
+    await shot(page, 'ecran-envoyer');
+    // toutes les applis de carte au même endroit, « Autre appli GPS » comprise
+    assert.deepEqual(await page.$$eval('#links a', (l) => l.map((a) => a.textContent)), [
+      'Appli Cartes IGN',
+      'cartes.gouv.fr',
+      'Google Maps',
+      'Autre appli GPS'
+    ]);
+    assert.match(await page.$eval('#links a:last-child', (a) => a.getAttribute('href')), /^geo:45\.187560,5\.734120/);
+    // sur la carte, le doigt déplace la carte : l'écran ne change pas
+    await goTab(page, 'map');
+    const m = await page.$eval('#map', (e) => {
+      const r = e.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+        fits: r.bottom <= document.getElementById('tabs').getBoundingClientRect().top
+      };
+    });
+    assert.ok(m.fits, 'la carte tient à l’écran sans défiler');
+    await swipe(m.x, m.y, -150);
+    assert.equal((await view(page)).scr, 'map', 'doigt glissé sur la carte : toujours l’écran Carte');
+    await shot(page, 'ecran-carte');
+    // téléphone tourné : le même écran reste affiché
+    await page.setViewportSize({ width: 844, height: 390 });
+    await pause(page, 600);
+    await settled(page, 'map');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await pause(page, 600);
+    await settled(page, 'map');
+    // aide : les écrans nommés, puis « quelle appli, où toucher » ; ses boutons mènent à l'écran dit
+    await goTab(page, 'help');
+    assert.ok(await page.$eval('#helpNav', (e) => e.open), 'aide : la liste des écrans est ouverte');
+    assert.deepEqual(await page.$$eval('#helpNav .scr-go', (l) => l.map((b) => b.dataset.nav)), [
+      'point',
+      'send',
+      'drone',
+      'map',
+      'track'
+    ]);
+    assert.match(await page.$eval('#helpSend', (e) => e.textContent), /Whympr.*Fichier GPX du point/s);
+    await shot(page, 'ecran-aide');
+    await tap(page, '#helpNav .scr-go[data-nav="drone"]');
+    await settled(page, 'drone');
+    assert.ok(await seen('pilot'), 'depuis l’aide : la saisie drone est à l’écran');
+    // écran descendu, puis son pictogramme touché à nouveau : il revient en haut
+    await goTab(page, 'send');
+    await page.$eval('#scr-send', (e) => (e.scrollTop = 400));
+    await tap(page, '#tabs .tab[data-nav="send"]');
+    await page.waitForFunction(() => document.getElementById('scr-send').scrollTop === 0);
+    // point de l'historique repris depuis un autre écran : retour au point
+    await pause(page, 1700);
+    await goTab(page, 'help');
+    await tap(page, '#hist button');
+    await settled(page, 'point');
+    // suivi reçu par lien : l'appli s'ouvre sur l'écran Suivi, où le message d'installation est affiché
+    const link = await page.evaluate(async () => {
+      const t = await import('./js/track.js');
+      return t.encodeTrack('Pirate', [
+        { lat: 45.2, lon: 6.2, t: Date.UTC(2026, 9, 30, 10, 0), label: '' },
+        { lat: 45.21, lon: 6.21, t: Date.UTC(2026, 9, 30, 11, 0), label: '' }
+      ]);
+    });
+    const got = await op();
+    await got.goto(`${URL0}#${link}`);
+    await got.reload();
+    await got.waitForSelector('#ver:not(:empty)');
+    await settled(got, 'track');
+    v = await view(got);
+    assert.equal(v.points.length, 2, 'suivi reçu : ses deux points');
+    assert.equal(v.badges.track, '2');
+    assert.ok(await got.$eval('#trackMsg', (e) => !e.hidden && e.textContent.length > 0), 'message du suivi reçu');
+    await shot(got, 'ecran-suivi');
   }
 );
 
@@ -925,7 +1091,9 @@ await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 3
     const bad = await page.evaluate(() => {
       const shown = (e) => !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 2;
       const small = [
-        ...document.querySelectorAll('main button, main a[href], main summary, main input:not(.sr-only), main textarea')
+        ...document.querySelectorAll(
+          'main button, main a[href], main summary, main input:not(.sr-only), main textarea, nav button'
+        )
       ]
         .filter((e) => shown(e) && !e.closest('.leaflet-control-attribution') && e.type !== 'file')
         .filter((e) => {
@@ -937,7 +1105,11 @@ await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 3
         .filter((e) => shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()))
         .filter((e) => !e.closest('svg') && parseFloat(getComputedStyle(e).fontSize) < 12.9)
         .map((e) => `${e.className || e.tagName} ${getComputedStyle(e).fontSize}`);
-      return { small, tiny, wide: document.documentElement.scrollWidth > innerWidth };
+      // ni la page ni aucun de ses écrans ne défile de côté (seul le passage d'un écran à l'autre le fait)
+      const wide =
+        document.documentElement.scrollWidth > innerWidth ||
+        [...document.querySelectorAll('.scr')].some((s) => s.scrollWidth > s.clientWidth);
+      return { small, tiny, wide };
     });
     assert.deepEqual(bad, { small: [], tiny: [], wide: false }, `en ${width} de large`);
   }
