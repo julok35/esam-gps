@@ -490,6 +490,17 @@ small { font-size: var(--fs-sm); }
 #map .leaflet-control-attribution { font-size: var(--fs-xs); }
 #map:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring); }
 .leaflet-container { font-size: var(--fs-md); }
+/* choix du fond et du relief : deux colonnes, pour tenir dans la carte sans défiler */
+.leaflet-control-layers-base, .leaflet-control-layers-overlays { display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); column-gap: 12px; }
+/* relief LiDAR, fondu dans le fond sans le cacher : sur un plan, il l'ombre (noms, chemins et courbes gardés ; versants à
+   l'ombre éclaircis) ; sur la photo aérienne, déjà sombre, il éclaire et ombre */
+.leaflet-lidar-pane { z-index: 250; pointer-events: none; mix-blend-mode: multiply; filter: contrast(.75) brightness(1.2); }
+.on-photo .leaflet-lidar-pane { mix-blend-mode: hard-light; filter: none; }
+.map-full-btn { display: grid; place-items: center; width: var(--hit); height: var(--hit); padding: 0; border: 0; border-radius: 2px; background: #FFFFFF; color: #111111; cursor: pointer; }
+.map-full-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.map-full-btn:focus-visible { box-shadow: var(--ring-in); }
+.map-full-btn .small, .map-full .map-full-btn .big { display: none; }
+.map-full .map-full-btn .small { display: inline; }
 /* repères de la carte : zone de prise de 48 px autour du dessin */
 .leaflet-marker-icon.leaflet-interactive::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--hit); height: var(--hit); margin: -24px 0 0 -24px; border-radius: 50%; }
 .seg3 button:focus-visible { box-shadow: var(--ring-in); }
@@ -556,3 +567,20 @@ input[type="range"] { touch-action: pan-y; }
 .how dt:first-child { margin-top: 0; }
 .how dd { margin: 0; }
 .how-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: var(--fs-md); }
+
+/* Carte en grand (bouton de la carte, js/map.js) : elle occupe l'écran ; bandeau, pictogrammes et titre de la tuile
+   s'effacent, centrage et mesures restent dessous, sous le pouce. En fin de feuille : l'emporte aussi à l'horizontale. */
+body.map-full { grid-template: "pager" minmax(0, 1fr) / minmax(0, 1fr); }
+.map-full .band, .map-full .tabs, .map-full #mapCard > summary, .map-full .maphead .lbl, .map-full #dZme { display: none; }
+.map-full .pager { overflow: hidden; }
+.map-full .scr { visibility: hidden; }
+.map-full #scr-map { position: relative; visibility: visible; display: block; overflow: hidden; padding: 0; }
+.map-full #mapCard { height: 100%; padding: 0; border: 0; border-radius: 0; }
+.map-full #mapCard .tile-b { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(6px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }
+.map-full #map { flex: 1 1 0; height: auto; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.map-full .maphead { order: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 6px; }
+.map-full .dist { order: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 6px; }
+.map-full .dist div { padding: 4px 6px; }
+.map-full .dist span { font-size: var(--fs-xs); letter-spacing: 0; }
+.map-full .dist b { font-size: var(--fs-lg); }
+.map-full #geoMsg { order: 3; margin: 0 6px; }
