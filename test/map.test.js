@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupPins, pinLabel, focusView, bothView } from '../js/map.js';
+import { groupPins, pinLabel, focusView, bothView, lidarUrl } from '../js/map.js';
 
 test('pastilles proches à l’écran regroupées, éloignées séparées', () => {
   const g = groupPins(
@@ -72,4 +72,14 @@ test('« Les deux » : moi, le point affiché et tous les points, sans doublon',
   ]);
   assert.deepEqual(bothView(null, null, [{ lat: 45.1, lon: 5.9 }]), [[45.1, 5.9]]);
   assert.deepEqual(bothView(null, null, []), []);
+});
+
+// noms publiés par la Géoplateforme (GetCapabilities) ; la grille PM_0_18 de ces couches s'arrête au zoom 18
+test('relief LiDAR HD : couches sol (MNT) et sursol (MNS) de l’IGN, gardées hors ligne comme les autres tuiles', () => {
+  for (const k of ['MNT', 'MNS']) {
+    const u = lidarUrl(k);
+    assert.ok(u.startsWith('https://data.geopf.fr/wmts?'), u);
+    assert.ok(u.includes(`LAYER=IGNF_LIDAR-HD_${k}_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&`), u);
+    assert.ok(u.includes('TILEMATRIXSET=PM_0_18&'), u);
+  }
 });

@@ -861,7 +861,7 @@ await scene(
     assert.ok(first.h2 >= 10, `une structure de titres (${first.h2} h2)`);
     assert.deepEqual(first.live, ['status', 'status', 'status', 'status']);
     assert.equal(first.zoom, 'Zoomer');
-    assert.equal(first.layers, 'Choisir le fond de carte');
+    assert.equal(first.layers, 'Choisir le fond de carte et le relief LiDAR');
     assert.deepEqual(first.tiles, { _v: 3, histCard: true }, 'anciens défauts oubliés, choix gardé pour l’historique');
     assert.equal(first.clear, 'hidden', 'champ vide : pas de bouton Effacer');
     // point douteux : rien à transmettre, signalé sur l'onglet Point ; point sûr : l'onglet Envoyer le dit prêt,
@@ -904,6 +904,80 @@ await scene(
     assert.ok(await page.$eval('#shareDone', (e) => e.hidden), 'nouveau point : pas encore transmis');
   }
 );
+
+await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou sursol, jamais les deux', async (op) => {
+  const page = await op({ latitude: 45.19, longitude: 5.72 });
+  await page.fill('#src', '45.18756, 5.73412');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  // refusé ou absent (iPhone), le plein écran du navigateur n'empêche pas la carte d'occuper la page
+  await page.evaluate(() => {
+    Element.prototype.requestFullscreen = undefined;
+  });
+  const look = () =>
+      page.evaluate(() => {
+        const r = document.getElementById('map').getBoundingClientRect(),
+          seen = (id) => {
+            const e = document.getElementById(id).getBoundingClientRect();
+            return e.width > 0 && e.left >= 0 && e.right <= innerWidth && e.top >= r.bottom && e.bottom <= innerHeight;
+          };
+        return {
+          w: r.width / innerWidth,
+          h: r.height / innerHeight,
+          tools: ['fitBoth', 'trackFit', 'dD', 'dA'].every(seen),
+          tabs: document.getElementById('tabs').getClientRects().length > 0,
+          btn: document.querySelector('.map-full-btn').getAttribute('aria-label')
+        };
+      }),
+    lidar = () =>
+      page.evaluate(() => ({
+        on: [...document.querySelectorAll('.leaflet-control-layers-overlays input')].map((i) => i.checked),
+        layers: document.querySelectorAll('.leaflet-lidar-pane > .leaflet-layer').length
+      })),
+    pick = async (group, i) => {
+      await page.$$eval(`.leaflet-control-layers-${group} input`, (l, n) => l[n].click(), i);
+      await pause(page);
+    };
+  const small = await look();
+  assert.equal(small.btn, 'Agrandir la carte');
+  await page.click('.map-full-btn');
+  await pause(page);
+  let v = await look();
+  assert.equal(v.w, 1, 'carte sur toute la largeur');
+  assert.ok(v.h > 0.8, `carte sur presque toute la hauteur (${v.h})`);
+  assert.ok(v.tools, 'centrage et mesures à l’écran, sous la carte');
+  assert.ok(!v.tabs, 'pictogrammes effacés');
+  assert.equal(v.btn, 'Réduire la carte');
+  await shot(page, 'carte-en-grand');
+  assert.deepEqual(await lidar(), { on: [false, false], layers: 0 }, 'aucun relief par défaut');
+  await pick('overlays', 0);
+  assert.deepEqual(await lidar(), { on: [true, false], layers: 1 }, 'sol');
+  await pick('overlays', 1);
+  assert.deepEqual(await lidar(), { on: [false, true], layers: 1 }, 'sursol à la place du sol');
+  await pick('base', 2);
+  assert.deepEqual(await lidar(), { on: [false, true], layers: 1 }, 'relief gardé quand le fond change');
+  await pick('overlays', 1);
+  assert.deepEqual(await lidar(), { on: [false, false], layers: 0 }, 'relief retiré');
+  // téléphone à l'horizontale, puis carte réduite : toujours l'écran Carte
+  await page.setViewportSize({ width: 844, height: 390 });
+  await pause(page, 600);
+  v = await look();
+  assert.ok(v.w === 1 && v.h > 0.6 && v.tools, 'à l’horizontale aussi');
+  await page.click('.map-full-btn');
+  await pause(page, 600);
+  await settled(page, 'map');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pause(page, 600);
+  await settled(page, 'map');
+  v = await look();
+  assert.ok(v.tabs, 'pictogrammes revenus');
+  assert.deepEqual([v.w, v.h], [small.w, small.h], 'carte revenue à sa taille');
+  // touche Échap
+  await page.click('.map-full-btn');
+  await page.keyboard.press('Escape');
+  await pause(page);
+  assert.equal((await look()).btn, 'Agrandir la carte');
+});
 
 await scene(
   'écrans : pictogrammes du bas, glissement du doigt, écran vide expliqué, suivi reçu par lien, aide',

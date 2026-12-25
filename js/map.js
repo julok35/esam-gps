@@ -1,8 +1,10 @@
-/* Carte Leaflet (IGN, topo, photo aérienne, OSM), position du téléphone, distance et cap. */
+/* Carte Leaflet (IGN, topo, photo aérienne, OSM ; relief LiDAR par-dessus), plein écran, position du téléphone,
+   distance et cap. */
 import { $, f6, esc, fmtDist, fmtWhen, CARD, state } from './util.js';
 import { distM, bearing } from './parser.js';
 import { updateRelief, knownAlt, fmtAlt } from './place.js';
 import { updateCompass } from './compass.js';
+import { goScreen } from './nav.js';
 
 let map = null,
   tMark = null,
@@ -16,10 +18,15 @@ let map = null,
   focus = null, // points lus par le dernier lot : la carte se centre sur eux tant qu'aucun autre point n'est affiché
   watchId = null;
 
-function wmts(layer, fmt) {
+function wmts(layer, fmt, set) {
   return `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${
     layer
-  }&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
+  }&STYLE=normal&TILEMATRIXSET=${set || 'PM'}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
+}
+// Relief ombré LiDAR HD de l'IGN, posé sur le fond choisi (voir .leaflet-lidar-pane dans app.css). kind : 'MNT', le sol
+// nu (végétation et bâtiments retirés), ou 'MNS', le sursol (cimes des arbres, toits). Rien hors des zones déjà levées.
+export function lidarUrl(kind) {
+  return wmts(`IGNF_LIDAR-HD_${kind}_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW`, 'image/png', 'PM_0_18');
 }
 
 export function initMap() {
@@ -47,17 +54,36 @@ export function initMap() {
   // commandes de la carte en français (Leaflet les nomme en anglais)
   map = L.map('map', { layers: [ign], zoomControl: false }).setView([45.2, 6.2], 8);
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
+  map.createPane('lidar');
+  const lidar = (kind) =>
+      L.tileLayer(
+        lidarUrl(kind),
+        Object.assign({ pane: 'lidar', maxNativeZoom: 18, attribution: 'IGN Géoplateforme' }, o)
+      ),
+    sol = lidar('MNT'),
+    sursol = lidar('MNS');
   const layers = L.control
-    .layers({ 'Plan IGN': ign, 'Topo (courbes)': topo, 'Photo aérienne': ortho, OSM: osm }, null, {
-      position: 'topright'
-    })
+    .layers(
+      { 'Plan IGN': ign, 'Topo (courbes)': topo, 'Photo aérienne': ortho, OSM: osm },
+      { 'LiDAR sol': sol, 'LiDAR sursol': sursol },
+      { position: 'topright' }
+    )
     .addTo(map);
+  // le relief ne se fond pas de la même façon dans un plan et dans une photo (app.css)
+  map.on('baselayerchange', (e) => $('map').classList.toggle('on-photo', e.layer === ortho));
+  // sol ou sursol, jamais les deux : superposés, aucun ne se lit. Après coup : pendant l'événement, Leaflet ne
+  // remettrait pas à jour la case décochée
+  map.on('overlayadd', (e) => {
+    const other = e.layer === sol ? sursol : sol;
+    setTimeout(() => map.removeLayer(other), 0);
+  });
   const lt = layers.getContainer().querySelector('.leaflet-control-layers-toggle');
   if (lt) {
-    lt.title = 'Fond de carte';
-    lt.setAttribute('aria-label', 'Choisir le fond de carte');
+    lt.title = 'Fond de carte et relief LiDAR';
+    lt.setAttribute('aria-label', 'Choisir le fond de carte et le relief LiDAR');
   }
   L.control.scale({ imperial: false }).addTo(map);
+  initFull();
   tMark = L.marker([0, 0], {
     icon: L.divIcon({ className: '', html: '<div class="pin-t"></div>', iconSize: [28, 28], iconAnchor: [3, 31] }),
     title: 'Point de l’animal'
@@ -86,6 +112,55 @@ export function initMap() {
   $('goMe').addEventListener('click', () => {
     if (state.me) map.setView([state.me.lat, state.me.lon], 16);
   });
+}
+
+// ---------- Carte en grand ----------
+// La carte prend tout l'écran (classe map-full, voir app.css) ; le navigateur passe aussi en plein écran, sans sa barre
+// d'adresse, là où il le permet (pas sur iPhone). Centre et zoom sont gardés.
+let full = false,
+  fullBtn = null;
+function initFull() {
+  const c = L.control({ position: 'bottomright' });
+  c.onAdd = () => {
+    const box = L.DomUtil.create('div', 'leaflet-bar map-full-box');
+    fullBtn = L.DomUtil.create('button', 'map-full-btn', box);
+    fullBtn.type = 'button';
+    fullBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="big" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="small" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
+    L.DomEvent.disableClickPropagation(box);
+    fullBtn.addEventListener('click', () => setFull(!full));
+    return box;
+  };
+  c.addTo(map);
+  nameFull();
+  // plein écran quitté par le téléphone (touche retour, geste) : la carte reprend sa place
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) setFull(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setFull(false);
+  });
+}
+function nameFull() {
+  fullBtn.title = full ? 'Réduire la carte' : 'Agrandir la carte';
+  fullBtn.setAttribute('aria-label', fullBtn.title);
+}
+function setFull(on) {
+  if (on === full) return;
+  full = on;
+  document.body.classList.toggle('map-full', on);
+  nameFull();
+  goScreen('map', { now: true, top: true }); // la largeur des écrans a pu changer (téléphone à l'horizontale)
+  map.invalidateSize({ animate: false });
+  const root = document.documentElement;
+  if (on && root.requestFullscreen)
+    root.requestFullscreen().then(
+      () => {
+        if (!full) document.exitFullscreen().catch(() => {}); // réduite entre-temps
+      },
+      () => {} // refusé : la carte occupe déjà toute la page
+    );
+  else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
 // Repère touchable (role=button, tabindex=0 posés par Leaflet) : son nom pour les lecteurs d'écran
