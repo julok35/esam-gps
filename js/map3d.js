@@ -207,6 +207,7 @@ export async function open3d(el, v, on) {
           },
           acc: geo(),
           zone: geo(),
+          block: geo(),
           track: geo(),
           aim: geo(),
           mes: geo()
@@ -235,6 +236,25 @@ export async function open3d(el, v, on) {
             type: 'line',
             source: 'mes',
             paint: { 'line-color': '#6B2A86', 'line-width': 4 }
+          },
+          {
+            id: 'cut',
+            type: 'line',
+            source: 'block',
+            filter: ['==', ['geometry-type'], 'LineString'],
+            paint: { 'line-color': ['get', 'color'], 'line-width': 5 }
+          },
+          {
+            id: 'dots',
+            type: 'circle',
+            source: 'block',
+            filter: ['==', ['geometry-type'], 'Point'],
+            paint: {
+              'circle-radius': 4,
+              'circle-color': '#FF8A00',
+              'circle-stroke-width': 1,
+              'circle-stroke-color': '#111111'
+            }
           },
           {
             id: 'aim',
@@ -353,6 +373,26 @@ export function zone3d(z) {
     { id: 'zone-bord', type: 'line', source: 'zone', paint: { 'line-color': '#111111', 'line-width': 2 } },
     'acc'
   );
+}
+/** Ce qui masque la zone (voir setBlock dans js/map.js), ou null ; les obstacles numérotés passent par draw3d. */
+export function block3d(b) {
+  if (!gl) return;
+  const cut = b && b.cut,
+    leg = (p, q, color) => ({ ...line([lonLat(p), lonLat(q)]), properties: { color } });
+  gl.getSource('block').setData({
+    type: 'FeatureCollection',
+    features: b
+      ? [
+          ...b.dots.map((p) => ({
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: lonLat(p) }
+          })),
+          ...(cut ? [leg(cut.from, cut.stop || cut.to, '#0B7A3B')] : []),
+          ...(cut && cut.stop ? [leg(cut.stop, cut.to, '#C81E1E')] : [])
+        ]
+      : []
+  });
 }
 export function probe3d(q) {
   if (!gl) return;

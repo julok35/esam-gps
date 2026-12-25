@@ -526,12 +526,23 @@ small { font-size: var(--fs-sm); }
 #measCopy[hidden] { display: none; }
 /* vue directe du drone (js/los.js) : rouge hachuré, masqué par le relief ; vert, en vue ; gris, hors de portée */
 .leaflet-zone-pane { z-index: 260; pointer-events: none; }
+/* ligne de vue et relief en cause, par-dessus le trait rouge du guidage (400), sous les repères (600) */
+.leaflet-cut-pane { z-index: 450; pointer-events: none; }
 .zone-img { image-rendering: pixelated; }
 .los-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; margin: 10px 0; }
 .los-pick .lbl { margin: 0; }
 .los-h { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-m); border: var(--b-ctl) solid var(--alerte); color: var(--fg); font-weight: 700; }
 .los-h.ok { border-color: var(--ok); background: var(--ok-bg); }
 #losOut .hint { margin-top: 8px; }
+/* ce qui masque la zone : obstacles numérotés, orange comme leurs points sur la carte ; coupe du terrain */
+.pin-o { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #FF8A00; color: #111111; border: 2px solid #111111; font: 700 var(--fs-md)/1 var(--f-label); }
+.los-t { margin: 14px 0 6px; font: 700 var(--fs-md)/1.2 var(--f-label); }
+.los-o { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.los-o li { display: flex; gap: 10px; align-items: flex-start; }
+.cut-ok { stroke: #0B7A3B; stroke-width: 4; }
+.cut-no { stroke: #C81E1E; stroke-width: 4; stroke-dasharray: 4 8; }
+.cut-o { fill: #FF8A00; stroke: #111111; stroke-width: 2; }
+.cut-d { fill: #111111; stroke: #FFFFFF; stroke-width: 2; }
 #losClear { margin-top: 10px; }
 #losGo[hidden], #losClear[hidden] { display: none; }
 /* carte en 3D (js/map3d.js) : posée sur la carte à plat, sous ses boutons ; l'échelle à plat n'y a pas de sens */

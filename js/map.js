@@ -17,7 +17,8 @@ import {
   look3d,
   zoom3d,
   north3d,
-  zone3d
+  zone3d,
+  block3d
 } from './map3d.js';
 
 let map = null,
@@ -71,6 +72,7 @@ export function initMap() {
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
   map.createPane('lidar');
   map.createPane('zone');
+  map.createPane('cut');
   const lidar = (kind, opacity) =>
       L.tileLayer(
         lidarUrl(kind),
@@ -283,10 +285,10 @@ function init3d() {
 let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
   btnAdd = null,
   btnDeco = null,
-  hook = { placed() {}, takeoff() {}, changed() {} };
+  hook = { placed() {}, takeoff() {}, touched() {}, changed() {} };
 /**
  * Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
- * changed(points du suivi).
+ * touched({ lat, lon }) carte touchée sans rien poser, changed(points du suivi).
  */
 export function hookMap(h) {
   hook = h;
@@ -300,7 +302,10 @@ function setPlacing(what) {
 }
 function tapped(p) {
   const what = placing;
-  if (!what) return;
+  if (!what) {
+    hook.touched(p);
+    return;
+  }
   setPlacing('');
   if (what === 'mark') hook.placed(p);
   else hook.takeoff(p);
@@ -378,6 +383,56 @@ export function setZone(z) {
     : null;
   zone3d(z);
 }
+// Ce qui masque la zone (js/los.js) : { pins: [{ lat, lon, n, text }] obstacles numérotés, dots: [{ lat, lon }] tout le
+// relief en cause, cut: { from, to, stop (où la ligne de vue est coupée, ou null) } ou null }, ou null
+let block = null,
+  blockLayer = null,
+  blockPins = [];
+export function setBlock(b) {
+  block = b;
+  blockPins = b
+    ? b.pins.map((o) => ({
+        at: { lat: o.lat, lon: o.lon },
+        html: `<div class="pin-o">${o.n}</div>`,
+        pop: `<b>Obstacle ${o.n}</b><br>Relief ${esc(o.text)}`,
+        label: `Obstacle ${o.n}, relief ${esc(o.text)}`
+      }))
+    : [];
+  if (!map) return;
+  if (blockLayer) blockLayer.remove();
+  const ll = (p) => [p.lat, p.lon],
+    leg = (p, q, color, dashArray) =>
+      L.polyline([ll(p), ll(q)], { pane: 'cut', color, weight: 5, dashArray, interactive: false }),
+    cut = b && b.cut;
+  blockLayer = b
+    ? L.layerGroup([
+        ...b.dots.map((p) =>
+          L.circleMarker(ll(p), {
+            pane: 'cut',
+            radius: 4,
+            color: '#111111',
+            weight: 1,
+            fillColor: '#FF8A00',
+            fillOpacity: 1,
+            interactive: false
+          })
+        ),
+        ...(cut ? [leg(cut.from, cut.stop || cut.to, '#0B7A3B')] : []),
+        ...(cut && cut.stop ? [leg(cut.stop, cut.to, '#C81E1E', '3 9')] : []),
+        ...blockPins.map((o) =>
+          named(
+            L.marker(ll(o.at), {
+              icon: L.divIcon({ className: '', html: o.html, iconSize: [26, 26], iconAnchor: [13, 13] }),
+              zIndexOffset: -1000 // sous le point de l'animal
+            }),
+            o.label
+          ).bindPopup(o.pop)
+        )
+      ]).addTo(map)
+    : null;
+  block3d(b);
+  show3d();
+}
 /** Cadre la carte sur des points [[lat, lon], ...], au-dessus de la rangée de boutons du bas. */
 export function lookAt(ll) {
   if (in3d()) look3d(ll);
@@ -439,6 +494,7 @@ function set3d(on) {
         setFond3d(fond3d()); // fond changé pendant le chargement
         show3d();
         zone3d(zone);
+        block3d(block);
         if (!flat) tell('Deux doigts : tourner, incliner', 5000);
       },
       turned: (b) => {
@@ -474,7 +530,9 @@ function show3d() {
       label: 'Point de l’animal : afficher ses coordonnées',
       tip: true
     });
-  handPts.forEach((h) => pins.push({ lat: h.at.lat, lon: h.at.lon, html: h.html, pop: h.pop, label: h.label }));
+  const pinOf = (h) => ({ lat: h.at.lat, lon: h.at.lon, html: h.html, pop: h.pop, label: h.label });
+  handPts.forEach((h) => pins.push(pinOf(h)));
+  pins.unshift(...blockPins.map(pinOf)); // sous les autres repères
   // rien de neuf que la position du téléphone : repères et bulle ouverte laissés en place
   const sig = JSON.stringify([pins, trackPts.map((p) => [p.lat, p.lon]), measPts]);
   if (sig === shown3d && document.querySelector('.m3d-mk.hit')) me3d(state.me, cur);

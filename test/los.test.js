@@ -6,7 +6,11 @@ import {
   tilesOf,
   mosaic,
   ground,
-  needed,
+  sight,
+  obstacles,
+  section,
+  saysCut,
+  cutSvg,
   survey,
   verdict,
   says,
@@ -59,7 +63,7 @@ test('crête : la hauteur demandée suit le calcul à la main, marge radio compr
   // crête de 100 m à 200 m du décollage, point visé à 400 m : la ligne passe à 101,5 m au double, soit environ 200 m
   const a = off(0, 400),
     g = land(a, 100, (x, y) => (Math.abs(y - 200) < 8 ? 1100 : 1000)),
-    h = needed(g, toGrid(a), 1001.5, toGrid(C), M),
+    h = sight(g, toGrid(a), 1001.5, toGrid(C), M).need,
     fresnel = 0.6 * Math.sqrt(0.125 * 100);
   assert.ok(h > 2 * (98.5 + fresnel) - 2 && h < 2 * (98.5 + fresnel) * 1.05 + 2, `${h}`);
 });
@@ -148,4 +152,74 @@ test('altitudes manquantes : jamais « toute la zone »', () => {
   assert.equal(rough.good, false, 'relief approché : jamais validé');
   assert.match(rough.head, /à confirmer/);
   assert.ok(!part.map.includes(HID));
+});
+
+test('obstacles : la crête est trouvée à sa place, deux buttes séparées en font deux', () => {
+  const a = off(0, 1000),
+    ridge = land(a, 300, (x, y) => (Math.abs(y - 600) < 15 ? 1060 : 1000)),
+    s = survey(ridge, a, C, 300),
+    v = verdict(s, 20),
+    all = obstacles(ridge, s, v.map);
+  assert.equal(all.length, 1);
+  assert.ok(Math.abs(all[0].share - v.hid) < 1e-9);
+  const q = toGrid(C);
+  assert.ok(Math.abs((all[0].y - q.y) * M - 600) < 25, 'sur la crête');
+  assert.ok(Math.abs(all[0].z - 1060) < 5);
+  // butte de l'ouest plus large que celle de l'est : elle masque davantage, elle vient en premier
+  const two = land(a, 300, (x, y) =>
+      Math.abs(y - 600) < 15 && (Math.abs(x + 90) < 60 || Math.abs(x - 110) < 25) ? 1100 : 1000
+    ),
+    s2 = survey(two, a, C, 300),
+    o2 = obstacles(two, s2, verdict(s2, 20).map);
+  assert.equal(o2.length, 2);
+  assert.ok(o2[0].x < q.x && o2[1].x > q.x && o2[0].share > o2[1].share);
+  // rien de masqué : aucun obstacle
+  const flat = land(a, 300, () => 1000),
+    s3 = survey(flat, a, C, 300);
+  assert.deepEqual(obstacles(flat, s3, verdict(s3, 50).map), []);
+});
+
+test('coupe : distance de l’obstacle, dépassement et hauteur à prendre ; frôlement dit autrement', () => {
+  const a = off(0, 1000),
+    g = land(a, 300, (x, y) => (Math.abs(y - 600) < 15 ? 1060 : 1000)),
+    u = section(g, a, C, 20);
+  assert.equal(u.hid, true);
+  assert.ok(Math.abs(u.by.d - 400) < 25, `${u.by.d}`);
+  // à 400 m sur 1 000, la ligne de 1 001,5 à 1 020 m est à 1 009 m environ : 51 m sous la crête
+  assert.ok(Math.abs(u.by.over - 51) < 2, `${u.by.over}`);
+  assert.match(
+    saysCut(u, 20)[0],
+    /^Masqué ici : à \d+ m du décollage, le terrain \(1\s060 m\) dépasse la ligne de vue de 5\d m/
+  );
+  assert.ok(u.stop < 0.4 && u.stop > 0.35, 'ligne coupée au pied de la crête');
+  assert.match(saysCut(u, 20)[1], /décollez ailleurs/);
+  assert.match(cutSvg(u), /cut-no/);
+  const up = section(g, a, C, Math.ceil(u.need));
+  assert.equal(up.hid, false);
+  assert.equal(up.stop, 1);
+  assert.match(saysCut(up, 160)[0], /^Vue directe ici/);
+  assert.doesNotMatch(cutSvg(up), /cut-no|obstacle/);
+  const graze = section(g, a, C, u.need - 1);
+  assert.ok(graze.hid && graze.by.over < 0);
+  assert.match(saysCut(graze, 140)[0], /trop près de la ligne de vue pour la radio/);
+  assert.equal(
+    section(
+      land(a, 300, (x, y) => (y < 0 ? -99999 : 1000)),
+      a,
+      off(0, -100),
+      50
+    ),
+    null
+  );
+});
+
+test('coupe : hauteur conseillée quand elle reste raisonnable', () => {
+  const a = off(0, 1000),
+    u = section(
+      land(a, 300, (x, y) => (Math.abs(y - 600) < 15 ? 1030 : 1000)),
+      a,
+      C,
+      20
+    );
+  assert.match(saysCut(u, 20)[1], new RegExp(`^Vue directe à partir de ${Math.ceil(u.need / 5) * 5}\\sm du sol`));
 });
