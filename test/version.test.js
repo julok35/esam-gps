@@ -42,3 +42,10 @@ test('moteur Tesseract : même dossier dans ocr.js et sw.js, trois variantes pr�
   assert.equal(ocr.match(/\.recognize\([^)]*, \{\}, OUT\)/g).length, 2);
   assert.match(ocr, /const OUT = \{ text: true, blocks: true \}/);
 });
+
+test('MapLibre : même dossier dans map3d.js et sw.js, fichiers présents', () => {
+  const dir = readFileSync(new URL('js/map3d.js', root), 'utf8').match(/LIB = '(vendor\/maplibre-[\d.]+\/)'/)[1];
+  assert.ok(sw.includes(dir), dir);
+  for (const f of ['maplibre-gl-csp.js', 'maplibre-gl-csp-worker.js', 'maplibre-gl.css', 'LICENSE.txt'])
+    assert.ok(existsSync(new URL(dir + f, root)), f);
+});

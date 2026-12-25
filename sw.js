@@ -1,5 +1,5 @@
 /* Service worker GPS ESAM : appli en cache, moteur de lecture gardé une fois téléchargé, tuiles de carte gardées une fois vues. */
-const V = 'esam-gps-v1.47';
+const V = 'esam-gps-v1.48';
 const TILES = 'esam-tiles';
 const LIBS = 'esam-libs';
 const SHELL = [
@@ -16,6 +16,8 @@ const SHELL = [
   'js/parser.js',
   'js/util.js',
   'js/map.js',
+  'js/map3d.js',
+  'js/measure.js',
   'js/share.js',
   'js/go.js',
   'js/history.js',
@@ -85,14 +87,15 @@ self.addEventListener('activate', (e) => {
 });
 
 function isTile(u) {
-  return /data\.geopf\.fr\/wmts|tile\.opentopomap\.org|tile\.openstreetmap\.org/.test(u);
+  return /data\.geopf\.fr\/wm(ts|s-r)|tile\.opentopomap\.org|tile\.openstreetmap\.org/.test(u);
 }
-// Moteur et langue de Tesseract (7 Mo, fichiers qui ne changent pas) : hors du cache de l'appli, pour ne pas être
-// téléchargés à nouveau à chaque version
+// Moteur et langue de Tesseract (7 Mo), carte 3D (1,5 Mo) : fichiers qui ne changent pas, pris au premier usage,
+// hors du cache de l'appli pour ne pas être téléchargés à nouveau à chaque version
 function isLib(u) {
   return (
     u.startsWith(`${self.registration.scope}vendor/tesseract/core-7/`) ||
-    u.startsWith(`${self.registration.scope}vendor/tesseract/lang/`)
+    u.startsWith(`${self.registration.scope}vendor/tesseract/lang/`) ||
+    u.startsWith(`${self.registration.scope}vendor/maplibre-5.24.2/`)
   );
 }
 
