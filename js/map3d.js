@@ -206,6 +206,7 @@ export async function open3d(el, v, on) {
             maxzoom: DEM_MAX
           },
           acc: geo(),
+          zone: geo(),
           track: geo(),
           aim: geo(),
           mes: geo()
@@ -285,7 +286,7 @@ export function setFond3d(f) {
   gl.removeLayer('fond');
   gl.removeSource('fond');
   gl.addSource('fond', fondSource(f));
-  gl.addLayer({ id: 'fond', type: 'raster', source: 'fond' }, 'acc');
+  gl.addLayer({ id: 'fond', type: 'raster', source: 'fond' }, gl.getLayer('zone-img') ? 'zone-img' : 'acc');
 }
 
 function marker(html, p, o) {
@@ -327,6 +328,31 @@ export function me3d(me, to) {
     me ? { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring(me, me.acc)] } } : NONE
   );
   gl.getSource('aim').setData(me && to ? line([lonLat(me), lonLat(to)]) : NONE);
+}
+/** Zone de recherche vue du décollage (voir setZone dans js/map.js), ou null. */
+export function zone3d(z) {
+  if (!gl) return;
+  ['zone-img', 'zone-bord'].forEach((id) => gl.getLayer(id) && gl.removeLayer(id));
+  if (gl.getSource('zone-img')) gl.removeSource('zone-img');
+  gl.getSource('zone').setData(z ? line(ring(z.c, z.r)) : NONE);
+  if (!z) return;
+  const { n, s, e, w } = z;
+  gl.addSource('zone-img', {
+    type: 'canvas',
+    canvas: z.canvas,
+    animate: false,
+    coordinates: [
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s]
+    ]
+  });
+  gl.addLayer({ id: 'zone-img', type: 'raster', source: 'zone-img', paint: { 'raster-fade-duration': 0 } }, 'acc');
+  gl.addLayer(
+    { id: 'zone-bord', type: 'line', source: 'zone', paint: { 'line-color': '#111111', 'line-width': 2 } },
+    'acc'
+  );
 }
 export function probe3d(q) {
   if (!gl) return;

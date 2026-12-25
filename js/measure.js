@@ -126,7 +126,8 @@ export function measureLines(m) {
 }
 
 // ---------- Repères ----------
-const KEY = 'esam-gps-marks';
+const KEY = 'esam-gps-marks',
+  DECO = 'Décollage';
 let marks = [];
 function load() {
   try {
@@ -160,8 +161,13 @@ function drawMarks() {
 
 // ---------- Mesure ----------
 // Points mesurables ; k : clé gardée quand la liste change
-let track = [];
-function points() {
+let track = [],
+  deco = { placed() {}, changed() {} };
+/** Ce que les points annoncent à js/los.js : placed(clé) décollage posé, changed() points changés. */
+export function hookTakeoff(h) {
+  deco = h;
+}
+export function points() {
   const out = [];
   if (state.current) out.push({ k: 'cur', name: 'Point affiché', lat: state.current.lat, lon: state.current.lon });
   if (state.me) out.push({ k: 'me', name: 'Moi', lat: state.me.lat, lon: state.me.lon });
@@ -180,6 +186,7 @@ function pick(ps, k, not) {
 }
 // Listes et mesure remises à jour : point affiché, téléphone, suivi ou repères changés
 function refresh() {
+  deco.changed();
   const ps = points(),
     b = pick(ps, to, from),
     a = pick(ps, from, b && b.k),
@@ -294,6 +301,25 @@ export function initMeasure() {
       mapSay(`Repère ${id} posé.`, 6000);
       drawMarks();
       refresh();
+    },
+    // bouton drone : un seul décollage, déplacé s'il est déjà posé ; js/los.js vérifie la vue directe
+    takeoff(p) {
+      let m = marks.find((x) => x.name === DECO);
+      if (!m) {
+        const id = nextLetter(marks);
+        if (!id) {
+          mapSay('26 repères au plus : retirez-en sous la carte.', 6000);
+          return;
+        }
+        m = { id, name: DECO };
+        marks.push(m);
+      }
+      Object.assign(m, { lat: p.lat, lon: p.lon });
+      save();
+      from = `m${m.id}`;
+      drawMarks();
+      refresh();
+      deco.placed(from);
     },
     changed(pts) {
       track = pts;
