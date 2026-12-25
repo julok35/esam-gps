@@ -5,7 +5,20 @@ import { distM, bearing } from './parser.js';
 import { updateRelief, knownAlt, fmtAlt } from './place.js';
 import { updateCompass } from './compass.js';
 import { goScreen } from './nav.js';
-import { in3d, open3d, close3d, setFond3d, draw3d, me3d, probe3d, px3d, look3d, zoom3d, north3d } from './map3d.js';
+import {
+  in3d,
+  open3d,
+  close3d,
+  setFond3d,
+  draw3d,
+  me3d,
+  probe3d,
+  px3d,
+  look3d,
+  zoom3d,
+  north3d,
+  zone3d
+} from './map3d.js';
 
 let map = null,
   tMark = null,
@@ -57,6 +70,7 @@ export function initMap() {
   map = L.map('map', { layers: [ign], zoomControl: false }).setView([45.2, 6.2], 8);
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
   map.createPane('lidar');
+  map.createPane('zone');
   const lidar = (kind, opacity) =>
       L.tileLayer(
         lidarUrl(kind),
@@ -227,11 +241,19 @@ function init3d() {
     'bottomright',
     'map-add-box',
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-    () => setPlacing(!placing)
+    () => setPlacing(placing === 'mark' ? '' : 'mark')
   );
   btnAdd.title = 'Poser un repère sur la carte';
   btnAdd.setAttribute('aria-label', btnAdd.title);
-  setPlacing(false);
+  btnDeco = button(
+    'bottomright',
+    'map-deco-box',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drone"/></svg>',
+    () => setPlacing(placing === 'takeoff' ? '' : 'takeoff')
+  );
+  btnDeco.title = 'Vérifier la vue directe depuis un décollage';
+  btnDeco.setAttribute('aria-label', btnDeco.title);
+  setPlacing('');
   map.on('click', (e) => {
     if (!in3d()) tapped({ lat: e.latlng.lat, lon: e.latlng.lng });
   });
@@ -258,23 +280,30 @@ function init3d() {
   );
 }
 // Pose d'un repère : bouton « + », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
-let placing = false,
+let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
   btnAdd = null,
-  hook = { placed() {}, changed() {} };
-/** Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, changed(points du suivi). */
+  btnDeco = null,
+  hook = { placed() {}, takeoff() {}, changed() {} };
+/**
+ * Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
+ * changed(points du suivi).
+ */
 export function hookMap(h) {
   hook = h;
 }
-function setPlacing(on) {
-  placing = on;
-  btnAdd.setAttribute('aria-pressed', String(on));
-  $('map').classList.toggle('placing', on);
-  tell(on ? 'Touchez la carte à l’endroit du repère' : '');
+function setPlacing(what) {
+  placing = what;
+  btnAdd.setAttribute('aria-pressed', String(what === 'mark'));
+  btnDeco.setAttribute('aria-pressed', String(what === 'takeoff'));
+  $('map').classList.toggle('placing', !!what);
+  tell(what ? `Touchez la carte à l’endroit du ${what === 'mark' ? 'repère' : 'décollage'}` : '');
 }
 function tapped(p) {
-  if (!placing) return;
-  setPlacing(false);
-  hook.placed(p);
+  const what = placing;
+  if (!what) return;
+  setPlacing('');
+  if (what === 'mark') hook.placed(p);
+  else hook.takeoff(p);
 }
 export function mapSay(text, ms) {
   if (say) tell(text, ms);
@@ -319,6 +348,47 @@ export function setMeasure(ab) {
       ).addTo(map)
     : null;
   show3d();
+}
+// Zone de recherche vue du décollage (js/los.js) : { canvas, n, s, e, w (bords), c (centre), r (rayon) }, ou null
+let zone = null,
+  zoneLayer = null;
+export function setZone(z) {
+  zone = z;
+  if (!map) return;
+  if (zoneLayer) zoneLayer.remove();
+  zoneLayer = z
+    ? L.layerGroup([
+        L.imageOverlay(
+          z.canvas.toDataURL(),
+          [
+            [z.s, z.w],
+            [z.n, z.e]
+          ],
+          { pane: 'zone', className: 'zone-img' }
+        ),
+        L.circle([z.c.lat, z.c.lon], {
+          pane: 'zone',
+          radius: z.r,
+          color: '#111111',
+          weight: 2,
+          fill: false,
+          interactive: false
+        })
+      ]).addTo(map)
+    : null;
+  zone3d(z);
+}
+/** Cadre la carte sur des points [[lat, lon], ...], au-dessus de la rangée de boutons du bas. */
+export function lookAt(ll) {
+  if (in3d()) look3d(ll);
+  // sans animation : Leaflet ignore un cadrage demandé pendant qu'un autre s'anime
+  else if (map)
+    map.fitBounds(L.latLngBounds(ll), {
+      paddingTopLeft: [24, 24],
+      paddingBottomRight: [24, 84],
+      maxZoom: 17,
+      animate: false
+    });
 }
 function name3d() {
   btn3d.textContent = want3d ? '2D' : '3D';
@@ -368,6 +438,7 @@ function set3d(on) {
       ready: () => {
         setFond3d(fond3d()); // fond changé pendant le chargement
         show3d();
+        zone3d(zone);
         if (!flat) tell('Deux doigts : tourner, incliner', 5000);
       },
       turned: (b) => {

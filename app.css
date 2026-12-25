@@ -512,7 +512,7 @@ small { font-size: var(--fs-sm); }
 .pin-l { position: relative; width: 26px; height: 26px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; border: var(--b-ctl) solid #FFFFFF; display: grid; place-items: center; font: 700 var(--fs-md)/1 var(--f-label); box-shadow: 0 0 0 1.5px #6B2A86, 0 2px 6px rgba(0,0,0,.4); }
 .pin-l i { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); padding: 3px 6px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; font: 600 var(--fs-sm)/1.1 var(--f-label); white-space: nowrap; }
 .tp-n.mk { background: #6B2A86; border-radius: var(--r-s); }
-.mk-name, .meas-pick select { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--field); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 8px 10px; }
+.mk-name, .meas-pick select, .los-pick select { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--field); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 8px 10px; }
 .meas-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) var(--hit); align-items: center; gap: 6px 8px; margin: 10px 0; }
 .meas-pick[hidden] { display: none; }
 .meas-pick .lbl { margin: 0; }
@@ -524,6 +524,16 @@ small { font-size: var(--fs-sm); }
 #measOut .hint { margin-top: 8px; }
 #measCopy { margin-top: 10px; }
 #measCopy[hidden] { display: none; }
+/* vue directe du drone (js/los.js) : rouge hachuré, masqué par le relief ; vert, en vue ; gris, hors de portée */
+.leaflet-zone-pane { z-index: 260; pointer-events: none; }
+.zone-img { image-rendering: pixelated; }
+.los-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; margin: 10px 0; }
+.los-pick .lbl { margin: 0; }
+.los-h { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-m); border: var(--b-ctl) solid var(--alerte); color: var(--fg); font-weight: 700; }
+.los-h.ok { border-color: var(--ok); background: var(--ok-bg); }
+#losOut .hint { margin-top: 8px; }
+#losClear { margin-top: 10px; }
+#losGo[hidden], #losClear[hidden] { display: none; }
 /* carte en 3D (js/map3d.js) : posée sur la carte à plat, sous ses boutons ; l'échelle à plat n'y a pas de sens */
 #map .m3d { position: absolute; inset: 0; z-index: 890; }
 .map-north-box, .is-3d .leaflet-control-scale { display: none; }

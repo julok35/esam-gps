@@ -905,6 +905,92 @@ await scene(
   }
 );
 
+await scene('vue directe du drone : crête entre le décollage et la zone, puis relief non reçu', async (op) => {
+  const page = await op({ latitude: 45.224253, longitude: 5.623412 });
+  // relief simulé : plaine à 1 000 m, crête de 60 m tout le long d'un parallèle, entre le point et le bas de la carte
+  const HALF = 20037508.342789244,
+    ridge = (Math.log(Math.tan(Math.PI / 4 + (45.2205 * Math.PI) / 360)) * HALF) / Math.PI;
+  let down = false,
+    asked = 0;
+  await page.route('https://data.geopf.fr/**', (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname !== '/wms-r' || down) return r.abort();
+    asked++;
+    const [, y0, , y1] = u.searchParams.get('BBOX').split(',').map(Number),
+      a = new Float32Array(128 * 128);
+    for (let i = 0; i < a.length; i++)
+      a[i] = Math.abs(y1 - ((Math.floor(i / 128) + 0.5) * (y1 - y0)) / 128 - ridge) < 20 ? 1060 : 1000;
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: Buffer.from(a.buffer) });
+  });
+  await page.fill('#src', '45.222517, 5.623517');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  await page.click('#goTarget');
+  await pause(page, 600);
+  const head = () => page.textContent('.los-h'),
+    takeoff = async (fy) => {
+      await page.click('.map-deco-box button');
+      const b = await page.locator('#map').boundingBox();
+      await page.mouse.click(b.x + b.width * 0.4, b.y + b.height * fy);
+      await page.waitForSelector('.los-h');
+      await pause(page, 600);
+    };
+  // depuis ma position, au nord : rien ne gêne la zone de 100 m
+  await page.selectOption('#losR', '100');
+  await tap(page, '#losGo');
+  await page.waitForSelector('.los-h.ok');
+  assert.match(await head(), /^Vue directe sur toute la zone, drone à 50\sm du sol\.$/);
+  assert.equal(await page.locator('.leaflet-zone-pane img').count(), 1);
+  assert.match(await page.textContent('#losOut'), /arbres, bâtiments et lignes électriques ne sont pas comptés/);
+  // derrière la crête : masqué, dit sur la carte ; plus haut, la zone se découvre sans nouvelle demande d'altitudes
+  await page.click('#goTarget');
+  await pause(page, 600);
+  await takeoff(0.93);
+  assert.match(await head(), /relief masque/);
+  assert.match(await page.textContent('.m3d-say'), /relief masque/);
+  assert.equal(await page.locator('.los-h.ok').count(), 0);
+  assert.equal(await page.inputValue('.mk-name'), 'Décollage');
+  // rayon changé : la carte se recadre, le décollage n'est pas sous les boutons
+  const scale = () => page.textContent('.leaflet-control-scale-line'),
+    near = await scale();
+  await page.selectOption('#losR', '1000');
+  await page.waitForFunction((t) => document.querySelector('.leaflet-control-scale-line').textContent !== t, near);
+  await page.selectOption('#losR', '100');
+  await page.waitForFunction((t) => document.querySelector('.leaflet-control-scale-line').textContent === t, near);
+  const pin = await page.locator('.pin-l').boundingBox(),
+    row = await page.locator('.map-deco-box').boundingBox();
+  assert.ok(pin.y + pin.height <= row.y, 'décollage au-dessus des boutons');
+  await shot(page, 'vue-directe');
+  const before = asked;
+  await page.selectOption('#losH', '20');
+  assert.match(await head(), /drone à 20\sm/);
+  assert.equal(asked, before, 'altitudes gardées');
+  // un second décollage remplace le premier
+  await page.click('#goTarget');
+  await pause(page, 600);
+  await takeoff(0.1);
+  assert.equal(await page.locator('#markList li').count(), 1);
+  // relief non reçu pour une autre zone : rien n'est affirmé, l'ancien résultat est retiré
+  down = true;
+  await page.fill('#src', '45.9, 6.9');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  await pause(page, 600);
+  assert.equal(await page.locator('.los-h').count(), 0);
+  assert.match(await page.textContent('#losOut'), /hors de portée radio/);
+  await page.selectOption('#losA', 'cur');
+  await page.fill('#src', '45.23, 5.64');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  await page.selectOption('#losC', 'cur');
+  await page.selectOption('#losA', 'me');
+  await page.selectOption('#losR', '1000');
+  await page.waitForFunction(() => /non vérifiée/.test(document.getElementById('losOut').textContent));
+  assert.equal(await page.locator('.leaflet-zone-pane img').count(), 0);
+  await tap(page, '#losClear');
+  assert.equal(await page.textContent('#losOut'), '');
+});
+
 await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou sursol, jamais les deux', async (op) => {
   const page = await op({ latitude: 45.19, longitude: 5.72 });
   await page.fill('#src', '45.18756, 5.73412');

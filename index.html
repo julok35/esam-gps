@@ -270,6 +270,24 @@
         <p class="hint" id="geoMsg" role="status" hidden></p>
       </div>
     </details>
+    <details class="block tile" id="losCard" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drone"/></svg><h2 class="tt">Vue directe du drone</h2><small class="ts" id="losSum"></small></summary>
+      <div class="tile-b">
+        <p class="hint flush">Vérifie que le relief ne coupe pas la liaison radio entre votre décollage et la zone de recherche. Bouton drone de la carte, puis touchez l'endroit du décollage.</p>
+        <p class="hint flush" id="losNone">Il faut le point de l'animal et un décollage : votre position ou un endroit touché sur la carte.</p>
+        <div id="losPick" hidden>
+          <div class="los-pick">
+            <label class="lbl" for="losA">Décollage</label><select id="losA"></select>
+            <label class="lbl" for="losC">Centre de la zone</label><select id="losC"></select>
+            <label class="lbl" for="losR">Rayon de la zone</label><select id="losR"><option value="100">100 m</option><option value="200">200 m</option><option value="300" selected>300 m</option><option value="500">500 m</option><option value="1000">1 km</option></select>
+            <label class="lbl" for="losH">Vol au-dessus du sol</label><select id="losH"><option value="20">20 m</option><option value="30">30 m</option><option value="50" selected>50 m</option><option value="80">80 m</option><option value="100">100 m</option><option value="120">120 m</option></select>
+          </div>
+          <button class="btn wide" type="button" id="losGo">Vérifier la vue directe</button>
+        </div>
+        <div id="losOut" aria-live="polite"></div>
+        <button class="btn sec wide" type="button" id="losClear" hidden>Effacer de la carte</button>
+      </div>
+    </details>
     <details class="block tile" id="measCard" open>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18L15 6z"/><path d="M3 19l12-13"/></svg><h2 class="tt">Repères et mesures</h2></summary>
       <div class="tile-b">
@@ -339,7 +357,7 @@
         <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, corriger, AirOps, itinéraire.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli, autres formats.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Saisie du repère dans DJI Pilot 2.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Boutons en bas à droite de la carte : en grand, 3D (deux doigts pour tourner et incliner), « + » pour poser un repère. Sous la carte : distance, dénivelé, pente et passages raides entre deux points. Bouton des couches : fonds, dont le plan IGN avec relief, et relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Boutons en bas à droite de la carte : en grand, 3D (deux doigts pour tourner et incliner), « + » pour poser un repère, drone pour vérifier depuis un décollage que le relief ne masque pas la zone de recherche. Sous la carte : distance, dénivelé, pente et passages raides entre deux points. Bouton des couches : fonds, dont le plan IGN avec relief, et relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="track"><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><span><b>Suivi</b>Signalements successifs d'un même animal.</span></button></li>
         </ul>
       </div>

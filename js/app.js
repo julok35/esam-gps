@@ -6,6 +6,7 @@ import { RELAY, expandShort } from './shortlink.js';
 import { geocode, addressNote } from './geocode.js';
 import { initMap, updateMap, startGeo } from './map.js';
 import { initMeasure } from './measure.js';
+import { initLos } from './los.js';
 import { initShare, drawQR, shareText } from './share.js';
 import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './history.js';
 import { initAuto, forget } from './auto.js';
@@ -882,6 +883,7 @@ function undoable(r) {
 initTiles();
 initMap();
 initMeasure();
+initLos();
 initShare(useCurrent);
 initAuto(showShot, clearPoint);
 initBatch();
