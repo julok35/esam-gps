@@ -496,11 +496,47 @@ small { font-size: var(--fs-sm); }
    l'ombre éclaircis) ; sur la photo aérienne, déjà sombre, il éclaire et ombre */
 .leaflet-lidar-pane { z-index: 250; pointer-events: none; mix-blend-mode: multiply; filter: contrast(.75) brightness(1.2); }
 .on-photo .leaflet-lidar-pane { mix-blend-mode: hard-light; filter: none; }
-.map-full-btn { display: grid; place-items: center; width: var(--hit); height: var(--hit); padding: 0; border: 0; border-radius: 2px; background: #FFFFFF; color: #111111; cursor: pointer; }
-.map-full-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.map-full-btn:focus-visible { box-shadow: var(--ring-in); }
+.map-btn { display: grid; place-items: center; width: var(--hit); height: var(--hit); padding: 0; border: 0; border-radius: 2px; background: #FFFFFF; color: #111111; font: 700 var(--fs-lg)/1 var(--f-label); cursor: pointer; }
+.map-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.map-btn:focus-visible { box-shadow: var(--ring-in); }
 .map-full-btn .small, .map-full .map-full-btn .big { display: none; }
 .map-full .map-full-btn .small { display: inline; }
+/* boutons du bas de la carte sur une ligne, au-dessus des sources : la carte est basse sur un petit écran */
+#map .leaflet-bottom.leaflet-right { left: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+#map .leaflet-bottom.leaflet-right .leaflet-control-attribution { order: 9; }
+#map .leaflet-bottom.leaflet-right::after { content: ""; order: 8; flex-basis: 100%; }
+#map .leaflet-bottom.leaflet-left { bottom: 24px; }
+.map-btn[aria-pressed="true"] { background: var(--jaune); }
+.placing, .placing .leaflet-interactive, .placing .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
+/* repères posés à la main : lettre, puis nom ; violet, comme le trait de la mesure */
+.pin-l { position: relative; width: 26px; height: 26px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; border: var(--b-ctl) solid #FFFFFF; display: grid; place-items: center; font: 700 var(--fs-md)/1 var(--f-label); box-shadow: 0 0 0 1.5px #6B2A86, 0 2px 6px rgba(0,0,0,.4); }
+.pin-l i { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); padding: 3px 6px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; font: 600 var(--fs-sm)/1.1 var(--f-label); white-space: nowrap; }
+.tp-n.mk { background: #6B2A86; border-radius: var(--r-s); }
+.mk-name, .meas-pick select { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--field); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 8px 10px; }
+.meas-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) var(--hit); align-items: center; gap: 6px 8px; margin: 10px 0; }
+.meas-pick[hidden] { display: none; }
+.meas-pick .lbl { margin: 0; }
+.meas-pick .btn { grid-column: 3; grid-row: 1 / 3; height: 100%; padding: 0; font-size: var(--fs-xl); }
+.meas { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0; margin: 0; }
+.meas dt, .meas dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.meas dt { padding-right: 12px; color: var(--muted); font-size: var(--fs-md); }
+.meas dd { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#measOut .hint { margin-top: 8px; }
+#measCopy { margin-top: 10px; }
+#measCopy[hidden] { display: none; }
+/* carte en 3D (js/map3d.js) : posée sur la carte à plat, sous ses boutons ; l'échelle à plat n'y a pas de sens */
+#map .m3d { position: absolute; inset: 0; z-index: 890; }
+.map-north-box, .is-3d .leaflet-control-scale { display: none; }
+.is-3d .map-north-box { display: block; }
+.map-btn .n { fill: #C81E1E; stroke: none; }
+.map-btn .s { fill: #6B6B6B; stroke: none; }
+.m3d-say { position: absolute; z-index: 1001; left: 66px; right: 66px; top: 10px; margin: 0; padding: 8px 10px; border-radius: var(--r-m); background: #111111; color: #FFFFFF; font-size: var(--fs-md); line-height: 1.3; text-align: center; pointer-events: none; }
+.m3d-mk.tip { padding-bottom: 6px; }
+.m3d-mk.hit { cursor: pointer; }
+.m3d-mk.hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--hit); height: var(--hit); margin: -24px 0 0 -24px; border-radius: 50%; }
+.pin-probe { width: 16px; height: 16px; border-radius: 50%; background: var(--jaune); border: 2px solid #111111; }
+#map .maplibregl-popup { z-index: 3; }
+#map .maplibregl-popup-content { color: #111111; font: 400 var(--fs-md)/1.4 var(--f-body); }
 /* repères de la carte : zone de prise de 48 px autour du dessin */
 .leaflet-marker-icon.leaflet-interactive::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--hit); height: var(--hit); margin: -24px 0 0 -24px; border-radius: 50%; }
 .seg3 button:focus-visible { box-shadow: var(--ring-in); }

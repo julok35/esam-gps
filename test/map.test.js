@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupPins, pinLabel, focusView, bothView, lidarUrl } from '../js/map.js';
+import { demUrl, fillVoids, terrarium, blend, ring } from '../js/map3d.js';
+import { distM } from '../js/parser.js';
 
 test('pastilles proches à l’écran regroupées, éloignées séparées', () => {
   const g = groupPins(
@@ -82,4 +84,34 @@ test('relief LiDAR HD : couches sol (MNT) et sursol (MNS) de l’IGN, gardées h
     assert.ok(u.includes(`LAYER=IGNF_LIDAR-HD_${k}_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&`), u);
     assert.ok(u.includes('TILEMATRIXSET=PM_0_18&'), u);
   }
+});
+
+test('3D : emprise d’une tuile d’altitude, trous comblés, codage relu à l’identique', () => {
+  // monde entier en z0 ; en z1, la tuile 1/0 est le quart nord-est
+  assert.ok(demUrl('X', 0, 0, 0).includes('BBOX=-20037508.343,-20037508.343,20037508.343,20037508.343&'));
+  assert.ok(demUrl('X', 1, 1, 0).includes('BBOX=0.000,0.000,20037508.343,20037508.343&'));
+  const N = -99999;
+  assert.deepEqual([...fillVoids([1200, N, N], [1, 900, N])], [1200, 900, 900]);
+  assert.deepEqual([...fillVoids([1200, N], null)], [1200, 1200], 'jamais de trou à 0 m');
+  assert.equal(fillVoids([N, N], null), null);
+  const px = terrarium([1009.5, -3, 4808.25]),
+    read = (i) => px[i] * 256 + px[i + 1] + px[i + 2] / 256 - 32768;
+  assert.deepEqual([read(0), read(4), read(8)], [1009.5, -3, 4808.25]);
+});
+
+test('3D : relief fondu dans le fond, transparent ou absent sans effet', () => {
+  const base = () => Uint8ClampedArray.from([200, 100, 50, 255]);
+  assert.deepEqual([...blend(base(), [0, 0, 0, 0], false, 1)], [200, 100, 50, 255]);
+  const full = blend(base(), [0, 0, 0, 255], false, 1),
+    half = blend(base(), [0, 0, 0, 255], false, 0.5);
+  assert.ok(full[0] < half[0] && half[0] < 200, 'ombre, deux fois moins forte à mi-force');
+  assert.deepEqual([...blend(base(), [255, 255, 255, 255], false, 1)].slice(0, 3), [200, 100, 50], 'versant éclairé');
+  assert.deepEqual([...blend(base(), [255, 255, 255, 255], true, 1)].slice(0, 3), [255, 255, 255]);
+});
+
+test('3D : cercle de précision au bon rayon, fermé', () => {
+  const p = { lat: 45.2, lon: 5.6 },
+    r = ring(p, 100);
+  assert.deepEqual(r[0], r[r.length - 1]);
+  for (const [lon, lat] of r) assert.ok(Math.abs(distM(p, { lat, lon }) - 100) < 1);
 });

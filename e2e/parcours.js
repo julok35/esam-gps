@@ -979,6 +979,100 @@ await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou
   assert.equal((await look()).btn, 'Agrandir la carte');
 });
 
+await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure entre deux points', async (op) => {
+  const page = await op({ latitude: 45.224253, longitude: 5.623412 });
+  // IGN simulé : tuiles d'un pixel, terrain qui monte de 0,5 m par mètre vers le sud depuis 900 m à la piste
+  const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    ),
+    asked = { dem: 0, lidar: 0 };
+  await page.route('https://data.geopf.fr/**', (r) => {
+    const u = new URL(r.request().url()),
+      headers = { 'access-control-allow-origin': '*' };
+    if (u.pathname.startsWith('/altimetrie/')) {
+      const z = u.searchParams
+        .get('lat')
+        .split('|')
+        .map((l) => 900 + (45.224253 - l) * 111195 * 0.5);
+      return r.fulfill({ headers, json: { elevations: z } });
+    }
+    if (u.pathname === '/wms-r') {
+      asked.dem++;
+      return r.fulfill({ headers, body: Buffer.from(new Float32Array(128 * 128).fill(900).buffer) });
+    }
+    if (u.pathname !== '/wmts') return r.abort();
+    if (/LIDAR/.test(u.search)) asked.lidar++;
+    return r.fulfill({ headers, contentType: 'image/png', body: png });
+  });
+  await page.fill('#src', '45.222517, 5.623517');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  const meas = () =>
+      page.$$eval('#measOut dt', (l) =>
+        Object.fromEntries(l.map((e) => [e.textContent, e.nextSibling.textContent.replace(/\s/g, ' ')]))
+      ),
+    say = () => page.textContent('.m3d-say'),
+    // touche la carte à fx, fy de sa largeur et de sa hauteur
+    touch = async (fx, fy) => {
+      const b = await page.locator('#map').boundingBox();
+      await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+      await pause(page, 600);
+    };
+  await page.waitForFunction(() => document.querySelectorAll('#measOut dt').length > 5);
+  const m = await meas();
+  assert.equal(m['Distance à plat'], '193 m');
+  assert.match(m['Dénivelé'], /^\+97 m \(de 900 m à 997 m\)/);
+  assert.match(m['Pente moyenne'], /^50 %, soit 26,[56]°/);
+  // un toucher sans « + » ne pose rien ; avec, un seul repère
+  await touch(0.4, 0.5);
+  assert.equal(await page.locator('#markList li').count(), 0);
+  await page.click('.map-add-box button');
+  await touch(0.4, 0.5);
+  await touch(0.6, 0.5);
+  assert.equal(await page.locator('#markList li').count(), 1);
+  assert.match(await say(), /Repère A posé\. De A à Point affiché/);
+  await page.fill('.mk-name', 'Piste <4×4>');
+  await page.dispatchEvent('.mk-name', 'change');
+  assert.equal(await page.textContent('.pin-l i'), 'Piste <4×4>');
+  // fond « Plan IGN relief » : le LiDAR du sol est demandé, aucune case de relief cochée
+  await page.$$eval('.leaflet-control-layers-base input', (l) => l[1].click());
+  await pause(page);
+  assert.ok(asked.lidar > 0, 'LiDAR demandé');
+  // 3D : altitudes demandées, repères présents, repère posé en 3D
+  await page.click('.map-3d-box button');
+  await page.waitForSelector('.m3d[data-ready]', { state: 'attached', timeout: 60000 });
+  assert.ok(asked.dem > 0, 'altitudes demandées');
+  const marks3d = () => page.$$eval('.m3d-mk.hit', (l) => l.map((e) => e.getAttribute('aria-label').split(' :')[0]));
+  assert.deepEqual((await marks3d()).sort(), ['Point de l’animal', 'Repère A, Piste <4×4>']);
+  await shot(page, 'carte-3d');
+  await page.click('.map-add-box button');
+  await touch(0.5, 0.7);
+  assert.equal(await page.locator('#markList li').count(), 2);
+  assert.equal((await marks3d()).length, 3);
+  await page.click('.leaflet-control-zoom-in');
+  await pause(page);
+  await page.click('.map-3d-box button');
+  assert.equal(await page.locator('.m3d').count(), 0, 'retour à plat');
+  // de A à B, inversé, puis B retiré ; A gardé au rechargement
+  await page.selectOption('#measB', 'mA');
+  const there = (await meas())['Azimut'];
+  await tap(page, '#measSwap');
+  assert.notEqual((await meas())['Azimut'], there, 'sens inversé');
+  await tap(page, '[data-mdel="B"]');
+  assert.equal(await page.locator('#markList li').count(), 1);
+  assert.equal(await page.locator('#map .pin-l').count(), 1);
+  await page.reload();
+  await page.waitForSelector('#ver:not(:empty)');
+  assert.equal(await page.inputValue('.mk-name'), 'Piste <4×4>');
+  // bibliothèque 3D impossible à charger : dit, et la carte à plat reste
+  await goTab(page, 'map');
+  await page.route('**/vendor/maplibre*/**', (r) => r.abort());
+  await page.click('.map-3d-box button');
+  await page.waitForFunction(() => /3D indisponible/.test(document.querySelector('.m3d-say').textContent));
+  assert.equal(await page.textContent('.map-3d-box button'), '3D');
+});
+
 await scene(
   'écrans : pictogrammes du bas, glissement du doigt, écran vide expliqué, suivi reçu par lien, aide',
   async (op) => {

@@ -1,10 +1,11 @@
-/* Carte Leaflet (IGN, topo, photo aérienne, OSM ; relief LiDAR par-dessus), plein écran, position du téléphone,
-   distance et cap. */
+/* Carte Leaflet (IGN, topo, photo aérienne, OSM ; relief LiDAR par-dessus), plein écran, passage en 3D (dessin :
+   js/map3d.js), position du téléphone, distance et cap. */
 import { $, f6, esc, fmtDist, fmtWhen, CARD, state } from './util.js';
 import { distM, bearing } from './parser.js';
 import { updateRelief, knownAlt, fmtAlt } from './place.js';
 import { updateCompass } from './compass.js';
 import { goScreen } from './nav.js';
+import { in3d, open3d, close3d, setFond3d, draw3d, me3d, probe3d, px3d, look3d, zoom3d, north3d } from './map3d.js';
 
 let map = null,
   tMark = null,
@@ -29,54 +30,81 @@ export function lidarUrl(kind) {
   return wmts(`IGNF_LIDAR-HD_${kind}_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW`, 'image/png', 'PM_0_18');
 }
 
+// Fonds : adresse des tuiles, zoom le plus fin servi, source citée
+const FONDS = {
+  plan: { url: wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png'), max: 19, by: 'IGN Géoplateforme' },
+  topo: { url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png', max: 17, by: 'OpenTopoMap, OpenStreetMap' },
+  ortho: { url: wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg'), max: 19, by: 'IGN Géoplateforme' },
+  osm: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19, by: 'OpenStreetMap' }
+};
+// « Plan IGN relief » : plan ombré par le LiDAR du sol, à mi-force pour que noms, chemins et courbes restent nets
+const SOFT = 0.5;
+let fond = { key: 'plan', lidar: null, force: 1 }; // ce qui est affiché, pour la 3D
+
 export function initMap() {
   if (typeof L === 'undefined') {
     $('map').innerHTML = '<p class="hint pad">Carte indisponible.</p>';
     return;
   }
-  const o = { maxZoom: 19 };
-  const ign = L.tileLayer(
-    wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png'),
-    Object.assign({ maxNativeZoom: 19, attribution: 'IGN Géoplateforme' }, o)
-  );
-  const topo = L.tileLayer(
-    'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    Object.assign({ subdomains: 'abc', maxNativeZoom: 17, attribution: 'OpenTopoMap, OpenStreetMap' }, o)
-  );
-  const ortho = L.tileLayer(
-    wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg'),
-    Object.assign({ maxNativeZoom: 19, attribution: 'IGN Géoplateforme' }, o)
-  );
-  const osm = L.tileLayer(
-    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    Object.assign({ attribution: 'OpenStreetMap' }, o)
-  );
+  const o = { maxZoom: 19 },
+    tiles = (k) =>
+      L.tileLayer(FONDS[k].url, Object.assign({ maxNativeZoom: FONDS[k].max, attribution: FONDS[k].by }, o)),
+    ign = tiles('plan'),
+    topo = tiles('topo'),
+    ortho = tiles('ortho'),
+    osm = tiles('osm');
   // commandes de la carte en français (Leaflet les nomme en anglais)
   map = L.map('map', { layers: [ign], zoomControl: false }).setView([45.2, 6.2], 8);
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
   map.createPane('lidar');
-  const lidar = (kind) =>
+  const lidar = (kind, opacity) =>
       L.tileLayer(
         lidarUrl(kind),
-        Object.assign({ pane: 'lidar', maxNativeZoom: 18, attribution: 'IGN Géoplateforme' }, o)
+        Object.assign({ pane: 'lidar', maxNativeZoom: 18, opacity, attribution: 'IGN Géoplateforme' }, o)
       ),
-    sol = lidar('MNT'),
-    sursol = lidar('MNS');
+    sol = lidar('MNT', 1),
+    sursol = lidar('MNS', 1),
+    shade = lidar('MNT', SOFT),
+    relief = L.layerGroup([tiles('plan'), shade]),
+    bases = new Map([
+      [ign, 'plan'],
+      [relief, 'plan'],
+      [topo, 'topo'],
+      [ortho, 'ortho'],
+      [osm, 'osm']
+    ]);
   const layers = L.control
     .layers(
-      { 'Plan IGN': ign, 'Topo (courbes)': topo, 'Photo aérienne': ortho, OSM: osm },
+      { 'Plan IGN': ign, 'Plan IGN relief': relief, 'Topo (courbes)': topo, 'Photo aérienne': ortho, OSM: osm },
       { 'LiDAR sol': sol, 'LiDAR sursol': sursol },
       { position: 'topright' }
     )
     .addTo(map);
-  // le relief ne se fond pas de la même façon dans un plan et dans une photo (app.css)
-  map.on('baselayerchange', (e) => $('map').classList.toggle('on-photo', e.layer === ortho));
-  // sol ou sursol, jamais les deux : superposés, aucun ne se lit. Après coup : pendant l'événement, Leaflet ne
-  // remettrait pas à jour la case décochée
+  // Après un choix : un seul relief à la fois (superposés, aucun ne se lit), celui coché l'emportant sur celui du « Plan
+  // IGN relief » ; la 3D suit.
+  let base = ign;
+  const chosen = () => {
+    const over = map.hasLayer(sol) ? 'MNT' : map.hasLayer(sursol) ? 'MNS' : null;
+    if (over) relief.removeLayer(shade);
+    else relief.addLayer(shade);
+    fond = { key: bases.get(base), lidar: over || (base === relief ? 'MNT' : null), force: over ? 1 : SOFT };
+    setFond3d(fond3d());
+  };
+  map.on('baselayerchange', (e) => {
+    base = e.layer;
+    // le relief ne se fond pas de la même façon dans un plan et dans une photo (app.css)
+    $('map').classList.toggle('on-photo', base === ortho);
+    chosen();
+  });
+  // Après coup : pendant l'événement, Leaflet ne remettrait pas à jour la case décochée
   map.on('overlayadd', (e) => {
     const other = e.layer === sol ? sursol : sol;
-    setTimeout(() => map.removeLayer(other), 0);
+    setTimeout(() => {
+      map.removeLayer(other);
+      chosen();
+    }, 0);
   });
+  map.on('overlayremove', () => setTimeout(chosen, 0));
   const lt = layers.getContainer().querySelector('.leaflet-control-layers-toggle');
   if (lt) {
     lt.title = 'Fond de carte et relief LiDAR';
@@ -84,8 +112,9 @@ export function initMap() {
   }
   L.control.scale({ imperial: false }).addTo(map);
   initFull();
+  init3d();
   tMark = L.marker([0, 0], {
-    icon: L.divIcon({ className: '', html: '<div class="pin-t"></div>', iconSize: [28, 28], iconAnchor: [3, 31] }),
+    icon: L.divIcon({ className: '', html: '<div class="pin-t"></div>', iconSize: [28, 28], iconAnchor: [14, 34] }),
     title: 'Point de l’animal'
   });
   named(tMark, 'Point de l’animal : afficher ses coordonnées');
@@ -107,10 +136,10 @@ export function initMap() {
   });
   $('fitBoth').addEventListener('click', fitAll);
   $('goTarget').addEventListener('click', () => {
-    if (state.current) map.setView([state.current.lat, state.current.lon], 16);
+    if (state.current) look([[state.current.lat, state.current.lon]], 16);
   });
   $('goMe').addEventListener('click', () => {
-    if (state.me) map.setView([state.me.lat, state.me.lon], 16);
+    if (state.me) look([[state.me.lat, state.me.lon]], 16);
   });
 }
 
@@ -123,7 +152,7 @@ function initFull() {
   const c = L.control({ position: 'bottomright' });
   c.onAdd = () => {
     const box = L.DomUtil.create('div', 'leaflet-bar map-full-box');
-    fullBtn = L.DomUtil.create('button', 'map-full-btn', box);
+    fullBtn = L.DomUtil.create('button', 'map-btn map-full-btn', box);
     fullBtn.type = 'button';
     fullBtn.innerHTML =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="big" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="small" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
@@ -163,6 +192,232 @@ function setFull(on) {
   else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
+// ---------- Carte en 3D ----------
+// La vue 3D se pose sur la carte à plat, dont les boutons (zoom, couches, plein écran) restent affichés et agissent sur
+// elle ; en la quittant, la carte à plat reprend au même endroit.
+let want3d = false,
+  btn3d = null,
+  north = null,
+  say = null,
+  sayT = 0;
+const HANDS = ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'];
+const ALT_BY = 'altitudes IGN, SRTM';
+function init3d() {
+  say = L.DomUtil.create('p', 'm3d-say', $('map'));
+  say.setAttribute('role', 'status');
+  say.hidden = true;
+  const button = (position, cls, html, fn) => {
+    const c = L.control({ position });
+    let b = null;
+    c.onAdd = () => {
+      const box = L.DomUtil.create('div', `leaflet-bar ${cls}`);
+      b = L.DomUtil.create('button', 'map-btn', box);
+      b.type = 'button';
+      b.innerHTML = html;
+      L.DomEvent.disableClickPropagation(box);
+      b.addEventListener('click', fn);
+      return box;
+    };
+    c.addTo(map);
+    return b;
+  };
+  // ordre d'ajout à droite : le plus récent à gauche des autres
+  btn3d = button('bottomright', 'map-3d-box', '3D', () => set3d(!want3d));
+  btnAdd = button(
+    'bottomright',
+    'map-add-box',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    () => setPlacing(!placing)
+  );
+  btnAdd.title = 'Poser un repère sur la carte';
+  btnAdd.setAttribute('aria-label', btnAdd.title);
+  setPlacing(false);
+  map.on('click', (e) => {
+    if (!in3d()) tapped({ lat: e.latlng.lat, lon: e.latlng.lng });
+  });
+  north = button(
+    'topleft',
+    'map-north-box',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 2l5 10H7z"/><path class="s" d="M12 22l5-10H7z"/></svg>',
+    north3d
+  );
+  north.title = 'Remettre le nord en haut';
+  north.setAttribute('aria-label', north.title);
+  name3d();
+  // boutons + et − : en 3D, ils agissent sur la vue 3D (écoute avant Leaflet)
+  document.querySelector('#map .leaflet-control-zoom').addEventListener(
+    'click',
+    (e) => {
+      const a = e.target.closest('a');
+      if (!a || !in3d()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      zoom3d(a.classList.contains('leaflet-control-zoom-in') ? 1 : -1);
+    },
+    true
+  );
+}
+// Pose d'un repère : bouton « + », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
+let placing = false,
+  btnAdd = null,
+  hook = { placed() {}, changed() {} };
+/** Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, changed(points du suivi). */
+export function hookMap(h) {
+  hook = h;
+}
+function setPlacing(on) {
+  placing = on;
+  btnAdd.setAttribute('aria-pressed', String(on));
+  $('map').classList.toggle('placing', on);
+  tell(on ? 'Touchez la carte à l’endroit du repère' : '');
+}
+function tapped(p) {
+  if (!placing) return;
+  setPlacing(false);
+  hook.placed(p);
+}
+export function mapSay(text, ms) {
+  if (say) tell(text, ms);
+}
+// Repères posés à la main et trait de la mesure en cours
+let handPts = [],
+  handLayer = null,
+  measLine = null,
+  measPts = null;
+const handPin = (m) => ({
+  at: m,
+  html: `<div class="pin-l">${m.id}${m.name ? `<i>${esc(m.name)}</i>` : ''}</div>`,
+  pop: `<b>Repère ${m.id}${m.name ? ` · ${esc(m.name)}` : ''}</b><br>${f6(m.lat)}, ${f6(m.lon)}`,
+  label: `Repère ${m.id}${m.name ? `, ${m.name}` : ''} : afficher ses coordonnées`
+});
+export function setMarks(marks) {
+  handPts = marks.map(handPin);
+  if (!map) return;
+  if (handLayer) handLayer.remove();
+  handLayer = L.layerGroup(
+    handPts.map((h) =>
+      named(
+        L.marker([h.at.lat, h.at.lon], {
+          icon: L.divIcon({ className: '', html: h.html, iconSize: [26, 26], iconAnchor: [13, 13] })
+        }),
+        h.label
+      ).bindPopup(h.pop)
+    )
+  ).addTo(map);
+  show3d();
+}
+export function setMeasure(ab) {
+  measPts = ab;
+  if (!map) return;
+  if (measLine) measLine.remove();
+  // de moi au point affiché : c'est déjà le trait rouge
+  if (ab && ab[0].k === 'me' && ab[1].k === 'cur') measPts = null;
+  measLine = measPts
+    ? L.polyline(
+        measPts.map((p) => [p.lat, p.lon]),
+        { color: '#6B2A86', weight: 4, interactive: false }
+      ).addTo(map)
+    : null;
+  show3d();
+}
+function name3d() {
+  btn3d.textContent = want3d ? '2D' : '3D';
+  btn3d.title = want3d ? 'Revenir à la carte à plat' : 'Voir la carte en 3D';
+  btn3d.setAttribute('aria-label', btn3d.title);
+}
+function tell(text, ms) {
+  clearTimeout(sayT);
+  say.textContent = text;
+  say.hidden = !text;
+  if (ms) sayT = setTimeout(() => tell(''), ms);
+}
+function fond3d() {
+  const f = FONDS[fond.key];
+  return {
+    url: f.url,
+    max: f.max,
+    lidar: fond.lidar && lidarUrl(fond.lidar),
+    force: fond.force,
+    photo: fond.key === 'ortho'
+  };
+}
+function set3d(on) {
+  if (on === want3d) return;
+  want3d = on;
+  name3d();
+  $('map').classList.toggle('is-3d', on);
+  HANDS.forEach((h) => map[h] && map[h][on ? 'disable' : 'enable']());
+  if (!on) {
+    const at = close3d();
+    tell('');
+    map.attributionControl.removeAttribution(ALT_BY);
+    if (at) map.setView([at.lat, at.lon], Math.min(at.zoom, 19), { animate: false });
+    return;
+  }
+  map.closePopup();
+  map.attributionControl.addAttribution(ALT_BY);
+  tell('Chargement de la 3D…');
+  const c = map.getCenter(),
+    // regard de moi vers le point : le versant où il se trouve fait face ; sinon, nord en haut
+    toward = state.me && state.current ? bearing(state.me, state.current) : 0;
+  let flat = false;
+  open3d(
+    $('map'),
+    { center: { lat: c.lat, lon: c.lng }, zoom: map.getZoom(), bearing: toward, fond: fond3d() },
+    {
+      ready: () => {
+        setFond3d(fond3d()); // fond changé pendant le chargement
+        show3d();
+        if (!flat) tell('Deux doigts : tourner, incliner', 5000);
+      },
+      turned: (b) => {
+        north.firstChild.style.transform = `rotate(${-b}deg)`;
+      },
+      tap: tapped,
+      zoomed: show3d,
+      flat: () => {
+        flat = true;
+        tell('Relief non reçu : sans réseau, la 3D ne montre que les zones déjà vues en 3D.', 8000);
+      }
+    }
+  ).catch(() => {
+    if (!want3d) return;
+    set3d(false);
+    tell('3D indisponible : il faut du réseau la première fois, et un navigateur récent.', 8000);
+  });
+  north.firstChild.style.transform = `rotate(${-toward}deg)`;
+}
+// Repères de la vue 3D : les mêmes que sur la carte à plat, mêmes bulles
+let shown3d = '';
+function show3d() {
+  if (!in3d()) return;
+  const cur = state.current,
+    groups = groupPins(trackPts.map(px3d), GROUP_PX).map((g) => pinInfo(g.ids)),
+    pins = groups.map((g) => ({ ...g.at, html: g.html(cur && g.has(cur)), pop: g.pop, label: g.label }));
+  if (cur && !groups.some((g) => g.has(cur)))
+    pins.push({
+      lat: cur.lat,
+      lon: cur.lon,
+      html: '<div class="pin-t"></div>',
+      pop: `<b>${f6(cur.lat)}, ${f6(cur.lon)}</b>`,
+      label: 'Point de l’animal : afficher ses coordonnées',
+      tip: true
+    });
+  handPts.forEach((h) => pins.push({ lat: h.at.lat, lon: h.at.lon, html: h.html, pop: h.pop, label: h.label }));
+  // rien de neuf que la position du téléphone : repères et bulle ouverte laissés en place
+  const sig = JSON.stringify([pins, trackPts.map((p) => [p.lat, p.lon]), measPts]);
+  if (sig === shown3d && document.querySelector('.m3d-mk.hit')) me3d(state.me, cur);
+  else draw3d({ pins, track: trackPts, mes: measPts, me: state.me, to: cur });
+  shown3d = sig;
+}
+
+// Cadre la vue affichée, à plat ou en 3D, sur des points [[lat, lon], ...] ; un seul : au zoom donné
+function look(ll, zoom) {
+  if (in3d()) look3d(ll, zoom);
+  else if (ll.length === 1) map.setView(ll[0], zoom);
+  else map.fitBounds(L.latLngBounds(ll), { padding: [40, 40], maxZoom: 16 });
+}
+
 // Repère touchable (role=button, tabindex=0 posés par Leaflet) : son nom pour les lecteurs d'écran
 function named(m, label) {
   m.on('add', () => {
@@ -195,6 +450,7 @@ export function updateMap(recentre) {
         ])
         .addTo(map);
     else map.removeLayer(line);
+    show3d();
     if (recentre) fit();
   }
   if (me && current) {
@@ -211,6 +467,7 @@ export function updateMap(recentre) {
   $('dA').textContent = me ? `± ${Math.round(me.acc)} m` : '-';
   updateRelief();
   updateCompass();
+  hook.changed(trackPts);
 }
 
 // Suivi : points numérotés dans l'ordre (chien signalé le matin, puis le soir...), reliés par un trait plein.
@@ -219,7 +476,9 @@ export function updateMap(recentre) {
 const GROUP_PX = 26;
 export function setTrack(pts) {
   trackPts = pts || [];
+  hook.changed(trackPts);
   if (!track) return;
+  show3d();
   track.clearLayers();
   trackMarks = [];
   if (!trackPts.length) return;
@@ -244,6 +503,32 @@ export function pinLabel(ids) {
   const seq = n.every((v, k) => !k || v === n[k - 1] + 1);
   return seq ? `${n[0]}-${n[n.length - 1]}` : n.join(',');
 }
+// Pastille d'un ou plusieurs points du suivi (indices) : place, dessin, bulle, nom ; la même à plat et en 3D
+const near = (p, c) => distM(p, c) < 3;
+function pinInfo(ids) {
+  const lab = pinLabel(ids),
+    p0 = trackPts[ids[0]],
+    w = Math.max(24, 10 + lab.length * 8),
+    title = `${ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi`;
+  return {
+    at: { lat: p0.lat, lon: p0.lon },
+    w,
+    title,
+    label: `${title} : afficher le détail`,
+    has: (c) => ids.some((i) => near(trackPts[i], c)),
+    html: (cur) => `<div class="pin-n${ids.length > 1 ? ' multi' : ''}${cur ? ' cur' : ''}">${lab}</div>`,
+    pop: ids
+      .map((i) => {
+        const p = trackPts[i];
+        return `<b>Point ${i + 1}</b> ${p.t ? fmtWhen(p.t) : ''}<br>${f6(p.lat)}, ${f6(p.lon)}${
+          knownAlt(p) !== undefined ? ` · ${fmtAlt(knownAlt(p))}` : ''
+        }${
+          p.label ? `<br>${esc(p.label)}` : ''
+        }${i > ids[0] ? `<br><small>à ${fmtDist(distM(trackPts[i - 1], p))} du point ${i}</small>` : ''}`;
+      })
+      .join('<hr>')
+  };
+}
 let pinLayer = null;
 function drawPins() {
   if (!map || !track) return;
@@ -251,33 +536,16 @@ function drawPins() {
   pinLayer = L.layerGroup().addTo(track);
   const px = trackPts.map((p) => map.latLngToLayerPoint([p.lat, p.lon]));
   trackMarks = groupPins(px, GROUP_PX).map((g) => {
-    const lab = pinLabel(g.ids),
-      p0 = trackPts[g.ids[0]],
-      w = Math.max(24, 10 + lab.length * 8),
-      pop = g.ids
-        .map((i) => {
-          const p = trackPts[i];
-          return `<b>Point ${i + 1}</b> ${p.t ? fmtWhen(p.t) : ''}<br>${f6(p.lat)}, ${f6(p.lon)}${
-            knownAlt(p) !== undefined ? ` · ${fmtAlt(knownAlt(p))}` : ''
-          }${
-            p.label ? `<br>${esc(p.label)}` : ''
-          }${i > g.ids[0] ? `<br><small>à ${fmtDist(distM(trackPts[i - 1], p))} du point ${i}</small>` : ''}`;
-        })
-        .join('<hr>');
-    const m = named(
-      L.marker([p0.lat, p0.lon], {
-        icon: L.divIcon({
-          className: '',
-          html: `<div class="pin-n${g.ids.length > 1 ? ' multi' : ''}">${lab}</div>`,
-          iconSize: [w, 24],
-          iconAnchor: [w / 2, 12]
+    const i = pinInfo(g.ids),
+      m = named(
+        L.marker([i.at.lat, i.at.lon], {
+          icon: L.divIcon({ className: '', html: i.html(false), iconSize: [i.w, 24], iconAnchor: [i.w / 2, 12] }),
+          title: i.title
         }),
-        title: `${g.ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi`
-      }),
-      `${g.ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi : afficher le détail`
-    )
-      .bindPopup(pop)
-      .addTo(pinLayer);
+        i.label
+      )
+        .bindPopup(i.pop)
+        .addTo(pinLayer);
     m.ids = g.ids;
     return m;
   });
@@ -287,7 +555,7 @@ function drawPins() {
 function markCurrent(c) {
   let hit = false;
   trackMarks.forEach((m) => {
-    const is = m.ids.some((i) => distM(trackPts[i], c) < 3),
+    const is = m.ids.some((i) => near(trackPts[i], c)),
       el = m.getElement();
     if (el && el.firstChild) el.firstChild.classList.toggle('cur', is);
     m.setZIndexOffset(is ? 1000 : 0);
@@ -299,6 +567,7 @@ function markCurrent(c) {
 let probeMark = null;
 export function probe(q) {
   if (!map) return;
+  probe3d(q);
   if (!probeMark)
     probeMark = L.circleMarker([0, 0], {
       radius: 7,
@@ -316,8 +585,7 @@ export function fitTrack() {
   map.invalidateSize();
   const ll = trackPts.map((p) => [p.lat, p.lon]);
   if (state.current) ll.push([state.current.lat, state.current.lon]);
-  if (ll.length === 1) map.setView(ll[0], 15);
-  else map.fitBounds(L.latLngBounds(ll), { padding: [40, 40], maxZoom: 16 });
+  look(ll, 15);
 }
 
 // Ce que la carte doit montrer pour un lot lu : plusieurs points → eux seuls ; un seul → lui et moi
@@ -345,8 +613,7 @@ function fitAll() {
   const ll = bothView(state.me, state.current, (focus || []).concat(trackPts));
   if (!ll.length) return;
   map.invalidateSize();
-  if (ll.length === 1) map.setView(ll[0], 15);
-  else map.fitBounds(L.latLngBounds(ll), { padding: [40, 40], maxZoom: 16 });
+  look(ll, 15);
 }
 
 function fit() {
@@ -356,20 +623,16 @@ function fit() {
   if (focus) {
     const ll = focusView(focus, me);
     map.invalidateSize();
-    if (ll.length === 1) map.setView(ll[0], 15);
-    else map.fitBounds(L.latLngBounds(ll), { padding: [40, 40], maxZoom: 16 });
+    look(ll, 15);
     return;
   }
   if (me && current)
-    map.fitBounds(
-      L.latLngBounds([
-        [me.lat, me.lon],
-        [current.lat, current.lon]
-      ]),
-      { padding: [40, 40], maxZoom: 16 }
-    );
-  else if (current) map.setView([current.lat, current.lon], 15);
-  else if (me) map.setView([me.lat, me.lon], 14);
+    look([
+      [me.lat, me.lon],
+      [current.lat, current.lon]
+    ]);
+  else if (current) look([[current.lat, current.lon]], 15);
+  else if (me) look([[me.lat, me.lon]], 14);
 }
 
 function watch() {

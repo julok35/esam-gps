@@ -126,9 +126,12 @@ export function altitudes(ps) {
   if (altsMemo[id]) return altsMemo[id];
   const packs = [];
   for (let i = 0; i < ps.length; i += 100) packs.push(ps.slice(i, i + 100));
-  altsMemo[id] = Promise.all(packs.map((pk) => altsIgn(pk).catch(() => altsCopernicus(pk)))).then(
+  altsMemo[id] = Promise.all(
+    packs.map((pk) => altsIgn(pk).catch(() => altsCopernicus(pk).then((z) => Object.assign(z, { coarse: true }))))
+  ).then(
     (r) => {
       const zs = [].concat.apply([], r);
+      zs.coarse = r.some((x) => x.coarse); // modèle à large maille pour une partie au moins : pentes courtes sans valeur
       // les points du suivi servent aussi à la fiche du point (même cache que l'altitude d'un point seul)
       ps.forEach((p, i) => {
         if (zs[i] !== null) {

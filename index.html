@@ -6,7 +6,7 @@
 <title>GPS ESAM</title>
 <meta name="description" content="Convertisseur de coordonnées GPS de l'ESAM : photo, lecture du texte, carte, partage.">
 <meta name="theme-color" content="#AFC8E8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://tile.openstreetmap.org; connect-src 'self' https://esam-gps-relais.esam-gps.workers.dev https://geo.api.gouv.fr https://data.geopf.fr https://api.open-meteo.com https://overpass-api.de https://overpass.kumi.systems https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://tile.openstreetmap.org; connect-src 'self' https://*.tile.opentopomap.org https://tile.openstreetmap.org https://esam-gps-relais.esam-gps.workers.dev https://geo.api.gouv.fr https://data.geopf.fr https://api.open-meteo.com https://overpass-api.de https://overpass.kumi.systems https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -270,6 +270,21 @@
         <p class="hint" id="geoMsg" role="status" hidden></p>
       </div>
     </details>
+    <details class="block tile" id="measCard" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18L15 6z"/><path d="M3 19l12-13"/></svg><h2 class="tt">Repères et mesures</h2></summary>
+      <div class="tile-b">
+        <p class="hint flush">Pour poser un repère (piste, parking, point d'écoute...) : bouton « + » de la carte, puis touchez l'endroit.</p>
+        <ul class="tlist" id="markList" aria-label="Repères posés"></ul>
+        <p class="hint flush" id="measNone">Il faut deux points pour mesurer : le point affiché, votre position, un repère ou un point du suivi.</p>
+        <div class="meas-pick" id="measPick" hidden>
+          <label class="lbl" for="measA">De</label><select id="measA"></select>
+          <button class="btn sec" type="button" id="measSwap" aria-label="Inverser départ et arrivée">⇅</button>
+          <label class="lbl" for="measB">À</label><select id="measB"></select>
+        </div>
+        <div id="measOut" aria-live="polite"></div>
+        <button class="btn sec wide" type="button" id="measCopy" hidden><svg class="bi" aria-hidden="true"><use href="#i-copy"/></svg>Copier la mesure</button>
+      </div>
+    </details>
   </section>
   <section class="scr" id="scr-track" aria-label="Suivi">
     <div class="block scr-none" id="trackEmpty">
@@ -324,7 +339,7 @@
         <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, corriger, AirOps, itinéraire.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli, autres formats.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Saisie du repère dans DJI Pilot 2.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Bouton en bas à droite de la carte : en grand. Bouton des couches : fonds, relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Boutons en bas à droite de la carte : en grand, 3D (deux doigts pour tourner et incliner), « + » pour poser un repère. Sous la carte : distance, dénivelé, pente et passages raides entre deux points. Bouton des couches : fonds, dont le plan IGN avec relief, et relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="track"><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><span><b>Suivi</b>Signalements successifs d'un même animal.</span></button></li>
         </ul>
       </div>
