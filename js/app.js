@@ -152,11 +152,12 @@ function srcLines(c) {
       ['Latitude', toDMM(c.lat, true)],
       ['Longitude', toDMM(c.lon, false)]
     ];
-  // degrés décimaux : sans zéros ajoutés (45.1033 et non 45.103300), comme dans la source
-  return [
+  // degrés décimaux : sans zéros ajoutés (45.1033 et non 45.103300), et longitude d'abord si la source l'écrit ainsi
+  const dd = [
     ['Latitude', String(+c.lat.toFixed(6))],
     ['Longitude', String(+c.lon.toFixed(6))]
   ];
+  return c.lonFirst ? dd.reverse() : dd;
 }
 // Ce qui ferme AirOps et Itinéraire même une fois le point vérifié (null : rien ne s'y oppose)
 function goStop(chk) {
@@ -375,6 +376,9 @@ function render() {
     h +=
       `<button class="big1" type="button" data-copy="${la}, ${lo}" aria-label="Copier ${la}, ${lo}">${la}, ${lo}` +
       `<small aria-hidden="true">Toucher pour copier</small></button>${r.from ? '' : `<div class="seg1">Lu : ${esc(c.seg)}</div>`}`;
+    // la remise dans l'ordre n'est jamais faite en silence
+    if (c.lonFirst)
+      h += '<div class="seg1">Format DJI, longitude d\u2019abord : remis dans l\u2019ordre latitude, longitude.</div>';
     if (sh) h += `<div class="seg1">Photo du ${esc(fmtWhen(sh.t))} (${SRC[sh.src]})</div>`;
     if (r.from) {
       // repris du suivi ou d'un repère : lequel ; sûr dès son entrée, il n'y a rien à vérifier ni à annuler

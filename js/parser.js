@@ -28,8 +28,8 @@
  */
 /**
  * Lecture d'un groupe de nombres pour un axe : valeur en degrés décimaux, format, pénalité (PEN),
- * explication de la correction supposée, nombre de symboles d'unité présents.
- * @typedef {{ val: number, fmt: string, pen: number, fix?: string, syms: number }} Reading
+ * explication de la correction supposée, nombre de symboles d'unité présents, nombre de décimales (DD).
+ * @typedef {{ val: number, fmt: string, pen: number, fix?: string, syms: number, dec?: number }} Reading
  */
 /**
  * Avertissement affiché sous le résultat.
@@ -37,9 +37,9 @@
  */
 /**
  * Position candidate. s / e : passage du texte normalisé d'où elle vient ; seg : ce passage, affiché « Lu : ».
- * hemi : lue avec ses lettres d'hémisphère.
+ * hemi : lue avec ses lettres d'hémisphère ; lonFirst : écrite longitude d'abord, au format DJI (voir isDji).
  * @typedef {{ lat: number, lon: number, fmt: string, score: number, notes: Note[], s: number, e: number,
- *             hemi: boolean, seg?: string }} Candidate
+ *             hemi: boolean, lonFirst: boolean, seg?: string }} Candidate
  */
 /**
  * Résultat de parse(). conf : 'check' dès qu'il y a un avertissement ou une autre lecture possible ;
@@ -65,6 +65,7 @@ const SCORE = {
   swapped: 1.5, // retiré si latitude et longitude sont lues dans l'ordre inverse (sans hémisphère pour le dire)
   unusedNum: 1.2, // retiré par nombre de la séquence laissé de côté : préférer la lecture qui explique tout le texte
   utm: 6, // base d'un candidat UTM : son motif (zone, bande, 6-7 chiffres, 7 chiffres) est très peu ambigu
+  djiDec: 7, // décimales à partir desquelles une longitude écrite d'abord est le format DJI (voir isDji)
   altGap: 1, // une autre lecture à moins de 1 point du meilleur est proposée à l'utilisateur...
   altDist: 50 // ... si elle est à plus de 50 m de celui-ci et des autres propositions
 };
@@ -214,7 +215,7 @@ function interpretGroup(nums, max) {
       fr = raw.indexOf('.') >= 0 ? `.${raw.split('.')[1]}` : '';
     if (Math.abs(v[0]) <= max && syms[0] !== "'" && syms[0] !== '"') {
       const dec = fr.length - 1;
-      if (dec >= 3) c.push({ val: v[0], fmt: 'DD', pen: 0 });
+      if (dec >= 3) c.push({ val: v[0], fmt: 'DD', pen: 0, dec });
       else if (dec >= 1)
         c.push({
           val: v[0],
@@ -359,10 +360,19 @@ function candidatesFromWindow(win, prev, next) {
   return out;
 }
 
+// Format DJI (fiche d'un repère : « 5.618990807,45.225886233 ») : longitude puis latitude, en degrés décimaux à
+// 9 décimales. Écrit par une machine, toujours dans cet ordre : le remettre dans l'ordre n'est pas un doute. Aucune
+// confusion possible dans la zone d'intervention : une latitude y dépasse toujours 41, une longitude jamais 17.
+// Avec moins de décimales, le texte a pu être tapé à la main : l'inversion reste à vérifier.
+function isDji(lat, lon, la, lo) {
+  return la.dec >= SCORE.djiDec && lo.dec >= SCORE.djiDec && inRegion(lat, lon);
+}
+
 // Candidate noté à partir des lectures la (latitude) et lo (longitude). Barème : SCORE et PEN, en tête du fichier.
 function build(lat, lon, la, lo, hemi, swapped, win) {
   let score = 0;
-  const notes = [];
+  const notes = [],
+    lonFirst = swapped && isDji(lat, lon, la, lo);
   if (hemi) score += SCORE.hemi;
   score += Math.min(SCORE.symMax, la.syms + lo.syms) * SCORE.sym;
   if (la.fmt === lo.fmt) score += SCORE.sameFmt;
@@ -370,7 +380,7 @@ function build(lat, lon, la, lo, hemi, swapped, win) {
   if (inBox(ALPES, lat, lon)) score += SCORE.alpes;
   else if (inBox(FRANCE, lat, lon)) score += SCORE.france;
   else notes.push({ lvl: 'warn', t: 'Position hors de France métropolitaine : vérifier la lecture.' });
-  if (swapped) {
+  if (swapped && !lonFirst) {
     score -= SCORE.swapped;
     notes.push({ lvl: 'warn', t: "Latitude et longitude saisies dans l'ordre inverse : remises dans l'ordre." });
   }
@@ -389,7 +399,8 @@ function build(lat, lon, la, lo, hemi, swapped, win) {
     notes,
     s: win[0].s,
     e: win[win.length - 1].e,
-    hemi
+    hemi,
+    lonFirst
   };
 }
 

@@ -55,6 +55,7 @@ const CASES = [
   ['DMM sans symboles', 'N45 16.277 E5 56.052', 'DMM', true],
   ['NMEA', '4516.277,N,00556.052,E', 'NMEA', false],
   ['ordre inversé', '5.934200, 45.271283', 'DD', false],
+  ['format DJI (repère : longitude d\u2019abord, 9 décimales)', '5.934200123,45.271283456', 'DD', true],
   ['mots autour', 'lat 45.271283 lon 5.9342 alt 1450 m', 'DD', true],
   ['SMS avec heure', 'RDV à 14h30, point 45.271283 5.9342', 'DD', true],
   ['guillemets après minutes décimales', 'N 45°16.277" E 005°56.052"', 'DMM', true],
@@ -73,6 +74,41 @@ for (const [name, text, fmt, reliable] of CASES) {
 test('ordre inversé signalé', () => {
   const r = parse('5.934200, 45.271283');
   assert.ok(r.best.notes.some((n) => /ordre inverse/.test(n.t)));
+});
+
+// Fiche d'un repère DJI, lue sur une vraie capture : « 5.618990807,45.225886233 » jugé douteux à 79 %
+test('format DJI : longitude d\u2019abord, sans avertissement, mais signalée', () => {
+  const p = { lat: 45.225886233, lon: 5.618990807 };
+  for (const t of [
+    '5.618990807,45.225886233',
+    '© 5.618990807,45.225886233\nNom\nM30T 52',
+    '5.618990807,45.225886233,1450.5'
+  ]) {
+    const r = parse(t);
+    near(r, p, 0.1);
+    assert.equal(r.conf, 'ok', t);
+    assert.deepEqual(r.best.notes, []);
+    assert.equal(r.best.lonFirst, true);
+  }
+  // hors des Alpes, longitude Ouest : même règle
+  const o = parse('-1.618990807,43.225886233');
+  near(o, { lat: 43.225886233, lon: -1.618990807 }, 0.1);
+  assert.equal(o.conf, 'ok');
+  // dans l'ordre habituel, rien à signaler
+  assert.equal(parse('45.225886233,5.618990807').best.lonFirst, false);
+});
+
+test('longitude d\u2019abord, hors format DJI : toujours à vérifier', () => {
+  // 6 décimales, ou une valeur tronquée : le texte a pu être tapé à la main ou mal lu
+  for (const t of ['5.618990,45.225886', '5.618990807,45.2258', '55.618990807,45.225886233'])
+    assert.equal(parse(t).conf, 'check', t);
+});
+
+test('deux repères DJI l\u2019un sous l\u2019autre : jamais un point fiable fait de la moitié de chacun', () => {
+  const r = parse('5.618990807,45.225886233\n5.718990807,45.325886233');
+  near(r, { lat: 45.225886233, lon: 5.618990807 }, 0.1);
+  assert.equal(r.conf, 'check');
+  assert.ok(r.alts.some((a) => distM(a, { lat: 45.325886233, lon: 5.718990807 }) < 0.1));
 });
 
 test('hémisphères Sud et Ouest donnent des valeurs négatives', () => {
