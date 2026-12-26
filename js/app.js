@@ -2,10 +2,11 @@
 import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile, ico } from './util.js';
 import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
 import { parse, toDMM, toDMS, toUTM, shortLinks } from './parser.js';
+import { kindName, kindSelect } from './kinds.js';
 import { RELAY, expandShort } from './shortlink.js';
 import { geocode, addressNote } from './geocode.js';
-import { initMap, updateMap, startGeo } from './map.js';
-import { initMeasure } from './measure.js';
+import { initMap, updateMap, startGeo, leaveFull } from './map.js';
+import { initMeasure, markOf } from './measure.js';
 import { initLos } from './los.js';
 import { initShare, drawQR, shareText } from './share.js';
 import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './history.js';
@@ -20,6 +21,10 @@ import {
   initTrack,
   putPoint,
   findPoint,
+  loadTrack,
+  pointText,
+  kindOfPoint,
+  setPointKind,
   resumePending,
   trackInfo,
   trackName,
@@ -30,7 +35,19 @@ import {
 } from './track.js';
 import { initBatch } from './batch.js';
 import { clearZone, readZone } from './ocr.js';
-import { shotPoint, fixShot, unfixShot, sendShot, flushHeld, shown, setShown, watch, touch, SRC } from './shot.js';
+import {
+  shotPoint,
+  fixShot,
+  unfixShot,
+  sendShot,
+  flushHeld,
+  shown,
+  setShown,
+  busyWith,
+  watch,
+  touch,
+  SRC
+} from './shot.js';
 
 const src = $('src'),
   out = $('result');
@@ -100,9 +117,10 @@ function pilotCtx() {
   const el = $('pilotCtx');
   if (!el || !state.current) return;
   const n = trackName(),
-    sh = shown();
+    sh = shown(),
+    from = fromText();
   el.innerHTML = `<b>${n ? esc(n) : 'Animal non nommé'}</b> · ${
-    sh ? `photo du ${esc(fmtWhen(sh.t))}` : `point saisi le ${esc(fmtWhen(Date.now()))}`
+    from ? esc(from) : sh ? `photo du ${esc(fmtWhen(sh.t))}` : `point saisi le ${esc(fmtWhen(Date.now()))}`
   }`;
 }
 
@@ -254,6 +272,7 @@ function spotHtml(place) {
 function render() {
   const r = lastParse;
   closeFix();
+  state.about = '';
   if (!r || !r.ok) {
     state.current = null;
     cancelHist();
@@ -341,7 +360,13 @@ function render() {
   if (st === 'ok' && r.ocr && r.trust) meta.push(`Confiance ${r.trust.pct} %`);
   if (st === 'ok' && r.agree && chosen === 0) meta.push(`${r.agree.n}/${r.agree.total} lectures`);
   let h = `<div class="status"><span class="pill ${
-    st === 'verified' ? 'ok">Vérifié à la main' : st === 'ok' ? 'ok">Lecture fiable' : 'check">À vérifier'
+    r.from
+      ? `ok">${r.from.mark ? 'Repère' : 'Repris du suivi'}`
+      : st === 'verified'
+        ? 'ok">Vérifié à la main'
+        : st === 'ok'
+          ? 'ok">Lecture fiable'
+          : 'check">À vérifier'
   }</span><span class="pill fmt">${esc(c.fmt)}</span>${
     meta.length ? `<span class="pill meta">${meta.join(' · ')}</span>` : ''
   }${ok ? '<button class="chip fixbtn" type="button" data-fix="1">Corriger</button>' : ''}</div>`;
@@ -349,9 +374,14 @@ function render() {
     // coordonnées : un toucher les copie
     h +=
       `<button class="big1" type="button" data-copy="${la}, ${lo}" aria-label="Copier ${la}, ${lo}">${la}, ${lo}` +
-      `<small aria-hidden="true">Toucher pour copier</small></button><div class="seg1">Lu : ${esc(c.seg)}</div>`;
+      `<small aria-hidden="true">Toucher pour copier</small></button>${r.from ? '' : `<div class="seg1">Lu : ${esc(c.seg)}</div>`}`;
     if (sh) h += `<div class="seg1">Photo du ${esc(fmtWhen(sh.t))} (${SRC[sh.src]})</div>`;
-    if (r.verified) {
+    if (r.from) {
+      // repris du suivi ou d'un repère : lequel ; sûr dès son entrée, il n'y a rien à vérifier ni à annuler
+      h += `<div class="vfy"><p class="flush"><b id="fromTxt">${esc(fromText())}</b></p>${
+        notes.length ? `<p class="flush">${notes.map(esc).join(' ')}</p>` : ''
+      }</div>`;
+    } else if (r.verified) {
       // vérifié à la main : l'alerte d'origine reste rappelée, sans alarme, et la vérification peut être annulée.
       // Photo corrigée aux molettes : l'alerte est celle de sa lecture d'origine.
       const o = sh && sh.fix && r.byHand === 'fix' && sh.r && sh.r.res && sh.r.res.p,
@@ -409,9 +439,11 @@ function render() {
     zc.getContext('2d').drawImage(zone, 0, 0);
   }
   if (ok) trackButton();
-  $('resSum').textContent = `${st === 'verified' ? 'vérifié · ' : st === 'check' ? 'à vérifier · ' : ''}${f6(
-    c.lat
-  ).slice(0, -1)}, ${f6(c.lon).slice(0, -1)}`;
+  $('resSum').textContent =
+    `${r.from ? '' : st === 'verified' ? 'vérifié · ' : st === 'check' ? 'à vérifier · ' : ''}${f6(c.lat).slice(
+      0,
+      -1
+    )}, ${f6(c.lon).slice(0, -1)}`;
   if (!ok) {
     // rien n'est proposé au partage, au drone ni aux autres cartes tant que le point n'est pas sûr
     $('pilotCard').hidden = true;
@@ -554,27 +586,84 @@ function trackButton() {
   const c = state.current,
     el = $('trk');
   if (!c || !el) return;
+  const sh = shown(),
+    from = lastParse && lastParse.from,
+    n = trackName(),
+    mark = from && from.mark,
+    i =
+      from && !mark
+        ? findPoint(from, from.key, true)
+        : findPoint({ lat: c.lat, lon: c.lon, t: sh ? sh.t : Date.now() }, sh && sh.key),
+    what = i ? pointText(i) : fromText();
+  state.about = trusted(lastParse) && what ? `${n ? `${n} · ` : ''}${what}` : '';
+  if ($('fromTxt')) $('fromTxt').textContent = fromText();
   // question du démarrage sans réponse : rien n'entre au suivi, le point attend ; la question est posée ici aussi
   if (resumePending()) {
-    const rn = trackName();
     el.innerHTML =
-      `<p class="flush">Suivi${rn ? ` « ${esc(rn)} »` : ''} déjà sur ce téléphone : le continuer ou repartir de zéro ? Le point y entrera ensuite.</p>` +
+      `<p class="flush">Suivi${n ? ` « ${esc(n)} »` : ''} déjà sur ce téléphone : le continuer ou repartir de zéro ? Le point y entrera ensuite.</p>` +
       '<div class="row2"><button class="btn" type="button" data-resume="go">Continuer ce suivi</button>' +
       '<button class="btn sec" type="button" data-resume="new">Repartir de zéro</button></div>';
+    delete el.dataset.h;
     return;
   }
-  const sh = shown(),
-    i = findPoint({ lat: c.lat, lon: c.lon, t: sh ? sh.t : Date.now() }, sh && sh.key),
-    n = trackName(),
-    ti = trackInfo(c);
-  el.innerHTML =
-    (i
-      ? `<div class="btn ok wide" role="status">Point ${i} du suivi${n ? ` · ${esc(n)}` : ''}</div>`
-      : `<button class="btn sec wide" type="button" data-track="1">${ico('add')}Ajouter au suivi${
-          n ? ` · ${esc(n)}` : ' des points'
-        }</button>`) +
-    (ti && !i ? `<p class="flush">${esc(ti)}</p>` : '') +
-    (n || i ? '' : '<p class="flush">Nom de l\u2019animal : à saisir à l\u2019écran Suivi, avant de le partager.</p>');
+  const ti = trackInfo(c),
+    h =
+      (i
+        ? `<div class="btn ok wide" role="status">Point ${i} du suivi${n ? ` · ${esc(n)}` : ''}</div>${kindSelect(
+            kindOfPoint(i),
+            `data-pk="${i}"`,
+            `du point ${i} du suivi`
+          )}`
+        : `<button class="btn sec wide" type="button" data-track="1">${ico('add')}Ajouter au suivi${
+            n ? ` · ${esc(n)}` : ' des points'
+          }</button>`) +
+      (ti && !i ? `<p class="flush">${esc(ti)}</p>` : '') +
+      (n || i
+        ? ''
+        : '<p class="flush">Nom de l\u2019animal : à saisir à l\u2019écran Suivi, avant de le partager.</p>');
+  // inchangé : laissé en place, la liste du type est peut-être ouverte
+  if (el.dataset.h === h) return;
+  el.innerHTML = h;
+  el.dataset.h = h;
+}
+// Point affiché repris du suivi ou d'un repère, en clair (sinon '')
+function fromText() {
+  const from = lastParse && lastParse.from;
+  if (!from) return '';
+  if (from.mark) return [`Repère ${from.mark}`, kindName(from.kind), from.label].filter(Boolean).join(' · ');
+  return pointText(findPoint(from, from.key, true)) || 'Point retiré du suivi';
+}
+/**
+ * Point du suivi ou repère repris sans nouvelle photo : il devient le point affiché, et tout ce qui sert un point lu
+ * (drone, partage, QR code, formats, carte) sert pour lui. Il est entré sûr : pas de nouvelle vérification ; hors de
+ * France ou inversé, AirOps et Itinéraire restent fermés. ref : voir useButtons (js/kinds.js) ; scr : écran où aller.
+ */
+function usePoint(ref, scr) {
+  const id = ref.slice(1),
+    p = ref[0] === 'm' ? markOf(id) : loadTrack()[+id];
+  if (!p) return;
+  const t = `${f6(p.lat)}, ${f6(p.lon)}`,
+    r = parse(t);
+  if (!r.ok) return;
+  // les coordonnées du point telles quelles : l'analyse d'un texte peut remettre latitude et longitude dans l'ordre
+  Object.assign(r.best, { lat: p.lat, lon: p.lon, seg: t, notes: [] });
+  r.alts = [];
+  r.verified = true;
+  r.byHand = 'from';
+  r.from = { lat: p.lat, lon: p.lon, t: p.t, key: p.k };
+  if (ref[0] === 'm') Object.assign(r.from, { mark: id, label: p.name, kind: p.kind });
+  clearTimeout(typeTimer);
+  typing = false;
+  if (busyWith() === 'one') forget(); // une photo en cours de lecture prendrait la place du point pendant qu'on le recopie
+  clearZone();
+  setShown(null);
+  src.value = t;
+  chosen = 0;
+  lastParse = r;
+  render();
+  if (scr === 'map') openTile('map');
+  else openTile(scr === 'drone' ? 'pilotCard' : 'shareCard');
+  leaveFull((now) => goScreen(scr, { top: true, now }));
 }
 // Annonce de ce que le suivi a fait du point (voir track.placePoint)
 function sayTrack(res) {
@@ -793,6 +882,10 @@ document.addEventListener('click', (e) => {
     typed();
     return;
   }
+  if (t.dataset.use) {
+    usePoint(t.dataset.ref, t.dataset.use);
+    return;
+  }
   // valeur copiée : « Copié » s'affiche sur le bord du bouton, la valeur reste lisible (voir util.flash)
   if (t.dataset.copy) {
     copy(t.dataset.copy, t);
@@ -823,7 +916,10 @@ document.addEventListener('click', (e) => {
     // point d'une photo : par sa fiche (corrigé sur place s'il y est déjà) ; texte saisi : daté de maintenant
     const sh = shown(),
       c = state.current,
-      res = sh ? sendShot(sh, true) : c && putPoint({ lat: c.lat, lon: c.lon, t: Date.now() }, true);
+      { mark, label, kind } = (lastParse && lastParse.from) || {},
+      res = sh
+        ? sendShot(sh, true)
+        : c && putPoint({ lat: c.lat, lon: c.lon, t: Date.now(), ...(mark ? { label, kind } : {}) }, true);
     trackButton();
     sayTrack(res);
   } else if (t.dataset.alt) {
@@ -843,6 +939,17 @@ document.addEventListener('click', (e) => {
       $('resCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+});
+
+// Type choisi sous le point affiché
+document.addEventListener('change', (e) => {
+  const n = +(e.target.dataset && e.target.dataset.pk);
+  if (!n) return;
+  setPointKind(n, e.target.value);
+  trackButton();
+  pilotCtx();
+  const again = document.querySelector('[data-pk]');
+  if (again) again.focus({ preventScroll: true });
 });
 
 // Vérification annulée (« Annuler la vérification ») : la lecture d'origine, douteuse, revient, et le point sort du

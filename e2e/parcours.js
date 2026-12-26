@@ -1173,6 +1173,111 @@ await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure en
 });
 
 await scene(
+  'points du suivi : repris sans photo pour le drone et l’envoi ; types, pictogrammes et étiquettes sur la carte',
+  async (op) => {
+    const T = Date.parse('2026-12-20T08:12:00'),
+      page = await op(null, {
+        name: 'Pirate',
+        points: [
+          { lat: 45.103317, lon: 5.9139, t: T, label: 'collier' },
+          { lat: 45.109, lon: 5.92, t: T + 3600000, label: '' },
+          { lat: 45.112, lon: 5.905, t: T + 7200000, label: 'sous <la> barre' }
+        ]
+      });
+    await tap(page, '#resumeGo');
+    await goTab(page, 'track');
+    const kind = async (i, k) => {
+        await page.selectOption(`[data-tp="${i}"]`, k);
+        await pause(page, 100);
+      },
+      txt = (sel) => page.$eval(sel, (e) => e.textContent),
+      pilot = () => page.$$eval('#pilot .pr:not(#pilotAlt) .pv', (l) => l.map((b) => b.dataset.copy));
+    const all = await txt('#trackSum');
+    await kind(0, 'garmin');
+    await kind(1, 'req');
+    await kind(2, 'vu');
+    assert.notEqual(await txt('#trackSum'), all, 'le requérant sort de la distance parcourue');
+    assert.match(await txt('#trackList li:nth-child(3) .tp-l'), /depuis le point 1/);
+    assert.equal(await page.locator('#trackList li:nth-child(2) .tp-l').count(), 0);
+    await shot(page, 'suivi-types');
+
+    // depuis la liste : saisie Pilot 2 du point choisi, qui se nomme
+    await page.click('#trackList li:nth-child(3) [data-use="drone"]');
+    await settled(page, 'drone');
+    assert.deepEqual(await pilot(), ['5', '54.3000', '45', '6.7200']);
+    assert.match(await txt('#pilotCtx'), /Pirate · Point 3 du suivi · Animal aperçu, sous <la> barre · 20\/12 10:12/);
+    await shot(page, 'drone-depuis-suivi');
+    await goTab(page, 'point');
+    assert.match(await txt('#trk'), /Point 3 du suivi · Pirate/, 'pas proposé une seconde fois au suivi');
+    // type changé sous le point : suit partout
+    await page.selectOption('[data-pk]', 'ent');
+    assert.match(await txt('#fromTxt'), /Animal entendu/);
+    assert.match(await txt('#pilotCtx'), /Animal entendu/);
+
+    // envoi : le message dit de quel point il s'agit
+    await goTab(page, 'track');
+    await page.click('#trackList li:nth-child(2) [data-use="send"]');
+    await settled(page, 'send');
+    await page.evaluate(() => {
+      window.open = (u) => (window.sentTo = decodeURIComponent(u));
+    });
+    await page.click('#waBtn');
+    assert.match(
+      await page.evaluate(() => window.sentTo),
+      /Point ESAM\nPirate · Point 2 du suivi · Requérant · 20\/12 09:12\n45\.109000, 5\.920000/
+    );
+
+    // carte : pictogrammes, étiquettes, masquées au toucher et gardées masquées
+    await goTab(page, 'map');
+    await page.click('#trackFit');
+    await pause(page, 800);
+    const tags = () => page.$$eval('.pin-tag', (l) => l.filter((e) => e.offsetWidth > 0).map((e) => e.innerText));
+    assert.deepEqual(await tags(), ['collier\n20/12 08:12', 'Requérant\n20/12 09:12', 'sous <la> barre\n20/12 10:12']);
+    assert.equal(await page.locator('#map .pin-n.k-garmin use[href="#i-k-garmin"]').count(), 1);
+    const clash = await page.evaluate(() => {
+      const r = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()),
+        m = r('#map')[0],
+        hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      return r('.pin-tag:not(.off)').filter(
+        (t) => t.right > m.right || t.left < m.left || r('.pin-n, #map .leaflet-control').some((o) => hit(t, o))
+      ).length;
+    });
+    assert.equal(clash, 0, 'aucune étiquette coupée ni posée sur un point ou un bouton');
+    assert.equal(await page.locator('.pin-tag.off').count(), 0, 'toutes ont trouvé leur place');
+    await shot(page, 'carte-types');
+    await page.click('.map-tags-box button');
+    assert.deepEqual(await tags(), []);
+
+    // depuis la bulle, carte en grand : la carte se réduit et la saisie s'affiche
+    await page.click('.map-full-btn');
+    await pause(page);
+    await page.click('#map .pin-n.k-garmin');
+    await pause(page);
+    await shot(page, 'bulle-point');
+    await page.click('.leaflet-popup [data-use="drone"]');
+    await settled(page, 'drone');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('map-full')), false);
+    assert.deepEqual(await pilot(), ['5', '54.8340', '45', '6.1990']);
+
+    // le point affiché quitte le suivi : il ne s'y rattache plus
+    await goTab(page, 'track');
+    await tap(page, '[data-tdel="0"]');
+    assert.match(await txt('#fromTxt'), /Point retiré du suivi/);
+    // texte modifié : ce n'est plus un point repris
+    await goTab(page, 'point');
+    await page.fill('#src', '45.203417, 6.203417');
+    await pause(page);
+    assert.equal(await page.locator('#fromTxt').count(), 0);
+    assert.doesNotMatch(await txt('#pilotCtx'), /du suivi/);
+
+    await page.reload();
+    await page.waitForSelector('#ver:not(:empty)');
+    await goTab(page, 'map');
+    assert.deepEqual(await tags(), [], 'étiquettes toujours masquées');
+  }
+);
+
+await scene(
   'écrans : pictogrammes du bas, glissement du doigt, écran vide expliqué, suivi reçu par lien, aide',
   async (op) => {
     const page = await op(),

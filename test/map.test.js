@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupPins, pinLabel, focusView, bothView, lidarUrl } from '../js/map.js';
+import { groupPins, pinLabel, focusView, bothView, lidarUrl, placeTags } from '../js/map.js';
 import { demUrl, fillVoids, terrarium, blend, ring } from '../js/map3d.js';
 import { distM } from '../js/parser.js';
 
@@ -114,4 +114,47 @@ test('3D : cercle de précision au bon rayon, fermé', () => {
     r = ring(p, 100);
   assert.deepEqual(r[0], r[r.length - 1]);
   for (const [lon, lat] of r) assert.ok(Math.abs(distM(p, { lat, lon }) - 100) < 1);
+});
+
+test('étiquettes : à droite, sinon ailleurs autour du point, jamais sur un point, une autre étiquette ou hors carte', () => {
+  const box = { left: 0, top: 0, right: 300, bottom: 200 },
+    pin = ([x, y]) => ({ left: x - 15, top: y - 15, right: x + 15, bottom: y + 15 }),
+    hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+    lay = (pts, busy = []) => {
+      const pins = pts.map(pin),
+        out = placeTags(
+          pins.map((p) => ({ pin: p, w: 100, h: 20 })),
+          box,
+          [...pins, ...busy]
+        );
+      out.forEach((r, i) => {
+        if (!r) return;
+        assert.ok(r.left >= 0 && r.right <= 300 && r.top >= 0 && r.bottom <= 200, 'dans la carte');
+        for (const o of [...pins, ...busy, ...out.filter((q, k) => q && k !== i)])
+          assert.ok(!hit(r, o), 'rien de couvert');
+      });
+      return out;
+    };
+  assert.equal(lay([[50, 100]])[0].left, 70, 'à droite');
+  assert.equal(lay([[250, 100]])[0].right, 230, 'bord droit : à gauche');
+  assert.equal(
+    lay([
+      [150, 100],
+      [200, 100],
+      [100, 100]
+    ])[0].top,
+    120,
+    'un point de chaque côté : dessous'
+  );
+  assert.ok(
+    lay([
+      [100, 80],
+      [110, 100],
+      [120, 120],
+      [90, 130]
+    ]).every(Boolean),
+    'points serrés'
+  );
+  assert.equal(lay([[150, 100]], [{ left: 0, top: 0, right: 300, bottom: 200 }])[0], null, 'tout est pris');
+  assert.equal(lay([[-200, 100]])[0], null, 'point hors de la vue');
 });

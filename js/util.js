@@ -1,6 +1,6 @@
 /* Petits outils partagés : DOM, échappement, formats, copie. */
 // Version affichée dans le bandeau ; doit suivre le cache V de sw.js (vérifié par les tests)
-export const VERSION = '1.50';
+export const VERSION = '1.51';
 
 export const $ = function (id) {
   return document.getElementById(id);
@@ -40,10 +40,12 @@ export const CARD = [
 /**
  * État partagé entre les modules. current : point affiché (Candidate de parser.js, null sans résultat), écrit par
  * app.js ; me : position du téléphone (acc : précision en mètres), écrite par map.js à chaque relevé GPS.
+ * about : ce qu'est le point affiché s'il est au suivi ou vient d'un repère (« Pirate · Point 2 du suivi · Requérant... »),
+ * sinon '' : ajouté au message partagé.
  * Après un changement, appeler updateMap() (map.js), qui met à jour distance, dénivelé et boussole.
- * @type {{ current: import('./parser.js').Candidate | null, me: { lat: number, lon: number, acc: number } | null }}
+ * @type {{ current: import('./parser.js').Candidate | null, me: { lat: number, lon: number, acc: number } | null, about: string }}
  */
-export const state = { current: null, me: null };
+export const state = { current: null, me: null, about: '' };
 
 // Date et heure courtes : « 02/11 08:12 »
 export function fmtWhen(t) {

@@ -171,7 +171,7 @@ export const in3d = () => !!gl;
 /**
  * Affiche la carte 3D dans el. v : { center: { lat, lon }, zoom (celui de Leaflet), bearing (cap du regard),
  * fond (voir setFond3d) } ;
- * on : { tap({ lat, lon }) carte touchée, ready() première image, turned(cap) carte tournée, zoomed() zoom changé, flat() altitudes indisponibles }.
+ * on : { tap({ lat, lon }) carte touchée, ready() première image, turned(cap) carte tournée, zoomed() zoom changé, moved() vue déplacée, flat() altitudes indisponibles }.
  * Rejette si la bibliothèque ne se charge pas ou si l'appareil ne sait pas dessiner en 3D.
  */
 export async function open3d(el, v, on) {
@@ -276,6 +276,7 @@ export async function open3d(el, v, on) {
   });
   gl.on('rotate', () => on.turned(gl.getBearing()));
   gl.on('zoomend', on.zoomed);
+  gl.on('moveend', on.moved);
   gl.on('click', (e) => on.tap({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
   // altitudes fines arrivées après les repères : chacun redescend (ou remonte) sur le terrain
   gl.on('idle', () => [...marks, meMark, probeMark].forEach((m) => m && m.setLngLat(m.getLngLat())));
@@ -326,7 +327,12 @@ export function draw3d(d) {
   marks = d.pins.map((p) => {
     const m = marker(p.html, p, p.tip ? { anchor: 'bottom' } : {}),
       el = m.getElement();
-    m.setPopup(new M.Popup({ offset: p.tip ? 36 : 16, closeButton: false }).setHTML(p.pop));
+    const pop = new M.Popup({ offset: p.tip ? 36 : 20, closeButton: false, maxWidth: '260px' }).setHTML(p.pop);
+    // le point descend dans la vue : la bulle, au-dessus, y tient
+    pop.on('open', () =>
+      gl.easeTo({ center: lonLat(p), offset: [0, gl.getContainer().clientHeight * 0.3], duration: 250 })
+    );
+    m.setPopup(pop);
     el.classList.add('hit');
     if (p.tip) el.classList.add('tip');
     el.setAttribute('role', 'button');

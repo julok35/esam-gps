@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SCREENS, screenAt, badges } from '../js/nav.js';
+import { KINDS } from '../js/kinds.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -53,6 +54,7 @@ test('pictogrammes : chaque symbole appelé (page et modules) est dans la planch
     used = [...html.matchAll(/href="#i-([\w-]+)"/g)].map((m) => m[1]),
     app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   for (const m of app.matchAll(/ico\(\s*'([\w-]+)'\s*\)/g)) used.push(m[1]);
+  for (const x of KINDS) used.push(`k-${x.k}`); // kinds.kindPin
   assert.ok(used.length > 20);
   for (const k of used) assert.ok(have.has(k), `symbole « ${k} » absent de la planche`);
   for (const k of have) assert.ok(used.includes(k), `symbole « ${k} » jamais appelé`);

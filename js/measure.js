@@ -5,6 +5,7 @@ import { $, esc, f6, fmtDist, copy, CARD, state } from './util.js';
 import { altitudes, fmtAlt, fmtDelta } from './place.js';
 import { samplePath, climbs, profileSvg } from './profile.js';
 import { hookMap, setMarks, setMeasure, mapSay, probe } from './map.js';
+import { cleanKind, kindName, kindPin, kindCls, kindSelect, useButtons } from './kinds.js';
 
 // ---------- Calculs ----------
 const STEP = 10, // tronçons de 10 m...
@@ -70,7 +71,9 @@ export function cleanMarks(v) {
     if (!m || !isFinite(m.lat) || !isFinite(m.lon) || Math.abs(m.lat) > 90 || Math.abs(m.lon) > 180) return;
     if (typeof m.id !== 'string' || m.id.length !== 1 || !LETTERS.includes(m.id) || out.some((o) => o.id === m.id))
       return;
-    out.push({ id: m.id, lat: +m.lat, lon: +m.lon, name: String(m.name || '').slice(0, 30) });
+    const o = { id: m.id, lat: +m.lat, lon: +m.lon, name: String(m.name || '').slice(0, 30) };
+    if (cleanKind(m.kind)) o.kind = m.kind;
+    out.push(o);
   });
   return out;
 }
@@ -145,7 +148,9 @@ function drawMarks() {
   $('markList').innerHTML = marks
     .map(
       (m) =>
-        `<li class="tp"><div class="tp-h"><span class="tp-n mk">${m.id}</span><button class="tp-c" type="button" data-copy="${f6(
+        `<li class="tp"><div class="tp-h"><span class="tp-n mk${kindCls(m.kind)}">${
+          kindPin(m.kind, m.id) || m.id
+        }</span><button class="tp-c" type="button" data-copy="${f6(
           m.lat
         )}, ${f6(m.lon)}">${f6(m.lat)}, ${f6(m.lon)}</button><button class="tp-x" type="button" data-mdel="${
           m.id
@@ -153,7 +158,7 @@ function drawMarks() {
           m.id
         }" value="${esc(m.name)}" maxlength="30" placeholder="Nom (ex. piste 4×4)" aria-label="Nom du repère ${
           m.id
-        }"></li>`
+        }">${kindSelect(m.kind, `data-mkind="${m.id}"`, `du repère ${m.id}`)}${useButtons(`m${m.id}`)}</li>`
     )
     .join('');
   setMarks(marks);
@@ -174,11 +179,16 @@ export function points() {
   const out = [];
   if (state.current) out.push({ k: 'cur', name: 'Point affiché', lat: state.current.lat, lon: state.current.lon });
   if (state.me) out.push({ k: 'me', name: 'Moi', lat: state.me.lat, lon: state.me.lon });
-  marks.forEach((m) => out.push({ k: `m${m.id}`, name: `${m.id}${m.name ? ` · ${m.name}` : ''}`, ...at(m) }));
-  track.forEach((p, i) => out.push({ k: `t${i}`, name: `Suivi, point ${i + 1}`, ...at(p) }));
+  const dot = (t) => (t ? ` · ${t}` : '');
+  marks.forEach((m) => out.push({ k: `m${m.id}`, name: `${m.id}${dot(m.name || kindName(m.kind))}`, ...at(m) }));
+  track.forEach((p, i) => out.push({ k: `t${i}`, name: `Suivi, point ${i + 1}${dot(kindName(p.kind))}`, ...at(p) }));
   return out;
 }
 const at = (p) => ({ lat: p.lat, lon: p.lon });
+/** Repère posé, par sa lettre : { id, lat, lon, name, kind }, ou null. */
+export function markOf(id) {
+  return marks.find((m) => m.id === id) || null;
+}
 let from = 'me',
   to = 'cur',
   last = null, // mesure affichée : { a, b, s, zs, m, prof }
@@ -339,6 +349,16 @@ export function initMeasure() {
     refresh();
   });
   $('markList').addEventListener('change', (e) => {
+    const k = marks.find((x) => x.id === e.target.dataset.mkind);
+    if (k) {
+      if (cleanKind(e.target.value)) k.kind = e.target.value;
+      else delete k.kind;
+      save();
+      drawMarks();
+      refresh();
+      $('markList').querySelector(`[data-mkind="${k.id}"]`).focus({ preventScroll: true });
+      return;
+    }
     const m = marks.find((x) => x.id === e.target.dataset.mname);
     if (!m) return;
     m.name = e.target.value.trim().slice(0, 30);

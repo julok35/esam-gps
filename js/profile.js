@@ -131,7 +131,8 @@ export function profileSvg(samples, zs, fmtDist, names) {
   let lastX = -99;
   groups.forEach((g) => {
     const n = g.ks.length,
-      lab = n === 1 ? (names ? names[g.ks[0]] : String(g.ks[0] + 1)) : `${g.ks[0] + 1}-${g.ks[n - 1] + 1}`,
+      nm = (k) => (names ? names[k] : String(k + 1)),
+      lab = n === 1 ? nm(g.ks[0]) : `${nm(g.ks[0])}-${nm(g.ks[n - 1])}`,
       w = Math.max(18, 8 + lab.length * 8),
       px = r1(Math.min(Math.max(g.px, PAD.l + w / 2 - 9), PW - PAD.r + 9 - w / 2)),
       py = r1(g.py),
@@ -152,9 +153,7 @@ export function profileSvg(samples, zs, fmtDist, names) {
   });
   s += `<line class="pf-c" id="pfCur" x1="0" x2="0" y1="${PAD.t}" y2="${PH - PAD.b}" visibility="hidden"/>`;
   return {
-    svg: `<svg class="pf" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Profil du terrain${names ? '' : ' le long du suivi'}">${
-      s
-    }</svg>`,
+    svg: `<svg class="pf" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Profil du terrain">${s}</svg>`,
     x,
     y,
     dmax
