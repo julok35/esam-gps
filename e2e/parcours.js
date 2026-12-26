@@ -941,6 +941,7 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   await page.waitForSelector('.los-h.ok');
   assert.match(await head(), /^Vue directe sur toute la zone, drone à 50\sm du sol\.$/);
   assert.equal(await page.locator('.leaflet-zone-pane img').count(), 1);
+  assert.equal(await page.locator('.pin-o').count(), 0, 'rien ne bloque');
   assert.match(await page.textContent('#losOut'), /arbres, bâtiments et lignes électriques ne sont pas comptés/);
   // derrière la crête : masqué, dit sur la carte ; plus haut, la zone se découvre sans nouvelle demande d'altitudes
   await page.click('#goTarget');
@@ -950,6 +951,18 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   assert.match(await page.textContent('.m3d-say'), /relief masque/);
   assert.equal(await page.locator('.los-h.ok').count(), 0);
   assert.equal(await page.inputValue('.mk-name'), 'Décollage');
+  // ce qui bloque : obstacle numéroté sur la carte et dans la liste, coupe ; un toucher dans la zone refait la coupe
+  assert.equal(await page.locator('#map .pin-o').count(), await page.locator('.los-o li').count());
+  assert.match(
+    await page.textContent('.los-o li'),
+    /Relief à \d+ m du décollage, vers .*altitude 1\s0[56]\d m : masque/
+  );
+  assert.equal(await page.locator('#losOut .cut-o').count(), 1);
+  const mid = await page.locator('#map .pin-t').boundingBox();
+  await page.mouse.click(mid.x + mid.width / 2 + 30, mid.y + mid.height + 4);
+  await pause(page);
+  assert.match(await page.textContent('#losOut'), /Coupe jusqu'à l'endroit touché/);
+  assert.match(await page.textContent('.m3d-say'), /^Masqué ici : à \d+ m du décollage/);
   // rayon changé : la carte se recadre, le décollage n'est pas sous les boutons
   const scale = () => page.textContent('.leaflet-control-scale-line'),
     near = await scale();

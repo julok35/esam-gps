@@ -162,8 +162,11 @@ function drawMarks() {
 // ---------- Mesure ----------
 // Points mesurables ; k : clé gardée quand la liste change
 let track = [],
-  deco = { placed() {}, changed() {} };
-/** Ce que les points annoncent à js/los.js : placed(clé) décollage posé, changed() points changés. */
+  deco = { placed() {}, changed() {}, touched() {} };
+/**
+ * Ce que les points annoncent à js/los.js : placed(clé) décollage posé, changed() points changés, touched({ lat, lon })
+ * carte touchée sans rien poser.
+ */
 export function hookTakeoff(h) {
   deco = h;
 }
@@ -302,6 +305,7 @@ export function initMeasure() {
       drawMarks();
       refresh();
     },
+    touched: (p) => deco.touched(p),
     // bouton drone : un seul décollage, déplacé s'il est déjà posé ; js/los.js vérifie la vue directe
     takeoff(p) {
       let m = marks.find((x) => x.name === DECO);
