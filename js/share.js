@@ -17,7 +17,7 @@ function mapsUrl(c) {
 }
 function message(c) {
   const p = placeText(c);
-  return `Point ESAM\n${f6(c.lat)}, ${f6(c.lon)}\nDMM : ${toDMM(c.lat, true)} ${toDMM(c.lon, false)}${
+  return `Point ESAM${state.about ? `\n${state.about}` : ''}\n${f6(c.lat)}, ${f6(c.lon)}\nDMM : ${toDMM(c.lat, true)} ${toDMM(c.lon, false)}${
     p ? `\n${p}` : ''
   }\nCarte : ${mapsUrl(c)}\nCartes IGN : ${ignUrl(c.lat, c.lon)}\nAppli GPS ESAM : ${appUrl(c)}`;
 }

@@ -380,7 +380,7 @@ main:has(#holdZone) #zoneView > .crop-hint, main:has(#holdZone) #zoneCv { displa
 /* suivi des points : liste numérotée, étapes, bilan */
 .tlist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .tp { display: grid; gap: 6px; padding: 8px 10px; border: var(--b-fin) solid var(--line); border-radius: var(--r-m); background: var(--field); }
-.tp-h { display: grid; grid-template-columns: 26px minmax(0, 1fr) var(--hit); gap: 8px; align-items: center; }
+.tp-h { display: grid; grid-template-columns: 34px minmax(0, 1fr) var(--hit); gap: 8px; align-items: center; }
 .tp-n { width: 26px; height: 26px; border-radius: 50%; background: #1E6FD9; color: #fff; display: grid; place-items: center; font: 700 var(--fs-sm)/1 var(--f-label); }
 .tp-c { text-align: left; min-height: var(--hit); border: 0; background: none; padding: 0; color: var(--fg); font: 600 var(--fs-md) var(--f-body); font-variant-numeric: tabular-nums; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .tp-c.done { color: var(--ok); }
@@ -510,7 +510,7 @@ small { font-size: var(--fs-sm); }
 .placing, .placing .leaflet-interactive, .placing .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
 /* repères posés à la main : lettre, puis nom ; violet, comme le trait de la mesure */
 .pin-l { position: relative; width: 26px; height: 26px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; border: var(--b-ctl) solid #FFFFFF; display: grid; place-items: center; font: 700 var(--fs-md)/1 var(--f-label); box-shadow: 0 0 0 1.5px #6B2A86, 0 2px 6px rgba(0,0,0,.4); }
-.pin-l i { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); padding: 3px 6px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; font: 600 var(--fs-sm)/1.1 var(--f-label); white-space: nowrap; }
+.pin-l i { position: absolute; padding: 3px 6px; border-radius: var(--r-s); background: #6B2A86; color: #FFFFFF; font: 600 var(--fs-sm)/1.1 var(--f-label); white-space: nowrap; }
 .tp-n.mk { background: #6B2A86; border-radius: var(--r-s); }
 .mk-name, .meas-pick select, .los-pick select { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--field); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 8px 10px; }
 .meas-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) var(--hit); align-items: center; gap: 6px 8px; margin: 10px 0; }
@@ -641,3 +641,40 @@ body.map-full { grid-template: "pager" minmax(0, 1fr) / minmax(0, 1fr); }
 .map-full .dist span { font-size: var(--fs-xs); letter-spacing: 0; }
 .map-full .dist b { font-size: var(--fs-lg); }
 .map-full #geoMsg { order: 3; margin: 0 6px; }
+
+/* Types de points (js/kinds.js) : couleur et pictogramme, les mêmes dans les listes, sur la carte et dans l'aide. Blanc sur
+   ces fonds : 4,5:1 au moins. Le numéro (ou la lettre du repère) est une petite pastille dans le coin. */
+.k { --k: #1E6FD9; }
+.k-garmin { --k: #176A33; }
+.k-ancien { --k: #59616D; }
+.k-vu { --k: #A3195B; }
+.k-ent { --k: #8A4B00; }
+.k-req { --k: #0B6675; }
+.k-sec { --k: #B42318; }
+.tp-n.k, .pin-n.k, .pin-l.k { position: relative; width: 30px; height: 30px; background: var(--k); color: #FFFFFF; }
+.pin-n.k, .pin-l.k { border-color: #FFFFFF; box-shadow: 0 0 0 1.5px var(--k), 0 2px 6px rgba(0,0,0,.4); }
+.pin-n.k.cur { background: var(--k); color: #FFFFFF; border-color: #FFFFFF; box-shadow: 0 0 0 4px var(--jaune), 0 0 0 6px var(--noir); }
+.k .bi { width: 20px; height: 20px; stroke-width: 2.4; }
+.k-no { position: absolute; top: -9px; right: -9px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; border: 1.5px solid #111111; background: #FFFFFF; color: #111111; display: grid; place-items: center; font: 700 var(--fs-xs)/1 var(--f-label); white-space: nowrap; }
+.k-sel { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--surface); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 7px 8px; }
+.k-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.k-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; }
+/* étiquette d'un point : placée où elle ne couvre rien (map.placeTags), masquée par le bouton « étiquette » ;
+   elle ne prend pas le toucher des points voisins. */
+.pin-tag { position: absolute; max-width: 150px; padding: 2px 5px; border-radius: var(--r-s); border: 1px solid #111111; background: #FFFFFF; color: #111111; font: 500 var(--fs-xs)/1.15 var(--f-label); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.pin-n { position: relative; }
+.pin-l.k i { background: var(--k); }
+.pin-tag, .pin-l i { left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+.pin-tag.off, .pin-l i.off { visibility: hidden; }
+.no-tags .pin-tag, .no-tags .pin-l i { display: none; }
+.map-tags-box .off { display: none; }
+.no-tags .map-tags-box .off { display: inline; }
+/* bulle ouverte sur la petite carte : les boutons, qui la couvriraient, s'effacent jusqu'à sa fermeture */
+body:not(.map-full) #map:has(.leaflet-popup, .maplibregl-popup) .leaflet-control-container { visibility: hidden; }
+/* reprendre un point : sous le point dans les listes, dans sa bulle sur la carte */
+.use { display: flex; gap: 6px; }
+.use-b { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: var(--hit); padding: 4px 6px; border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); background: var(--surface); color: var(--fg); font: 700 var(--fs-md)/1.1 var(--f-label); letter-spacing: var(--ls-btn); cursor: pointer; }
+.use-b .bi { width: 20px; height: 20px; }
+.leaflet-popup .use-b, .m3d .use-b { background: #FFFFFF; color: #111111; border-color: #6B7380; }
+.pop-c { display: block; width: 100%; min-height: var(--hit); padding: 0; border: 0; background: none; color: #111111; font: 700 var(--fs-md) var(--f-body); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.m3d .maplibregl-popup-content { max-height: 230px; overflow-y: auto; }

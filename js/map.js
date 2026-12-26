@@ -5,6 +5,7 @@ import { distM, bearing } from './parser.js';
 import { updateRelief, knownAlt, fmtAlt } from './place.js';
 import { updateCompass } from './compass.js';
 import { goScreen } from './nav.js';
+import { isAnimal, kindName, kindPin, kindCls, useButtons } from './kinds.js';
 import {
   in3d,
   open3d,
@@ -142,6 +143,7 @@ export function initMap() {
   line = L.polyline([], { color: '#E6332A', weight: 3, dashArray: '8 8', interactive: false });
   track = L.layerGroup().addTo(map);
   map.on('zoomend', drawPins);
+  map.on('moveend resize', layTags);
 
   // carte dépliée : Leaflet recalcule sa taille (elle était nulle tant que la tuile était repliée)
   $('mapCard').addEventListener('toggle', () => {
@@ -189,6 +191,27 @@ function initFull() {
 function nameFull() {
   fullBtn.title = full ? 'Réduire la carte' : 'Agrandir la carte';
   fullBtn.setAttribute('aria-label', fullBtn.title);
+}
+/**
+ * Carte en grand réduite, puis then(vrai si elle l'était) : tout de suite, ou une fois le plein écran du navigateur
+ * quitté. La page change alors de taille, et le navigateur se recale sur l'écran Carte : mener ailleurs avant ne tient pas.
+ */
+export function leaveFull(then) {
+  const was = full,
+    root = document.fullscreenElement;
+  setFull(false);
+  if (!was || !root) {
+    then(was);
+    return;
+  }
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => then(true)));
+  };
+  document.addEventListener('fullscreenchange', go, { once: true });
+  setTimeout(go, 1000);
 }
 function setFull(on) {
   if (on === full) return;
@@ -256,6 +279,13 @@ function init3d() {
   btnDeco.title = 'Vérifier la vue directe depuis un décollage';
   btnDeco.setAttribute('aria-label', btnDeco.title);
   setPlacing('');
+  btnTags = button(
+    'topright',
+    'map-tags-box',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z"/><circle cx="8.6" cy="8.6" r="1"/><path class="off" d="M3.5 20.5l17-17"/></svg>',
+    () => setTags(!tags)
+  );
+  setTags(tagsKept());
   map.on('click', (e) => {
     if (!in3d()) tapped({ lat: e.latlng.lat, lon: e.latlng.lng });
   });
@@ -280,6 +310,100 @@ function init3d() {
     },
     true
   );
+}
+// Étiquettes à côté des points (type, étiquette, date), affichées ou masquées ; le choix est gardé sur le téléphone
+const TAGS = 'esam-gps-map-tags';
+let tags = true,
+  btnTags = null;
+function tagsKept() {
+  try {
+    return localStorage.getItem(TAGS) !== '0';
+  } catch (e) {
+    return true;
+  }
+}
+function setTags(on) {
+  tags = on;
+  try {
+    localStorage.setItem(TAGS, on ? '1' : '0');
+  } catch (e) {}
+  $('map').classList.toggle('no-tags', !on);
+  layTags();
+  btnTags.title = on ? 'Masquer les étiquettes des points' : 'Afficher les étiquettes des points';
+  btnTags.setAttribute('aria-label', btnTags.title);
+}
+/**
+ * Place de chaque étiquette autour de son point : à droite, à gauche, dessous, dessus, puis en diagonale ; la première
+ * qui ne sort pas de la carte et ne couvre ni un point, ni un bouton, ni une autre étiquette, ou null (elle attend un
+ * zoom). list : [{ pin (cadre du point), w, h }], les plus importantes d'abord ; box : cadre de la carte ; busy : cadres à
+ * laisser libres. Un cadre : { left, top, right, bottom }.
+ */
+export function placeTags(list, box, busy) {
+  const taken = [...busy],
+    GAP = 5,
+    hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+    fits = (r) =>
+      r.left >= box.left &&
+      r.right <= box.right &&
+      r.top >= box.top &&
+      r.bottom <= box.bottom &&
+      !taken.some((t) => hit(r, t));
+  return list.map(({ pin, w, h }) => {
+    const x = [pin.right + GAP, pin.left - GAP - w, (pin.left + pin.right - w) / 2], // droite, gauche, milieu
+      y = [pin.bottom + GAP, pin.top - GAP - h, (pin.top + pin.bottom - h) / 2], // dessous, dessus, milieu
+      r = [
+        [0, 2],
+        [1, 2],
+        [2, 0],
+        [2, 1],
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1]
+      ]
+        .map(([a, b]) => ({ left: x[a], top: y[b], right: x[a] + w, bottom: y[b] + h }))
+        .find(fits);
+    if (r) taken.push(r);
+    return r || null;
+  });
+}
+let tagsRaf = 0;
+function layTags() {
+  cancelAnimationFrame(tagsRaf);
+  tagsRaf = requestAnimationFrame(() => {
+    if (!tags || !$('map').offsetWidth) return;
+    const all = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetWidth),
+      rect = (e) => e.getBoundingClientRect(),
+      // cadre d'un point, pastille du numéro comprise
+      pinRect = (e) => {
+        const r = rect(e),
+          n = e.querySelector('.k-no'),
+          q = n ? rect(n) : r;
+        return { left: r.left, bottom: r.bottom, top: Math.min(r.top, q.top), right: Math.max(r.right, q.right) };
+      },
+      view = in3d() ? '#map .m3d' : '#map .leaflet-map-pane',
+      pins = all(['.pin-n', '.pin-l', '.pin-t', '.pin-o', '.pin-me'].map((c) => `${view} ${c}`).join()),
+      // le point affiché d'abord, puis les plus récents du suivi, puis les repères
+      list = all(`${view} .pin-tag, ${view} .pin-l i`).reverse(),
+      rank = (t) => (t.parentNode.classList.contains('cur') ? 0 : t.classList.contains('pin-tag') ? 1 : 2);
+    list.sort((a, b) => rank(a) - rank(b));
+    const spots = placeTags(
+      list.map((t) => ({ pin: pinRect(t.parentNode), w: rect(t).width, h: rect(t).height })),
+      rect($('map')),
+      [...pins.map(pinRect), ...all('#map .leaflet-control').map(rect)]
+    );
+    list.forEach((t, i) => {
+      const p = t.parentNode,
+        r = rect(p),
+        k = r.width / p.offsetWidth, // le point affiché est dessiné plus grand
+        s = spots[i];
+      t.classList.toggle('off', !s);
+      if (!s) return;
+      t.style.left = `${(s.left - r.left) / k - p.clientLeft}px`;
+      t.style.top = `${(s.top - r.top) / k - p.clientTop}px`;
+      t.style.transform = 'none';
+    });
+  });
 }
 // Pose d'un repère : bouton « + », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
 let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
@@ -318,12 +442,22 @@ let handPts = [],
   handLayer = null,
   measLine = null,
   measPts = null;
-const handPin = (m) => ({
-  at: m,
-  html: `<div class="pin-l">${m.id}${m.name ? `<i>${esc(m.name)}</i>` : ''}</div>`,
-  pop: `<b>Repère ${m.id}${m.name ? ` · ${esc(m.name)}` : ''}</b><br>${f6(m.lat)}, ${f6(m.lon)}`,
-  label: `Repère ${m.id}${m.name ? `, ${m.name}` : ''} : afficher ses coordonnées`
-});
+const handPin = (m) => {
+  const what = [kindName(m.kind), m.name].filter(Boolean),
+    tag = m.name || kindName(m.kind);
+  return {
+    at: m,
+    html: `<div class="pin-l${kindCls(m.kind)}">${kindPin(m.kind, m.id) || m.id}${tag ? `<i>${esc(tag)}</i>` : ''}</div>`,
+    pop: `<b>${[`Repère ${m.id}`, ...what].map(esc).join(' · ')}</b>${popPlace(m)}${useButtons(`m${m.id}`)}`,
+    label: `${[`Repère ${m.id}`, ...what].join(', ')} : afficher ses coordonnées`
+  };
+};
+// Dans une bulle : coordonnées, qu'un toucher copie
+const popPlace = (p) => {
+  const t = `${f6(p.lat)}, ${f6(p.lon)}`;
+  return `<button class="pop-c" type="button" data-copy="${t}" aria-label="Copier ${t}">${t}</button>`;
+};
+const POP = { maxHeight: 230, minWidth: 210, maxWidth: 230 }; // plusieurs points dans une bulle : elle défile
 export function setMarks(marks) {
   handPts = marks.map(handPin);
   if (!map) return;
@@ -335,9 +469,10 @@ export function setMarks(marks) {
           icon: L.divIcon({ className: '', html: h.html, iconSize: [26, 26], iconAnchor: [13, 13] })
         }),
         h.label
-      ).bindPopup(h.pop)
+      ).bindPopup(h.pop, POP)
     )
   ).addTo(map);
+  layTags();
   show3d();
 }
 export function setMeasure(ab) {
@@ -502,6 +637,7 @@ function set3d(on) {
       },
       tap: tapped,
       zoomed: show3d,
+      moved: layTags,
       flat: () => {
         flat = true;
         tell('Relief non reçu : sans réseau, la 3D ne montre que les zones déjà vues en 3D.', 8000);
@@ -534,10 +670,11 @@ function show3d() {
   handPts.forEach((h) => pins.push(pinOf(h)));
   pins.unshift(...blockPins.map(pinOf)); // sous les autres repères
   // rien de neuf que la position du téléphone : repères et bulle ouverte laissés en place
-  const sig = JSON.stringify([pins, trackPts.map((p) => [p.lat, p.lon]), measPts]);
+  const sig = JSON.stringify([pins, trackPts.map((p) => [p.lat, p.lon, isAnimal(p)]), measPts]);
   if (sig === shown3d && document.querySelector('.m3d-mk.hit')) me3d(state.me, cur);
-  else draw3d({ pins, track: trackPts, mes: measPts, me: state.me, to: cur });
+  else draw3d({ pins, track: trackPts.filter(isAnimal), mes: measPts, me: state.me, to: cur });
   shown3d = sig;
+  layTags();
 }
 
 // Cadre la vue affichée, à plat ou en 3D, sur des points [[lat, lon], ...] ; un seul : au zoom donné
@@ -599,10 +736,11 @@ export function updateMap(recentre) {
   hook.changed(trackPts);
 }
 
-// Suivi : points numérotés dans l'ordre (chien signalé le matin, puis le soir...), reliés par un trait plein.
+// Suivi : points numérotés dans l'ordre, avec le pictogramme de leur type ; un trait plein relie les positions de
+// l'animal (signalé le matin, puis le soir...), pas celles des personnes.
 // Points trop proches à l'écran pour être distingués : une seule pastille « 2-3 » (ou « 2,5 »), détaillée au toucher ;
 // elle se sépare en zoomant.
-const GROUP_PX = 26;
+const GROUP_PX = 30;
 export function setTrack(pts) {
   trackPts = pts || [];
   hook.changed(trackPts);
@@ -611,7 +749,7 @@ export function setTrack(pts) {
   track.clearLayers();
   trackMarks = [];
   if (!trackPts.length) return;
-  const ll = trackPts.map((p) => [p.lat, p.lon]);
+  const ll = trackPts.filter(isAnimal).map((p) => [p.lat, p.lon]);
   if (ll.length > 1) L.polyline(ll, { color: '#1E6FD9', weight: 4, opacity: 0.8, interactive: false }).addTo(track);
   drawPins();
 }
@@ -637,23 +775,42 @@ const near = (p, c) => distM(p, c) < 3;
 function pinInfo(ids) {
   const lab = pinLabel(ids),
     p0 = trackPts[ids[0]],
-    w = Math.max(24, 10 + lab.length * 8),
-    title = `${ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi`;
+    // points réunis dans une pastille : pictogramme seulement s'ils sont tous du même type
+    kind = ids.every((i) => trackPts[i].kind === p0.kind) ? p0.kind : '',
+    pic = kindPin(kind, lab),
+    w = pic ? 30 : Math.max(24, 10 + lab.length * 8),
+    title = `${ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi${pic ? `, ${kindName(kind)}` : ''}`,
+    // étiquette : ce que montre le point, et quand ; points réunis : une ligne chacun, trois au plus, la bulle dit le reste
+    what = (i) => esc(trackPts[i].label || kindName(trackPts[i].kind)),
+    lines = ids.map((i) => `${i + 1}. ${what(i) || fmtWhen(trackPts[i].t)}`),
+    tag =
+      ids.length === 1
+        ? [what(ids[0]) && `<b>${what(ids[0])}</b>`, p0.t && fmtWhen(p0.t)].filter(Boolean)
+        : lines.length > 3
+          ? [...lines.slice(0, 2), `et ${lines.length - 2} autres`]
+          : lines;
   return {
     at: { lat: p0.lat, lon: p0.lon },
     w,
+    h: pic ? 30 : 24,
     title,
     label: `${title} : afficher le détail`,
     has: (c) => ids.some((i) => near(trackPts[i], c)),
-    html: (cur) => `<div class="pin-n${ids.length > 1 ? ' multi' : ''}${cur ? ' cur' : ''}">${lab}</div>`,
+    html: (cur) =>
+      `<div class="pin-n${pic ? kindCls(kind) : ids.length > 1 ? ' multi' : ''}${cur ? ' cur' : ''}">${
+        pic || lab
+      }<span class="pin-tag">${tag.join('<br>')}</span></div>`,
     pop: ids
       .map((i) => {
         const p = trackPts[i];
-        return `<b>Point ${i + 1}</b> ${p.t ? fmtWhen(p.t) : ''}<br>${f6(p.lat)}, ${f6(p.lon)}${
-          knownAlt(p) !== undefined ? ` · ${fmtAlt(knownAlt(p))}` : ''
-        }${
-          p.label ? `<br>${esc(p.label)}` : ''
-        }${i > ids[0] ? `<br><small>à ${fmtDist(distM(trackPts[i - 1], p))} du point ${i}</small>` : ''}`;
+        return `<b>${[`Point ${i + 1}`, kindName(p.kind), p.label]
+          .filter(Boolean)
+          .map(esc)
+          .join(' · ')}</b><br>${p.t ? fmtWhen(p.t) : ''}${
+          knownAlt(p) !== undefined ? ` · alt. ${fmtAlt(knownAlt(p))}` : ''
+        }${i > ids[0] ? `<br><small>à ${fmtDist(distM(trackPts[i - 1], p))} du point ${i}</small>` : ''}${popPlace(
+          p
+        )}${useButtons(`t${i}`)}`;
       })
       .join('<hr>')
   };
@@ -668,21 +825,23 @@ function drawPins() {
     const i = pinInfo(g.ids),
       m = named(
         L.marker([i.at.lat, i.at.lon], {
-          icon: L.divIcon({ className: '', html: i.html(false), iconSize: [i.w, 24], iconAnchor: [i.w / 2, 12] }),
+          icon: L.divIcon({ className: '', html: i.html(false), iconSize: [i.w, i.h], iconAnchor: [i.w / 2, i.h / 2] }),
           title: i.title
         }),
         i.label
       )
-        .bindPopup(i.pop)
+        .bindPopup(i.pop, POP)
         .addTo(pinLayer);
     m.ids = g.ids;
     return m;
   });
   if (state.current) markCurrent(state.current);
+  else layTags();
 }
 // Pastille du suivi qui porte le point affiché (à moins de 3 m) mise en évidence ; vrai s'il y en a une
 function markCurrent(c) {
   let hit = false;
+  layTags(); // le point affiché passe devant pour la place de son étiquette
   trackMarks.forEach((m) => {
     const is = m.ids.some((i) => near(trackPts[i], c)),
       el = m.getElement();

@@ -6,28 +6,37 @@ import { setTrack, fitTrack, probe } from './map.js';
 import { shareText, shareFile, gpxSaid } from './share.js';
 import { altitudes, fmtAlt, fmtDelta } from './place.js';
 import { samplePath, pointAlts, climbs, slope, profileSvg } from './profile.js';
+import { cleanKind, kindName, kindFrom, isAnimal, kindPin, kindCls, kindSelect, useButtons } from './kinds.js';
 
 /**
- * Point du suivi : { lat, lon, t : date en ms, label : étiquette libre (facultative) }.
- * Étape entre deux points consécutifs : { i : index du point d'arrivée, d : distance (m), b : cap (°), dt : durée (ms),
- * v : vitesse en m/h (null si durée nulle ou négative) }.
+ * Point du suivi : { lat, lon, t : date en ms, label : étiquette libre (facultative), kind : type (facultatif, voir
+ * js/kinds.js) }.
+ * Étape entre deux positions successives de l'animal (celles des personnes sont sautées) : { i : index du point
+ * d'arrivée, from : index du point de départ, d : distance (m), b : cap (°), dt : durée (ms), v : vitesse en m/h (null
+ * si durée nulle ou négative) }.
  */
 const MIN_DT = 10 * 60000; // sous 10 minutes entre deux points, la vitesse n'a pas de sens (dates à corriger)
 export function legs(points) {
-  const out = [];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
+  const ids = animalIds(points);
+  return ids.slice(1).map((i, n) => {
+    const from = ids[n],
+      a = points[from],
       b = points[i],
       d = distM(a, b),
       dt = b.t - a.t;
-    out.push({ i, d, b: bearing(a, b), dt, v: dt >= MIN_DT ? (d * 3600000) / dt : null });
-  }
-  return out;
+    return { i, from, d, b: bearing(a, b), dt, v: dt >= MIN_DT ? (d * 3600000) / dt : null };
+  });
+}
+// Index des positions de l'animal
+function animalIds(points) {
+  return points.map((p, i) => i).filter((i) => isAnimal(points[i]));
 }
 
-// Bilan : distance cumulée, durée totale, vitesse moyenne, distance et cap à vol d'oiseau du premier au dernier point
-export function stats(points) {
-  const L = legs(points);
+// Bilan du trajet de l'animal : distance cumulée, durée totale, vitesse moyenne, distance et cap à vol d'oiseau de sa
+// première à sa dernière position
+export function stats(all) {
+  const L = legs(all),
+    points = all.filter(isAnimal);
   let total = 0;
   L.forEach((l) => {
     total += l.d;
@@ -77,40 +86,56 @@ export function trackText(points, name, alts) {
     },
     L = legs(points),
     s = stats(points),
+    ids = animalIds(points),
     out = [`Suivi ESAM${name ? ` · ${name}` : ''} : ${points.length} point${points.length > 1 ? 's' : ''}`];
   points.forEach((p, i) => {
     out.push(
-      `${i + 1}. ${fmtWhen(p.t)}${p.label ? ` ${p.label}` : ''} : ${f6(p.lat)}, ${f6(
+      `${i + 1}. ${fmtWhen(p.t)}${whatText(p) ? ` ${whatText(p)}` : ''} : ${f6(p.lat)}, ${f6(
         p.lon
       )}${za(i) ? `, alt. ${fmtAlt(A[i])}` : ''}`
     );
-    if (i) {
-      const l = L[i - 1];
+    const l = L.find((x) => x.i === i);
+    if (l)
       out.push(
-        `   ${fmtDist(l.d)} depuis le point ${i}, cap ${Math.round(l.b)}° ${card(l.b)}${
-          za(i) && za(i - 1) ? `, dénivelé ${fmtDelta(A[i] - A[i - 1])}` : ''
+        `   ${fmtDist(l.d)} depuis le point ${l.from + 1}, cap ${Math.round(l.b)}° ${card(l.b)}${
+          za(i) && za(l.from) ? `, dénivelé ${fmtDelta(A[i] - A[l.from])}` : ''
         }, en ${fmtDur(l.dt)}${l.v !== null ? ` (${fmtSpeed(l.v)})` : ''}`
       );
-    }
   });
-  if (points.length > 1)
+  const a = ids[0],
+    z = ids[ids.length - 1];
+  if (ids.length > 1)
     out.push(
       `Total : ${fmtDist(s.total)} en ${fmtDur(s.dt)}${s.v !== null ? ` (${fmtSpeed(s.v)})` : ''}, ${fmtDist(
         s.direct
       )} à vol d’oiseau du premier au dernier point, cap ${Math.round(s.bearing)}° ${card(
         s.bearing
-      )}${za(0) && za(points.length - 1) ? `, dénivelé ${fmtDelta(A[points.length - 1] - A[0])}` : ''}`
+      )}${za(a) && za(z) ? `, dénivelé ${fmtDelta(A[z] - A[a])}` : ''}`
     );
   return out.join('\n');
 }
+// Ce qu'est un point, en clair : « Animal aperçu, près du lac », l'un des deux, ou ''
+function whatText(p) {
+  return [kindName(p.kind), p.label].filter(Boolean).join(', ');
+}
 
 // ---------- Reprendre le suivi plus tard ou sur un autre appareil ----------
-// Lien : fragment « s= » de l'adresse de l'appli, nom puis points « lat,lon,secondes,étiquette » séparés par ~
-// (nom et étiquettes encodés pour l'adresse). Décodage tolérant : un point mal formé est ignoré.
+// Lien : fragment « s= » de l'adresse de l'appli, nom puis points « lat,lon,secondes,étiquette,type » séparés par ~
+// (nom et étiquettes encodés pour l'adresse ; type absent s'il n'est pas précisé, ignoré par les versions d'avant 1.51). Décodage tolérant : un point mal formé est ignoré.
 export function encodeTrack(name, points) {
   return `s=${encodeURIComponent(name || '')}${points
-    .map((p) => `~${f6(p.lat)},${f6(p.lon)},${Math.round(p.t / 1000)},${encodeURIComponent(p.label || '')}`)
+    .map(
+      (p) =>
+        `~${f6(p.lat)},${f6(p.lon)},${Math.round(p.t / 1000)},${encodeURIComponent(p.label || '')}${
+          cleanKind(p.kind) ? `,${p.kind}` : ''
+        }`
+    )
     .join('')}`;
+}
+// Point avec son type, s'il est connu
+function typed(p, kind) {
+  if (cleanKind(kind)) p.kind = kind;
+  return p;
 }
 function validPos(lat, lon) {
   return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
@@ -133,12 +158,12 @@ export function decodeTrack(hash) {
       lon = +f[1],
       t = +f[2] * 1000;
     if (!validPos(lat, lon) || !isFinite(t)) continue;
-    pts.push({ lat, lon, t, label: dec(f[3] || '').slice(0, 40) });
+    pts.push(typed({ lat, lon, t, label: dec(f[3] || '').slice(0, 40) }, f[4]));
   }
   return { name: dec(parts[0]).slice(0, 40), points: pts };
 }
-// Fichier GPX : chaque point en waypoint (nom « 1 · étiquette », date), et la suite des points en trace, pour les
-// autres applis (carte, Garmin). Lu en retour par parseGPX, qui prend aussi un GPX d'une autre source (wpt ou trkpt).
+// Fichier GPX : chaque point en waypoint (nom « 1 · type · étiquette », date, type), et les positions de l'animal en
+// trace, pour les autres applis (carte, Garmin). Lu en retour par parseGPX, qui prend aussi un GPX d'une autre source (wpt ou trkpt).
 function xml(t) {
   return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
@@ -155,20 +180,24 @@ export function targetPath(p, r = 25) {
   }
   return [at(0, 0), ...ring, at(0, 0), at(-1, 0), at(0, 0), at(0, 1), at(0, 0), at(0, -1), at(0, 0)];
 }
-// Waypoints, puis la trace : la suite des points dès deux points, le repère tracé (targetPath) pour un point seul.
+// Waypoints, puis la trace : la suite des positions de l'animal dès deux, sinon le repère tracé (targetPath).
 // track = false : waypoints seuls.
 export function toGPX(name, points, track = true) {
   const n = name || 'Suivi ESAM',
-    w = points.map(
-      (p, i) =>
-        `  <wpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time><name>${xml(
-          points.length === 1 && !p.label ? n : i + 1 + (p.label ? ` · ${p.label}` : '')
-        )}</name></wpt>`
-    ),
+    path = points.filter(isAnimal),
+    w = points.map((p, i) => {
+      const k = kindName(p.kind),
+        nm = points.length === 1 && !p.label && !k ? n : [i + 1, k, p.label].filter(Boolean).join(' · ');
+      return `  <wpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time><name>${xml(
+        nm
+      )}</name>${k ? `<type>${xml(k)}</type>` : ''}</wpt>`;
+    }),
     tp =
-      points.length === 1
-        ? targetPath(points[0]).map((q) => `      <trkpt lat="${f6(q.lat)}" lon="${f6(q.lon)}"></trkpt>`)
-        : points.map(
+      path.length < 2
+        ? targetPath(path[0] || points[0] || { lat: 0, lon: 0 }).map(
+            (q) => `      <trkpt lat="${f6(q.lat)}" lon="${f6(q.lon)}"></trkpt>`
+          )
+        : path.map(
             (p) =>
               `      <trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
           );
@@ -199,17 +228,14 @@ export function parseGPX(text) {
       lat = +(m[2].match(/lat="([^"]+)"/) || [])[1],
       lon = +(m[2].match(/lon="([^"]+)"/) || [])[1],
       tm = Date.parse((body.match(/<time>([^<]*)<\/time>/) || [])[1] || ''),
-      nm = unesc((body.match(/<name>([^<]*)<\/name>/) || [])[1]);
+      nm = unesc((body.match(/<name>([^<]*)<\/name>/) || [])[1]),
+      kind = kindFrom(unesc((body.match(/<type>([^<]*)<\/type>/) || [])[1]));
     if (!validPos(lat, lon)) continue;
-    kinds[m[1]].push({
-      lat,
-      lon,
-      t: isFinite(tm) ? tm : 0,
-      label: nm
-        .replace(/^\d+ · /, '')
-        .replace(/^\d+$/, '')
-        .slice(0, 40)
-    });
+    let label = nm.replace(/^\d+ · /, '').replace(/^\d+$/, '');
+    // le type, écrit dans le nom pour les autres applis, n'est pas une étiquette
+    if (kind && label === kindName(kind)) label = '';
+    else if (kind && label.startsWith(`${kindName(kind)} · `)) label = label.slice(kindName(kind).length + 3);
+    kinds[m[1]].push(typed({ lat, lon, t: isFinite(tm) ? tm : 0, label: label.slice(0, 40) }, kind));
   }
   // waypoints de préférence (ils portent les étiquettes), sinon les points de trace
   const pts = kinds.wpt.length ? kinds.wpt : kinds.trkpt;
@@ -226,16 +252,18 @@ export function parseGPX(text) {
 export function isDup(p, q) {
   return distM(p, q) < 3 && Math.abs(p.t - q.t) < 60000;
 }
-// Fusion : points de b ajoutés à a sans doublon, triés par date
+// Fusion : points de b ajoutés à a sans doublon, triés par date ; un point déjà là sans type prend celui reçu
 export function mergeTracks(a, b) {
-  const out = a.slice();
+  const out = a.map((q) => ({ ...q }));
   b.forEach((p) => {
-    if (!out.some((q) => isDup(p, q))) out.push({ lat: p.lat, lon: p.lon, t: p.t, label: p.label || '' });
+    const q = out.find((x) => isDup(p, x));
+    if (!q) out.push(typed({ lat: p.lat, lon: p.lon, t: p.t, label: p.label || '' }, p.kind));
+    else if (!cleanKind(q.kind)) typed(q, p.kind);
   });
   return out.sort((x, y) => x.t - y.t);
 }
 /**
- * Point p placé dans le suivi pts (sans DOM) : { lat, lon, t, label, key }. key : identifiant de la photo dont vient
+ * Point p placé dans le suivi pts (sans DOM) : { lat, lon, t, label, kind, key }. key : identifiant de la photo dont vient
  * le point (absent pour un texte saisi), gardé sur le point du suivi (champ k).
  * Photo déjà au suivi (même clé) : son point est corrigé sur place, date et étiquette gardées (date : vrai pour que
  * la date suive aussi). Sinon, même signalement déjà présent (isDup) : rien n'est ajouté. Sinon le point est ajouté.
@@ -255,7 +283,7 @@ export function placePoint(pts, p, date) {
     if (p.key && !q.k) q.k = p.key; // le signalement déjà présent est celui de cette photo : elle le corrigera sur place
   } else {
     how = 'added';
-    q = { lat: p.lat, lon: p.lon, t: p.t, label: p.label || '' };
+    q = typed({ lat: p.lat, lon: p.lon, t: p.t, label: p.label || '' }, p.kind);
     if (p.key) q.k = p.key;
     out.push(q);
   }
@@ -385,12 +413,34 @@ export function dropPoint(n) {
   save(pts);
   drawTrack();
 }
-// Numéro (à partir de 1) du point du suivi qui porte la photo key, sinon du même signalement que c (isDup), sinon 0
-export function findPoint(c, key) {
+// Numéro (à partir de 1) du point du suivi qui porte la photo key, sinon du même signalement que c (isDup), sinon 0.
+// anyDate : à défaut, un point à la même position (point repris du suivi, dont la date a pu être corrigée depuis)
+export function findPoint(c, key, anyDate) {
   const pts = loadTrack();
   let i = key ? pts.findIndex((x) => x.k === key) : -1;
   if (i < 0 && c) i = pts.findIndex((x) => isDup(x, c));
+  if (i < 0 && c && anyDate) i = pts.findIndex((x) => distM(x, c) < 0.5);
   return i + 1;
+}
+// Point n (à partir de 1) en clair, pour ne pas en saisir ou en envoyer un autre :
+// « Point 2 du suivi · Animal aperçu, près du lac · 02/11 08:12 »
+export function pointText(n) {
+  const p = loadTrack()[n - 1];
+  return p ? [`Point ${n} du suivi`, whatText(p), fmtWhen(p.t)].filter(Boolean).join(' · ') : '';
+}
+// Type du point n (à partir de 1), et son choix
+export function kindOfPoint(n) {
+  const p = loadTrack()[n - 1];
+  return p ? cleanKind(p.kind) : '';
+}
+export function setPointKind(n, kind) {
+  const pts = loadTrack(),
+    p = pts[n - 1];
+  if (!p) return;
+  if (cleanKind(kind)) p.kind = kind;
+  else delete p.kind;
+  save(pts);
+  drawTrack();
 }
 // Tuile du suivi dépliée ; scroll : l'écran y va
 function openTrack(scroll) {
@@ -407,27 +457,36 @@ function localVal(t) {
     };
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-// Pour le point affiché : sa position par rapport au dernier point du suivi (texte court, ou '')
+// Pour le point affiché : sa position par rapport à la dernière position de l'animal au suivi (texte court, ou '')
 export function trackInfo(c) {
-  const pts = loadTrack();
-  if (!c || !pts.length) return '';
-  const last = pts[pts.length - 1],
+  const pts = loadTrack(),
+    n = c ? animalIds(pts).pop() + 1 : 0;
+  if (!n) return '';
+  const last = pts[n - 1],
     d = distM(last, c);
-  if (d < 1) return `Même position que le point ${pts.length} du suivi.`;
+  if (d < 1) return `Même position que le point ${n} du suivi.`;
   const b = bearing(last, c);
-  return `À ${fmtDist(d)} du point ${pts.length} du suivi (${fmtWhen(last.t)}), cap ${Math.round(b)}° ${card(
+  return `À ${fmtDist(d)} du point ${n} du suivi (${fmtWhen(last.t)}), cap ${Math.round(b)}° ${card(
     b
   )}, il y a ${fmtDur(Date.now() - last.t)}.`;
 }
 // ---------- Relief : altitudes du terrain le long du suivi (réseau), gardées tant que les points ne changent pas ----------
-let relief = { id: '', samples: [], zs: null, alts: [], wait: false },
+// Le parcours est celui de l'animal (ids : ses points) ; les altitudes sont celles de tous les points
+let relief = { id: '', ids: [], samples: [], zs: null, alts: [], wait: false },
   prof = null;
 function reliefOf(pts) {
-  const samples = samplePath(pts, 100),
-    id = samples.map((q) => `${q.lat.toFixed(5)},${q.lon.toFixed(5)}`).join(';');
+  const ids = animalIds(pts),
+    people = pts.filter((p) => !isAnimal(p)),
+    samples = samplePath(
+      ids.map((i) => pts[i]),
+      100
+    ),
+    at = (l) => l.map((q) => `${q.lat.toFixed(5)},${q.lon.toFixed(5)}`).join(';'),
+    id = `${ids.join()}|${at(samples)}|${at(people)}`;
   if (id !== relief.id) {
     relief = {
       id,
+      ids,
       samples,
       zs: null,
       alts: pts.map(() => null),
@@ -436,11 +495,12 @@ function reliefOf(pts) {
     if (pts.length && typeof navigator !== 'undefined' && navigator.onLine) {
       const mine = relief;
       mine.wait = true;
-      altitudes(samples).then(
-        (zs) => {
+      Promise.all([samples.length ? altitudes(samples) : [], people.length ? altitudes(people) : []]).then(
+        ([zs, zp]) => {
           if (relief !== mine) return;
+          const along = pointAlts(samples, zs, ids.length);
           mine.zs = zs;
-          mine.alts = pointAlts(samples, zs, pts.length);
+          mine.alts = pts.map((p, i) => (isAnimal(p) ? along[ids.indexOf(i)] : zp[people.indexOf(p)]));
           mine.wait = false;
           drawTrack();
         },
@@ -459,7 +519,15 @@ function drawProfile() {
   const box = $('trackProfile');
   if (!box) return;
   const R = relief;
-  prof = R.zs && relief.samples.length > 1 ? profileSvg(R.samples, R.zs, fmtDist) : null;
+  prof =
+    R.zs && R.samples.length > 1
+      ? profileSvg(
+          R.samples,
+          R.zs,
+          fmtDist,
+          R.ids.map((i) => String(i + 1))
+        )
+      : null;
   if (prof) {
     box.innerHTML = `<div class="pf-h"><span class="lbl flush">Relief</span><small id="pfRead">Touchez le profil pour lire l’altitude</small></div>${
       prof.svg
@@ -494,8 +562,9 @@ function readProfile(e) {
   cur.setAttribute('x1', prof.x(q.d));
   cur.setAttribute('x2', prof.x(q.d));
   cur.setAttribute('visibility', 'visible');
-  $('pfRead').textContent =
-    `${fmtAlt(relief.zs[best])} · à ${fmtDist(q.d)} du point 1${q.k >= 0 ? ` (point ${q.k + 1})` : ''}`;
+  $('pfRead').textContent = `${fmtAlt(relief.zs[best])} · à ${fmtDist(q.d)} du point ${relief.ids[0] + 1}${
+    q.k >= 0 ? ` (point ${relief.ids[q.k] + 1})` : ''
+  }`;
   probe(q);
 }
 
@@ -505,12 +574,13 @@ export function drawTrack() {
     s = stats(pts),
     R = reliefOf(pts),
     A = R.alts,
-    cl = climbs(A);
+    P = R.ids.map((i) => A[i]), // altitudes le long du trajet de l'animal
+    cl = climbs(P);
   $('trackCard').hidden = !pts.length;
   setTrack(pts);
   if (document.activeElement !== $('trackName')) $('trackName').value = trackName();
   nameMark();
-  $('trackOne').hidden = pts.length !== 1;
+  $('trackOne').hidden = R.ids.length > 1;
   if (!pts.length) {
     $('trackSum').textContent = '';
     $('trackList').innerHTML = '';
@@ -519,13 +589,14 @@ export function drawTrack() {
     return;
   }
   $('trackSum').textContent =
-    `${trackName() || 'sans nom'} · ${pts.length} pt${pts.length > 1 ? `s · ${fmtDist(s.total)}` : ''}`;
+    `${trackName() || 'sans nom'} · ${pts.length} pt${pts.length > 1 ? 's' : ''}${L.length ? ` · ${fmtDist(s.total)}` : ''}`;
   $('trackList').innerHTML = pts
     .map((p, i) => {
-      const leg = i ? L[i - 1] : null;
+      const leg = L.find((l) => l.i === i),
+        was = leg ? A[leg.from] : null;
       return (
-        `<li class="tp"><div class="tp-h"><span class="tp-n">${
-          i + 1
+        `<li class="tp"><div class="tp-h"><span class="tp-n${kindCls(p.kind)}">${
+          kindPin(p.kind, i + 1) || i + 1
         }</span><button class="tp-c" type="button" data-copy="${f6(p.lat)}, ${f6(p.lon)}">${f6(p.lat)}, ${f6(
           p.lon
         )}</button><button class="tp-x" type="button" data-tdel="${i}" aria-label="Retirer le point ${
@@ -535,15 +606,17 @@ export function drawTrack() {
           p.t
         )}" aria-label="Date et heure du point ${i + 1}"><input type="text" data-tl="${i}" value="${esc(
           p.label || ''
-        )}" placeholder="Étiquette (ex. collier 8 h)" aria-label="Étiquette du point ${i + 1}"></div>${
+        )}" placeholder="Étiquette (ex. collier 8 h)" aria-label="Étiquette du point ${i + 1}"></div>${kindSelect(
+          p.kind,
+          `data-tp="${i}"`,
+          `du point ${i + 1}`
+        )}${
           A[i] !== null
-            ? `<div class="tp-z"><b>${fmtAlt(A[i])}</b>${
-                leg && A[i - 1] !== null ? zTag(A[i] - A[i - 1], leg.d) : ''
-              }</div>`
+            ? `<div class="tp-z"><b>${fmtAlt(A[i])}</b>${was !== null ? zTag(A[i] - was, leg.d) : ''}</div>`
             : ''
         }${
           leg
-            ? `<div class="tp-l">${fmtDist(leg.d)} depuis le point ${i} · cap ${Math.round(leg.b)}° ${card(leg.b)} · ${
+            ? `<div class="tp-l">${fmtDist(leg.d)} depuis le point ${leg.from + 1} · cap ${Math.round(leg.b)}° ${card(leg.b)} · ${
                 leg.v !== null
                   ? `en ${fmtDur(leg.dt)} (${fmtSpeed(leg.v)})`
                   : leg.dt > 0
@@ -551,26 +624,25 @@ export function drawTrack() {
                     : 'dates à corriger'
               }</div>`
             : ''
-        }</li>`
+        }${useButtons(`t${i}`, true)}</li>`
       );
     })
     .join('');
-  $('trackStats').innerHTML =
-    pts.length > 1
-      ? `<div><span>Parcouru</span><b>${fmtDist(s.total)}</b></div><div><span>Durée</span><b>${fmtDur(
-          s.dt
-        )}</b></div><div><span>Vitesse</span><b>${
-          s.v !== null ? fmtSpeed(s.v) : '-'
-        }</b></div><div><span>Vol d’oiseau</span><b>${fmtDist(s.direct)}</b><small>cap ${Math.round(s.bearing)}° ${card(
-          s.bearing
-        )}</small></div>${
-          A[0] !== null && A[A.length - 1] !== null
-            ? `<div><span>Dénivelé</span><b>${fmtDelta(A[A.length - 1] - A[0])}</b><small>${fmtDelta(
-                cl.up
-              )} / ${fmtDelta(-cl.down)} entre points</small></div>`
-            : ''
-        }`
-      : '';
+  $('trackStats').innerHTML = L.length
+    ? `<div><span>Parcouru</span><b>${fmtDist(s.total)}</b></div><div><span>Durée</span><b>${fmtDur(
+        s.dt
+      )}</b></div><div><span>Vitesse</span><b>${
+        s.v !== null ? fmtSpeed(s.v) : '-'
+      }</b></div><div><span>Vol d’oiseau</span><b>${fmtDist(s.direct)}</b><small>cap ${Math.round(s.bearing)}° ${card(
+        s.bearing
+      )}</small></div>${
+        P[0] !== null && P[P.length - 1] !== null
+          ? `<div><span>Dénivelé</span><b>${fmtDelta(P[P.length - 1] - P[0])}</b><small>${fmtDelta(
+              cl.up
+            )} / ${fmtDelta(-cl.down)} entre points</small></div>`
+          : ''
+      }`
+    : '';
   drawProfile();
 }
 // Montée / descente d'une étape : flèche, dénivelé, pente moyenne
@@ -607,6 +679,12 @@ export function initTrack(onChange) {
   $('trackList').addEventListener('change', (e) => {
     const el = e.target,
       pts = loadTrack();
+    if (el.dataset.tp !== undefined) {
+      setPointKind(+el.dataset.tp + 1, el.value);
+      $('trackList').querySelector(`[data-tp="${el.dataset.tp}"]`).focus({ preventScroll: true });
+      onName();
+      return;
+    }
     if (el.dataset.tt !== undefined) {
       const t = new Date(el.value).getTime();
       if (isFinite(t)) pts[+el.dataset.tt].t = t;
@@ -614,6 +692,7 @@ export function initTrack(onChange) {
     else return;
     save(pts);
     drawTrack();
+    onName(); // le point affiché, s'il est au suivi, dit sa date et son étiquette
   });
   $('trackName').addEventListener('input', nameMark);
   $('trackName').addEventListener('change', () => {
