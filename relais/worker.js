@@ -14,7 +14,7 @@ const ORIGINS = ['https://julok35.github.io', 'http://localhost:8765'];
 const SHORT = /^https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+)(?:\?[\w=&.%-]*)?$/;
 // hôtes que le relais accepte de suivre : Google et sa page de consentement aux cookies (Europe)
 const FOLLOW = /^(?:maps\.app\.goo\.gl|goo\.gl|(?:www\.|maps\.)?google\.[a-z.]+|consent\.google\.[a-z.]+)$/;
-// Lien complet qui porte déjà une position, lue ensuite par l'appli (mapsPin, js/parser.js) : repère (!3d…!4d…),
+// Lien complet qui porte déjà une position, lue ensuite par l'appli (mapsPin, js/core/parser.js) : repère (!3d…!4d…),
 // paramètre q / query / ll / destination / daddr, chemin /maps/search/, /maps/place/ ou /maps/dir/ suivi de
 // « lat,lon » (« lat,+lon » dans le partage de l'appli Google Maps), ou centre de la carte (/@lat,lon). Un lieu
 // désigné par son nom (/maps/search/Mairie+de+Biviers/) n'en porte pas.

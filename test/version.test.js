@@ -9,13 +9,15 @@ const sw = readFileSync(new URL('sw.js', root), 'utf8');
 const shell = [...sw.slice(sw.indexOf('SHELL = ['), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
 test('version du bandeau = version du cache sw.js', () => {
-  const util = readFileSync(new URL('js/util.js', root), 'utf8');
+  const util = readFileSync(new URL('js/core/util.js', root), 'utf8');
   const v = util.match(/export const VERSION = '([^']+)'/)[1];
   assert.match(sw, new RegExp(`const V = 'esam-gps-v${v.replace(/\./g, '\\.')}'`));
 });
 
 test('chaque module de js/ est dans le cache hors ligne', () => {
-  const modules = readdirSync(new URL('js/', root)).filter((f) => f.endsWith('.js'));
+  const modules = readdirSync(new URL('js/', root), { recursive: true })
+    .map((f) => f.replace(/\\/g, '/'))
+    .filter((f) => f.endsWith('.js'));
   assert.ok(modules.length > 10);
   for (const f of modules) assert.ok(shell.includes(`js/${f}`), f);
 });
@@ -32,8 +34,8 @@ test('chaque fichier local appelé par index.html est dans le cache hors ligne',
   for (const f of refs) assert.ok(shell.includes(f), f);
 });
 
-test('moteur Tesseract : même dossier dans ocr.js et sw.js, trois variantes présentes, sorties par blocs demandées', () => {
-  const ocr = readFileSync(new URL('js/ocr.js', root), 'utf8');
+test('moteur Tesseract : même dossier dans reader.js et sw.js, trois variantes présentes, sorties par blocs demandées', () => {
+  const ocr = readFileSync(new URL('js/photo/reader.js', root), 'utf8');
   const dir = ocr.match(/core: '(vendor\/tesseract\/core-\d+)'/)[1];
   assert.ok(sw.includes(`${dir}/`), dir);
   for (const v of ['', 'simd-', 'relaxedsimd-'])
@@ -44,7 +46,7 @@ test('moteur Tesseract : même dossier dans ocr.js et sw.js, trois variantes pr�
 });
 
 test('MapLibre : même dossier dans map3d.js et sw.js, fichiers présents', () => {
-  const dir = readFileSync(new URL('js/map3d.js', root), 'utf8').match(/LIB = '(vendor\/maplibre-[\d.]+\/)'/)[1];
+  const dir = readFileSync(new URL('js/map/map3d.js', root), 'utf8').match(/LIB = '(vendor\/maplibre-[\d.]+\/)'/)[1];
   assert.ok(sw.includes(dir), dir);
   for (const f of ['maplibre-gl-csp.js', 'maplibre-gl-csp-worker.js', 'maplibre-gl.css', 'LICENSE.txt'])
     assert.ok(existsSync(new URL(dir + f, root)), f);

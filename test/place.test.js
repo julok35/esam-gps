@@ -1,7 +1,7 @@
 // Lieux proches : tri des éléments OpenStreetMap, distance au bord d'un lac, doublons.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nearby, kindOf, fmtDelta } from '../js/place.js';
+import { nearby, kindOf, fmtDelta } from '../js/map/place.js';
 
 const P = { lat: 45.1, lon: 6.0 };
 

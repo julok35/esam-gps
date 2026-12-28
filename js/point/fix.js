@@ -1,7 +1,7 @@
 /* Correction de la lecture à la main : chaque chiffre devient une molette, comme un cadenas à code. */
-import { $, esc, f6 } from './util.js';
-import { parse, toDMM, toDMS, toUTM, distM } from './parser.js';
-import { readZone } from './ocr.js';
+import { $, esc, f6 } from '../core/util.js';
+import { parse, toDMM, toDMS, toUTM, distM } from '../core/parser.js';
+import { readZone } from '../photo/ocr.js';
 
 const STEP = 40; // hauteur d'un chiffre sur la molette (px), voir .wh dans app.css
 const DIGITS = '0123456789';

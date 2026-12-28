@@ -1,9 +1,9 @@
 /* Partage du point : message, partage natif, WhatsApp, QR code, et ce qui a été transmis. */
-import { $, f6, copy, state } from './util.js';
-import { toDMM } from './parser.js';
-import { placeText } from './place.js';
-import { toGPX } from './track.js';
-import { ignUrl } from './go.js';
+import { $, f6, copy, state } from '../core/util.js';
+import { toDMM } from '../core/parser.js';
+import { placeText } from '../map/place.js';
+import { toGPX } from '../track/track-calc.js';
+import { ignUrl } from '../core/go.js';
 
 let qrMode = 'app',
   gpxHow = '',

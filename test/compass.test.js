@@ -1,7 +1,7 @@
 // Boussole : cap du téléphone à partir des angles du capteur, écart avec le cap du point.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headingOf, turn, declination, pitchOf, sightAngle } from '../js/compass.js';
+import { headingOf, turn, declination, pitchOf, sightAngle } from '../js/map/compass.js';
 
 const near = (a, b, tol = 0.5) => assert.ok(Math.abs(turn(a, b)) <= tol, `${a} ≈ ${b}`);
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tilesFor } from '../js/util.js';
+import { tilesFor } from '../js/core/util.js';
 
 test('tuiles : état gardé par une version précédente, les nouveaux défauts s’appliquent', () => {
   // page d'un seul tenant, puis six écrans : les tuiles seules ou premières sur leur écran (transmettre, suivi, autres

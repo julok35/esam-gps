@@ -1,8 +1,9 @@
-// Tests du vote entre lectures OCR (js/ocr.js) : `npm test`.
+// Tests du vote entre lectures OCR (js/photo/reader.js ; boîte tournée : js/photo/ocr.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse } from '../js/parser.js';
-import { votes, firm, widen, turnBox } from '../js/ocr.js';
+import { parse } from '../js/core/parser.js';
+import { turnBox } from '../js/photo/ocr.js';
+import { votes, firm, widen } from '../js/photo/reader.js';
 
 const run = (txt) => ({ txt, p: parse(txt) });
 

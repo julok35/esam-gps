@@ -1,7 +1,7 @@
 // AirOps et Itinéraire : contrôle du point (France métropolitaine, latitude d'abord) et liens produits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from '../js/go.js';
+import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from '../js/core/go.js';
 
 test('inter 124 Montaud : point valide et liens', () => {
   assert.deepEqual(checkPoint(45.236499, 5.544161), { ok: true });

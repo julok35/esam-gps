@@ -1,8 +1,8 @@
-// Tests de la confiance et de la règle de transmission (js/trust.js) : `npm test`.
+// Tests de la confiance et de la règle de transmission (js/core/trust.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confidence, trusted, carryDoubt } from '../js/trust.js';
-import { parse } from '../js/parser.js';
+import { confidence, trusted, carryDoubt } from '../js/core/trust.js';
+import { parse } from '../js/core/parser.js';
 
 test('photo : lectures concordantes et moteur sûr : fiable', () => {
   const t = confidence({ tess: 92, agree: { n: 3, total: 3 }, firm: true, rival: false, notes: 0, alts: 0 });

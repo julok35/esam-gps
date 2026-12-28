@@ -1,8 +1,8 @@
-// Types de points (js/kinds.js) et leur place dans le suivi : trajet, message, lien, GPX, repères.
+// Types de points (js/core/kinds.js) et leur place dans le suivi : trajet, message, lien, GPX, repères.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KINDS, cleanKind, kindName, kindFrom, isAnimal, kindPin, kindSelect } from '../js/kinds.js';
+import { KINDS, cleanKind, kindName, kindFrom, isAnimal, kindPin, kindSelect } from '../js/core/kinds.js';
 import {
   legs,
   stats,
@@ -13,8 +13,8 @@ import {
   parseGPX,
   mergeTracks,
   placePoint
-} from '../js/track.js';
-import { cleanMarks } from '../js/measure.js';
+} from '../js/track/track-calc.js';
+import { cleanMarks } from '../js/map/measure-calc.js';
 
 const H = 3600000,
   // collier le matin, requérant sur place à midi, animal aperçu le soir

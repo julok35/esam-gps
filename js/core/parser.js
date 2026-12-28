@@ -43,8 +43,8 @@
  */
 /**
  * Résultat de parse(). conf : 'check' dès qu'il y a un avertissement ou une autre lecture possible ;
- * norm : texte normalisé ; agree : ajouté par ocr.js (« 5/8 » lectures concordantes) pour une photo.
- * ocr.js modifie aussi best.notes et alts après le vote entre lectures.
+ * norm : texte normalisé ; agree : ajouté par reader.js (« 5/8 » lectures concordantes) pour une photo.
+ * reader.js modifie aussi best.notes et alts après le vote entre lectures.
  * short : le texte ne contient qu'un lien court Google Maps (maps.app.goo.gl), sans position ; place : il ne contient
  * qu'un lien Google Maps de lieu désigné par son nom, sans position (voir mapsPlace), la position est à chercher.
  * @typedef {{ ok: false, empty?: true, short?: true, place?: string, norm?: string }

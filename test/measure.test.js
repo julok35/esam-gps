@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleLine, measure, walk, measureLines, nextLetter, cleanMarks } from '../js/measure.js';
+import { sampleLine, measure, walk, measureLines, nextLetter, cleanMarks } from '../js/map/measure-calc.js';
 
 // Piste 4×4 → Vanda, 25/12/2026 : 193 m à plat, de 900 à 1 009 m
 const PISTE = { lat: 45.224253, lon: 5.623412 },

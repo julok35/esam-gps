@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { favoriUrl } from '../js/favori.js';
+import { favoriUrl } from '../js/share/favori.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 let chromium;

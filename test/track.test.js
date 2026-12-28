@@ -1,6 +1,7 @@
-// Tests du suivi de plusieurs points (js/track.js, partie calcul) : `npm test`.
+// Tests du suivi de plusieurs points (js/track/track.js, partie calcul) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resumeText } from '../js/track/track.js';
 import {
   legs,
   stats,
@@ -12,11 +13,10 @@ import {
   toGPX,
   parseGPX,
   mergeTracks,
-  resumeText,
   isDup,
   placePoint
-} from '../js/track.js';
-import { distM } from '../js/parser.js';
+} from '../js/track/track-calc.js';
+import { distM } from '../js/core/parser.js';
 
 const H = 3600000;
 // chien perdu : collier le matin, nouveau signalement le soir 1,5 km plus au nord-est, puis le lendemain

@@ -1,7 +1,8 @@
 /* Scénario de bout en bout dans un vrai navigateur : la même photo, lue seule puis dans un lot, doit donner la même
    chose à chaque étape (point, étapes, zone lue, date, suivi), et les règles de sécurité tenir dans les deux parcours.
    Il suit aussi les écrans de l'appli : pictogrammes du bas, glissement du doigt, écrans vides, aide.
-   `npm run e2e` (option : --shots dossier, pour garder des captures au format téléphone).
+   `npm run e2e` (option : --shots dossier, pour garder des captures au format téléphone). Une partie seulement :
+   `npm run e2e:parcours -- --only carte` ne joue que les scénarios dont le titre contient « carte ».
    Playwright n'est pas une dépendance du dépôt : le scénario se lance là où il est installé (il n'est pas dans la CI).
    Les photos sont dessinées dans la page, sauf la vraie photo d'écran Garmin de test/. */
 import { createRequire } from 'node:module';
@@ -27,6 +28,8 @@ try {
 const at = process.argv.indexOf('--shots'),
   SHOTS = at > 0 ? process.argv[at + 1] : '';
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const only = process.argv.indexOf('--only'),
+  ONLY = only > 0 ? String(process.argv[only + 1] || '').toLowerCase() : '';
 
 // ---------- Le dépôt servi tel quel ----------
 const MIME = {
@@ -336,11 +339,14 @@ function nothingToSend(v, what) {
   assert.ok(!v.copy && !v.pilot && !v.share && v.hash === '', `${what} : rien de transmissible`);
 }
 const failures = [];
-let shotNo = 0;
+let shotNo = 0,
+  played = 0;
 async function shot(page, name) {
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${String(++shotNo).padStart(2, '0')}-${name}.png`) });
 }
 async function scene(title, fn) {
+  if (ONLY && !title.toLowerCase().includes(ONLY)) return;
+  played++;
   const pages = [],
     op = async (geo, track, tiles) => {
       const p = await open(geo, track, tiles);
@@ -1433,7 +1439,7 @@ await scene(
     await settled(page, 'point');
     // suivi reçu par lien : l'appli s'ouvre sur l'écran Suivi, où le message d'installation est affiché
     const link = await page.evaluate(async () => {
-      const t = await import('./js/track.js');
+      const t = await import('./js/track/track-calc.js');
       return t.encodeTrack('Pirate', [
         { lat: 45.2, lon: 6.2, t: Date.UTC(2026, 9, 30, 10, 0), label: '' },
         { lat: 45.21, lon: 6.21, t: Date.UTC(2026, 9, 30, 11, 0), label: '' }
@@ -1533,4 +1539,8 @@ if (failures.length) {
   console.error(`\n${failures.length} scénario(s) en échec :\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('\nTous les scénarios passent.');
+if (!played) {
+  console.error(`\nAucun scénario dont le titre contient « ${ONLY} ».`);
+  process.exit(1);
+}
+console.log(ONLY ? `\n${played} scénario(s) « ${ONLY} » : tout passe.` : '\nTous les scénarios passent.');

@@ -537,7 +537,7 @@ small { font-size: var(--fs-sm); }
 #measOut .hint { margin-top: 8px; }
 #measCopy { margin-top: 10px; }
 #measCopy[hidden] { display: none; }
-/* vue directe du drone (js/los.js) : rouge hachuré, masqué par le relief ; vert, en vue ; gris, hors de portée */
+/* vue directe du drone (js/map/los.js) : rouge hachuré, masqué par le relief ; vert, en vue ; gris, hors de portée */
 .leaflet-zone-pane { z-index: 260; pointer-events: none; }
 /* ligne de vue et relief en cause, par-dessus le trait rouge du guidage (400), sous les repères (600) */
 .leaflet-cut-pane { z-index: 450; pointer-events: none; }
@@ -558,7 +558,7 @@ small { font-size: var(--fs-sm); }
 .cut-d { fill: #111111; stroke: #FFFFFF; stroke-width: 2; }
 #losClear { margin-top: 10px; }
 #losGo[hidden], #losClear[hidden] { display: none; }
-/* carte en 3D (js/map3d.js) : posée sur la carte à plat, sous ses boutons ; l'échelle à plat n'y a pas de sens */
+/* carte en 3D (js/map/map3d.js) : posée sur la carte à plat, sous ses boutons ; l'échelle à plat n'y a pas de sens */
 #map .m3d { position: absolute; inset: 0; z-index: 890; }
 .map-north-box, .is-3d .leaflet-control-scale { display: none; }
 .is-3d .map-north-box { display: block; }
@@ -639,7 +639,7 @@ input[type="range"] { touch-action: pan-y; }
 .how dd { margin: 0; }
 .how-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: var(--fs-md); }
 
-/* Carte en grand (bouton « Agrandir », js/map.js) : elle occupe l'écran ; bandeau et pictogrammes s'effacent, ses boutons
+/* Carte en grand (bouton « Agrandir », js/map/map.js) : elle occupe l'écran ; bandeau et pictogrammes s'effacent, ses boutons
    et les mesures restent dessous, sous le pouce. En fin de feuille : l'emporte aussi à l'horizontale. */
 body.map-full { grid-template: "pager" minmax(0, 1fr) / minmax(0, 1fr); }
 .map-full .band, .map-full .tabs, .map-full #dZme { display: none; }
@@ -658,7 +658,7 @@ body.map-full { grid-template: "pager" minmax(0, 1fr) / minmax(0, 1fr); }
   #geoMsg { grid-area: msg; }
 }
 
-/* Types de points (js/kinds.js) : couleur et pictogramme, les mêmes dans les listes, sur la carte et dans l'aide. Blanc sur
+/* Types de points (js/core/kinds.js) : couleur et pictogramme, les mêmes dans les listes, sur la carte et dans l'aide. Blanc sur
    ces fonds : 4,5:1 au moins. Le numéro (ou la lettre du repère) est une petite pastille dans le coin. */
 .k { --k: #1E6FD9; }
 .k-garmin { --k: #176A33; }
@@ -675,7 +675,7 @@ body.map-full { grid-template: "pager" minmax(0, 1fr) / minmax(0, 1fr); }
 .k-sel { width: 100%; min-width: 0; min-height: var(--hit); font: 600 var(--fs-md) var(--f-body); color: var(--fg); background: var(--surface); border: var(--b-ctl) solid var(--ctl); border-radius: var(--r-m); padding: 7px 8px; }
 .k-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .k-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; }
-/* étiquette d'un point : placée où elle ne couvre rien (map.placeTags), masquée par le bouton « étiquette » ;
+/* étiquette d'un point : placée où elle ne couvre rien (map-calc.placeTags), masquée par le bouton « étiquette » ;
    elle ne prend pas le toucher des points voisins. */
 .pin-tag { position: absolute; max-width: 150px; padding: 2px 5px; border-radius: var(--r-s); border: 1px solid #111111; background: #FFFFFF; color: #111111; font: 500 var(--fs-xs)/1.15 var(--f-label); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .pin-n { position: relative; }

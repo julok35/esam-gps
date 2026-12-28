@@ -1,6 +1,6 @@
 /* Favori « GPS ESAM » pour Pat'rouille : la tuile qui le fournit. Le favori (source : favori/patrouille.js) se lance
    sur une fiche intervention de Pat'rouille et liste les points de sa carte ; il renvoie ici par un lien « #lat,lon ». */
-import { $, copy } from './util.js';
+import { $, copy } from '../core/util.js';
 import { CODE } from './favori-code.js';
 
 // Au-delà, le champ « URL » d'un favori de Chrome sur Android coupe l'adresse au collage

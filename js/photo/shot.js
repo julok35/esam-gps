@@ -4,7 +4,7 @@
 import * as ocr from './ocr.js';
 import { readPhoto, NO_ZONE, NO_READ } from './pipeline.js';
 import { exifDate } from './exif.js';
-import { putPoint, resumePending } from './track.js';
+import { putPoint, resumePending } from '../track/track.js';
 
 /**
  * Fiche : { id, key : identifiant de la photo dans le suivi, file, name, t : date (ms), src : origine de la date
@@ -12,7 +12,7 @@ import { putPoint, resumePending } from './track.js';
  * st : wait (à lire) | run | ok (point sûr) | check (douteux) | none (rien à transmettre) | fail (lecture
  * impossible) | bad (photo illisible), msg : texte de l'état,
  * r : lecture gardée pour rouvrir la photo telle que lue, reprises à la main comprises : { turns : quarts de tour,
- *   quad, angle, box, enh : réglages de contraste, found, res : voir ocr.readBox, steps : { étape : { st, msg, det : mesures } } },
+ *   quad, angle, box, enh : réglages de contraste, found, res : voir reader.readBox, steps : { étape : { st, msg, det : mesures } } },
  * fix : point corrigé ou confirmé à la main, dans le format lu : { text, p : lecture vérifiée, chosen } }.
  */
 let seq = 0;
@@ -188,7 +188,7 @@ export function unfixShot(shot) {
   touch(shot);
 }
 
-// Le point sûr de la photo entre dans le suivi, ou y corrige le point de cette même photo (voir track.placePoint).
+// Le point sûr de la photo entre dans le suivi, ou y corrige le point de cette même photo (voir track-calc.placePoint).
 // scroll : l'écran va au suivi. Retour : { n, how }, ou null si la photo n'a pas de point sûr.
 // Tant que la question du démarrage (continuer le suivi en cours ou repartir de zéro) attend sa réponse, rien n'est
 // versé : la photo est mise en attente (how : 'held') et son point entrera au suivi une fois la réponse donnée.

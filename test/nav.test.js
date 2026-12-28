@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SCREENS, screenAt, badges } from '../js/nav.js';
-import { KINDS } from '../js/kinds.js';
+import { SCREENS, screenAt, badges } from '../js/core/nav.js';
+import { KINDS } from '../js/core/kinds.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 

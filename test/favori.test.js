@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CODE } from '../js/favori-code.js';
-import { favoriUrl, FAVORI_MAX } from '../js/favori.js';
+import { CODE } from '../js/share/favori-code.js';
+import { favoriUrl, FAVORI_MAX } from '../js/share/favori.js';
 
 const APP = 'https://julok35.github.io/esam-gps/',
   url = favoriUrl(APP);
@@ -74,7 +74,7 @@ test('la version réduite du favori correspond à sa source', async (t) => {
     return;
   }
   assert.equal(
-    readFileSync(new URL('../js/favori-code.js', import.meta.url), 'utf8'),
+    readFileSync(new URL('../js/share/favori-code.js', import.meta.url), 'utf8'),
     await build.moduleText(),
     'favori/patrouille.js a changé : relancer `npm run favori`'
   );

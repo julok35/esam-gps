@@ -1,7 +1,7 @@
 /* Lieu du point : commune, lieux nommés proches (sommet, col, lac, cascade...), altitude du terrain,
    dénivelé avec le téléphone. Réseau nécessaire ; chaque réponse est gardée le temps de la session. */
-import { $, esc, fmtDist, CARD, state } from './util.js';
-import { distM, bearing } from './parser.js';
+import { $, esc, fmtDist, CARD, state } from '../core/util.js';
+import { distM, bearing } from '../core/parser.js';
 
 const RADIUS = 2000,
   RETRY = 30000;

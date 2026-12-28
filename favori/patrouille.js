@@ -10,11 +10,11 @@
      description, et ne dit pas à l'appli de quelle page il vient (rel="noreferrer") ;
    - tout disparaît à la fermeture du panneau.
 
-   Ce fichier n'est pas chargé par l'appli : `npm run favori` en tire js/favori-code.js (version réduite), que la tuile
+   Ce fichier n'est pas chargé par l'appli : `npm run favori` en tire js/share/favori-code.js (version réduite), que la tuile
    « Favori Pat'rouille » transforme en adresse javascript:. L'adresse doit rester sous 5 000 caractères : au-delà, le
    champ « URL » d'un favori de Chrome sur Android la coupe au collage. */
 (() => {
-  const APPLI = 'APPLI_URL'; // remplacé par l'adresse de l'appli qui fournit le favori (js/favori.js)
+  const APPLI = 'APPLI_URL'; // remplacé par l'adresse de l'appli qui fournit le favori (js/share/favori.js)
   if (!/^patrouille\.esam-secours\.fr\/inter\/\d/.test(location.host + location.pathname)) {
     alert("Ouvrez d'abord une fiche intervention Pat'rouille.");
     return;

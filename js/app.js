@@ -1,22 +1,23 @@
 /* GPS ESAM : point d'entrée. Lecture du texte, affichage du résultat, liens, événements. */
-import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile, ico } from './util.js';
-import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './go.js';
-import { parse, toDMM, toDMS, toUTM, shortLinks } from './parser.js';
-import { kindName, kindSelect } from './kinds.js';
-import { RELAY, expandShort } from './shortlink.js';
-import { geocode, addressNote } from './geocode.js';
-import { initMap, updateMap, startGeo, leaveFull } from './map.js';
-import { initMeasure, markOf } from './measure.js';
-import { initLos } from './los.js';
-import { initShare, drawQR, shareText } from './share.js';
-import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './history.js';
-import { initAuto, forget } from './auto.js';
-import { initFix, openFix, closeFix } from './fix.js';
-import { initPlace, showPlace, placeText } from './place.js';
-import { initCompass } from './compass.js';
-import { initFavori } from './favori.js';
-import { initNav, goScreen } from './nav.js';
-import { confidence, trusted, carryDoubt } from './trust.js';
+import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile, ico } from './core/util.js';
+import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './core/go.js';
+import { parse, toDMM, toDMS, toUTM, shortLinks } from './core/parser.js';
+import { kindName, kindSelect } from './core/kinds.js';
+import { RELAY, expandShort } from './point/shortlink.js';
+import { geocode, addressNote } from './point/geocode.js';
+import { initMap, updateMap, startGeo, leaveFull } from './map/map.js';
+import { initMeasure, markOf } from './map/measure.js';
+import { initLos } from './map/los.js';
+import { initShare, drawQR, shareText } from './share/share.js';
+import { loadHist, drawHist, scheduleHist, flushHist, cancelHist, dropHist } from './point/history.js';
+import { initAuto, forget } from './photo/auto.js';
+import { initFix, openFix, closeFix } from './point/fix.js';
+import { initPlace, showPlace, placeText } from './map/place.js';
+import { initCompass } from './map/compass.js';
+import { initFavori } from './share/favori.js';
+import { initNav, goScreen } from './core/nav.js';
+import { initPilot, drawPilot, pilotCtx } from './drone/pilot.js';
+import { confidence, trusted, carryDoubt } from './core/trust.js';
 import {
   initTrack,
   putPoint,
@@ -28,13 +29,13 @@ import {
   resumePending,
   trackInfo,
   trackName,
-  decodeTrack,
   importTrack,
   askResume,
   dropPoint
-} from './track.js';
-import { initBatch } from './batch.js';
-import { clearZone, readZone } from './ocr.js';
+} from './track/track.js';
+import { decodeTrack } from './track/track-calc.js';
+import { initBatch } from './photo/batch.js';
+import { clearZone, readZone } from './photo/ocr.js';
 import {
   shotPoint,
   fixShot,
@@ -47,7 +48,7 @@ import {
   watch,
   touch,
   SRC
-} from './shot.js';
+} from './photo/shot.js';
 
 const src = $('src'),
   out = $('result');
@@ -72,56 +73,6 @@ function setHash(h) {
   try {
     history.replaceState(null, '', h ? `#${h}` : location.pathname + location.search);
   } catch (e) {}
-}
-
-// DJI Pilot 2 (Modifier les repères) : degrés entiers + minutes à 4 décimales (0,2 m)
-function pilotDM(v) {
-  const s = v < 0 ? '-' : '';
-  const a = Math.abs(v);
-  let d = Math.floor(a);
-  let m = (a - d) * 60;
-  if (+m.toFixed(4) >= 60) {
-    d += 1;
-    m = 0;
-  }
-  return { d: s + d, m: m.toFixed(4) };
-}
-// Tuile DJI Pilot 2 : dans l'ordre de l'écran « Modifier les repères », longitude puis latitude (degrés, minutes),
-// puis altitude ASL (remplie par place.js). Chaque valeur porte un nom complet pour les lecteurs d'écran.
-function drawPilot(c) {
-  const cell = function (k, unit, v, u, cls) {
-    return `<button class="pv" type="button" data-copy="${v}" aria-label="${k}, ${unit} : ${v}"><b>${v}</b><i class="${cls}" aria-hidden="true">${u}</i></button>`;
-  };
-  const line = function (n, id, k, P) {
-    return `<div class="prow" role="group" aria-labelledby="${id}"><div class="pl" id="${id}">${n} · ${k}</div><div class="pr">${cell(
-      k,
-      'degrés',
-      P.d,
-      '°',
-      'deg'
-    )}${cell(k, 'minutes', P.m, "'", 'min')}</div></div>`;
-  };
-  $('pilot').innerHTML =
-    `<p class="pctx flush" id="pilotCtx"></p>${line(1, 'plLon', 'Longitude', pilotDM(c.lon))}${line(
-      2,
-      'plLat',
-      'Latitude',
-      pilotDM(c.lat)
-    )}` +
-    `<div class="prow" role="group" aria-labelledby="plAlt"><div class="pl" id="plAlt">3 · Altitude <span class="asl">ASL</span></div><div class="pr" id="pilotAlt"></div>` +
-    `<p class="hint flush">Choisir <b>ASL</b>, pas ALT : repère posé au sol (ALT part du point de décollage).</p></div>`;
-  pilotCtx();
-}
-// Rappel en tête de la tuile Pilot 2 : l'animal et l'heure du point, pour ne pas saisir le repère d'un autre
-function pilotCtx() {
-  const el = $('pilotCtx');
-  if (!el || !state.current) return;
-  const n = trackName(),
-    sh = shown(),
-    from = fromText();
-  el.innerHTML = `<b>${n ? esc(n) : 'Animal non nommé'}</b> · ${
-    from ? esc(from) : sh ? `photo du ${esc(fmtWhen(sh.t))}` : `point saisi le ${esc(fmtWhen(Date.now()))}`
-  }`;
 }
 
 // État de la tuile « Point de la victime », lisible sur la tuile elle-même (bordure, en-tête) :
@@ -180,7 +131,7 @@ function warnings(r, c) {
 }
 
 // ---------- Lien court Google Maps ----------
-// Lu par le relais (js/shortlink.js) une fois par lien : la réponse remplace le lien dans le champ, qui se relit.
+// Lu par le relais (js/point/shortlink.js) une fois par lien : la réponse remplace le lien dans le champ, qui se relit.
 // Sans relais, sans réseau ou en cas d'échec : explication, et comment copier les coordonnées depuis Google Maps.
 const short = { link: '', busy: false, err: '' };
 function shortHtml() {
@@ -224,7 +175,7 @@ const HOW_COPY =
 
 // ---------- Lieu désigné par son nom ----------
 // Lien Google Maps d'un lieu sans position (partage d'un commerce, d'une mairie...) : son adresse est cherchée une fois
-// (js/geocode.js). Trouvée, elle donne un point « à vérifier », jamais fiable d'office : c'est la position de
+// (js/point/geocode.js). Trouvée, elle donne un point « à vérifier », jamais fiable d'office : c'est la position de
 // l'adresse, pas celle du lieu. Le champ garde le lien : le point se retrouve tant que l'adresse trouvée est gardée.
 const spot = { key: '', busy: false, err: '', hit: null };
 // Résultat de parse() d'un lien de lieu, complété par l'adresse trouvée pour ce lieu
@@ -461,7 +412,7 @@ function render() {
     return;
   }
 
-  drawPilot(c);
+  drawPilot(c, fromText());
   $('pilotCard').hidden = false;
 
   // ouvrir le point dans d'autres cartes : toutes les applis au même endroit. « Autre appli GPS » (lien geo:) suit la
@@ -640,7 +591,7 @@ function fromText() {
 /**
  * Point du suivi ou repère repris sans nouvelle photo : il devient le point affiché, et tout ce qui sert un point lu
  * (drone, partage, QR code, formats, carte) sert pour lui. Il est entré sûr : pas de nouvelle vérification ; hors de
- * France ou inversé, AirOps et Itinéraire restent fermés. ref : voir useButtons (js/kinds.js) ; scr : écran où aller.
+ * France ou inversé, AirOps et Itinéraire restent fermés. ref : voir useButtons (js/core/kinds.js) ; scr : écran où aller.
  */
 function usePoint(ref, scr) {
   const id = ref.slice(1),
@@ -669,7 +620,7 @@ function usePoint(ref, scr) {
   else openTile(scr === 'drone' ? 'pilotCard' : 'shareCard');
   leaveFull((now) => goScreen(scr, { top: true, now }));
 }
-// Annonce de ce que le suivi a fait du point (voir track.placePoint)
+// Annonce de ce que le suivi a fait du point (voir track-calc.placePoint)
 function sayTrack(res) {
   if (!res) return;
   say(
@@ -780,54 +731,8 @@ window.addEventListener('offline', setNet);
 setNet();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-// ---------- Écran allumé pendant la recopie Pilot 2 ----------
-// Tuile à l'écran : l'écran ne se met pas en veille, 2 minutes au plus ; toucher une valeur relance les 2 minutes.
-const WAKE_MS = 120000,
-  wake = { lock: null, asking: false, until: 0, timer: 0 };
-function wakeGet() {
-  if (wake.lock || wake.asking || document.hidden || Date.now() >= wake.until) return;
-  wake.asking = true;
-  navigator.wakeLock.request('screen').then(
-    (l) => {
-      wake.asking = false;
-      wake.lock = l;
-      l.addEventListener('release', () => {
-        if (wake.lock === l) wake.lock = null;
-      });
-      if (Date.now() >= wake.until) wakeOff();
-    },
-    () => {
-      wake.asking = false;
-    }
-  );
-}
-function wakeOn() {
-  if (!('wakeLock' in navigator)) return;
-  wake.until = Date.now() + WAKE_MS;
-  clearTimeout(wake.timer);
-  wake.timer = setTimeout(wakeOff, WAKE_MS);
-  wakeGet();
-}
-function wakeOff() {
-  clearTimeout(wake.timer);
-  wake.until = 0;
-  if (wake.lock) wake.lock.release().catch(() => {});
-  wake.lock = null;
-}
-if ('IntersectionObserver' in window)
-  new IntersectionObserver(
-    (es) => {
-      const e = es[es.length - 1];
-      if (e.isIntersecting && $('pilotCard').open) wakeOn();
-      else wakeOff();
-    },
-    { threshold: 0.4 }
-  ).observe($('pilot'));
-$('pilot').addEventListener('click', wakeOn);
-// le navigateur rend le verrou quand l'appli passe en arrière-plan : on le reprend au retour s'il reste du temps
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) wakeGet();
-});
+// Tuile DJI Pilot 2 : écran allumé pendant la recopie (js/drone/pilot.js)
+initPilot();
 
 // ---------- Événements ----------
 // frappe : courte pause avant un état d'erreur ; texte collé ou déposé : résultat tout de suite
@@ -951,7 +856,7 @@ document.addEventListener('change', (e) => {
   if (!n) return;
   setPointKind(n, e.target.value);
   trackButton();
-  pilotCtx();
+  pilotCtx(fromText());
   const again = document.querySelector('[data-pk]');
   if (again) again.focus({ preventScroll: true });
 });
@@ -1016,12 +921,12 @@ initFix((t) => {
 // fiche modifiée (point versé au suivi, autre photo affichée) : l'état sous le point suit
 watch(trackButton);
 // nom de l'animal changé : la tuile Pilot 2 le rappelle
-if ($('trackName')) $('trackName').addEventListener('input', pilotCtx);
+if ($('trackName')) $('trackName').addEventListener('input', () => pilotCtx(fromText()));
 // suivi modifié par sa tuile, ou question du démarrage répondue : les points lus en attendant y entrent
 initTrack(() => {
   const n = flushHeld();
   trackButton();
-  pilotCtx();
+  pilotCtx(fromText());
   if (n) say(`${n} point${n > 1 ? 's' : ''} versé${n > 1 ? 's' : ''} au suivi`);
 });
 initPlace();

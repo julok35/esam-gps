@@ -1,8 +1,9 @@
 /* Photo affichée : enchaînement automatique après une photo (redressement, contraste et netteté, zone des coordonnées,
    lecture, confiance), étapes affichées avec leur résultat, reprises à la main. Une photo seule et une photo d'un lot
    passent par les mêmes fonctions : runShot (la lire), openShot (l'afficher telle que lue). */
-import { $, esc, openTile } from './util.js';
+import { $, esc, openTile } from '../core/util.js';
 import * as ocr from './ocr.js';
+import * as reader from './reader.js';
 import { autoParams } from './enhance.js';
 import { zone, read, trust, enhInfo, RUN } from './pipeline.js';
 import { newShot, readShot, sendShot, stateOf, pointOf, touch, watch, busyWith, setBusy, BAD, FAIL } from './shot.js';
@@ -131,9 +132,9 @@ function fail() {
 }
 // Chargement du moteur au premier usage : affiché sur l'étape en cours
 function engineProgress() {
-  ocr.setProgress((t, f) => {
+  reader.setProgress((t, f) => {
     const run = STEPS.find((s) => state[s[0]].st === 'run');
-    if (run && t.startsWith(ocr.PREP)) set(run[0], 'run', t + (f ? ` ${Math.round(f * 100)} %` : ''));
+    if (run && t.startsWith(reader.PREP)) set(run[0], 'run', t + (f ? ` ${Math.round(f * 100)} %` : ''));
   });
 }
 // Début d'une lecture de la photo affichée : une seule lecture à la fois, la précédente s'arrête.
@@ -426,6 +427,7 @@ export function initAuto(show, clear) {
   showCb = show;
   clearCb = clear;
   ocr.initOcr((files) => onFiles(files));
+  reader.initReader();
   reset();
   // lot en cours de lecture : les reprises à la main attendent
   let lot = false;

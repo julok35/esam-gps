@@ -1,12 +1,13 @@
 /* Lot de photos : la liste (ordre des dates de prise de vue, réordonnable au doigt, retrait) et une boucle de lecture.
    Chaque photo a sa fiche (shot.js) et passe par les fonctions d'une photo seule : readShot pour la lire, sendShot
    pour le suivi, auto.openShot pour l'afficher telle que lue. Ni affichage du point ni règle de suivi ici. */
-import { $, esc, f6, fmtWhen, openTile } from './util.js';
+import { $, esc, f6, fmtWhen, openTile } from '../core/util.js';
 import * as ocr from './ocr.js';
+import * as reader from './reader.js';
 import { setFilesHandler, runShot, openShot, noPoint } from './auto.js';
 import { newShot, readShot, sendShot, pointOf, shown, watch, busyWith, setBusy } from './shot.js';
-import { putPoint, findPoint } from './track.js';
-import { focusPoints } from './map.js';
+import { putPoint, findPoint } from '../track/track.js';
+import { focusPoints } from '../map/map.js';
 
 const THUMB = 96; // vignette de la liste (pixels)
 // Icônes de la ligne (tracé SVG, même trait que les icônes des tuiles) : poignée pour glisser, retrait
@@ -146,8 +147,8 @@ function runAll() {
   const head = `Lecture de ${plural(first, 'photo', 'photos')}…`;
   say(head);
   // moteur chargé au premier usage : son avancement s'affiche, comme sur les étapes d'une photo seule
-  ocr.setProgress((t, f) => {
-    if (busyWith() === 'lot' && !stopped && t.startsWith(ocr.PREP))
+  reader.setProgress((t, f) => {
+    if (busyWith() === 'lot' && !stopped && t.startsWith(reader.PREP))
       say(`${head} ${t}${f ? ` ${Math.round(f * 100)} %` : ''}`);
   });
   const sent = [],
@@ -164,7 +165,7 @@ function runAll() {
       });
     },
     runners = [];
-  for (let i = 0; i < Math.min(ocr.workerCount(), first); i++) runners.push(runner(i));
+  for (let i = 0; i < Math.min(reader.workerCount(), first); i++) runners.push(runner(i));
   Promise.all(runners).then(() => {
     done(sent);
   });

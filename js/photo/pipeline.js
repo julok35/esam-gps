@@ -4,7 +4,8 @@
    Chaque étape a deux textes : msg, en mots du terrain (ce qui a été fait, ce qu'il reste à faire), et det, les mesures
    techniques, montrées seulement sous « Détail ». */
 import * as ocr from './ocr.js';
-import { confidence } from './trust.js';
+import * as reader from './reader.js';
+import { confidence } from '../core/trust.js';
 import { autoParams } from './enhance.js';
 
 const ZONE_PAD = 0.35; // marge autour des mots trouvés (fraction de la hauteur de la zone)
@@ -13,7 +14,7 @@ const MIDDLE = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
 // Textes des deux issues sans point, les mêmes à l'écran d'une photo seule et dans la liste d'un lot
 export const NO_ZONE = 'coordonnées non trouvées : cadrez-les à la main';
 export const NO_READ = 'aucune coordonnée lue dans le cadre : recadrez à la main';
-// Vues de la photo essayées pour trouver la zone (ocr.zoneViews), en mots du terrain
+// Vues de la photo essayées pour trouver la zone (reader.zoneViews), en mots du terrain
 const VIEW = {
   'photo entière': 'photo entière',
   'photo entière, fond égalisé': 'photo entière, éclairage égalisé',
@@ -111,7 +112,7 @@ export function enhInfo(img) {
  * { angle, img, box : cadre de lecture en fractions de img }.
  */
 export async function zone(base, angle, img, o) {
-  const z = await ocr.findZone(img, o.stale || never, o.wi, o.onView);
+  const z = await reader.findZone(img, o.stale || never, o.wi, o.onView);
   if (z === undefined) return undefined;
   if (!z) return { found: false, st: 'warn', msg: NO_ZONE, det: '' };
   const pad = (z.box.y1 - z.box.y0) * ZONE_PAD;
@@ -124,7 +125,7 @@ export async function zone(base, angle, img, o) {
     more = '';
   // coordonnées mal lues à cette étape : souvent une seule des deux lignes a été cadrée, l'autre est juste à côté
   if (!z.clean) {
-    box = ocr.fitBox(ocr.widen(box));
+    box = ocr.fitBox(reader.widen(box));
     more = ' · cadre élargi aux lignes voisines';
   }
   const r = ocr.leanIn(img, box, 10),
@@ -152,12 +153,12 @@ export async function zone(base, angle, img, o) {
 /**
  * Lecture du cadre box de img. o : { stale(), wi, onPass(i), onWiden(), manual : cadre posé à la main (lu tel quel,
  * sans second essai sur un cadre élargi) }.
- * Retour : null si la photo a changé ; sinon { res : voir ocr.readBox, box : cadre retenu, st, msg }.
+ * Retour : null si la photo a changé ; sinon { res : voir reader.readBox, box : cadre retenu, st, msg }.
  */
 export async function read(img, box, o) {
   const res = o.manual
-    ? await ocr.readBox(img, box, o.onPass || noop, o.stale || never, o.wi)
-    : await ocr.readFound(img, box, o.onPass || noop, o.stale || never, o.wi, o.onWiden);
+    ? await reader.readBox(img, box, o.onPass || noop, o.stale || never, o.wi)
+    : await reader.readFound(img, box, o.onPass || noop, o.stale || never, o.wi, o.onWiden);
   if (!res) return null;
   const used = res.box || box;
   if (res.none)
@@ -216,7 +217,7 @@ export function trust(res) {
  * Toute la chaîne sur une photo. o : { stale(), wi : moteur, onStep(étape, état, texte, mesures) : avancement, étapes
  * 'level', 'enh', 'zone', 'read', 'trust' ; états 'run', 'ok', 'warn', 'fail', 'info' }.
  * Retour : null si la photo a changé entre-temps ; sinon { base, quad, angle, img, found : zone trouvée,
- * box, res : lecture (voir ocr.readBox), trust : { pct, level, why } ou null }.
+ * box, res : lecture (voir reader.readBox), trust : { pct, level, why } ou null }.
  */
 export async function readPhoto(orig, o) {
   const step = o.onStep || noop,

@@ -1,10 +1,10 @@
-// Tests de la fiche d'une photo (js/shot.js) : date, état, point retenu : les règles communes à une photo seule et à
+// Tests de la fiche d'une photo (js/photo/shot.js) : date, état, point retenu : les règles communes à une photo seule et à
 // un lot de photos. `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shotKey, dateOf, newShot, stateOf, shotPoint, pointOf, SRC } from '../js/shot.js';
-import { NO_ZONE, NO_READ } from '../js/pipeline.js';
-import { parse } from '../js/parser.js';
+import { shotKey, dateOf, newShot, stateOf, shotPoint, pointOf, SRC } from '../js/photo/shot.js';
+import { NO_ZONE, NO_READ } from '../js/photo/pipeline.js';
+import { parse } from '../js/core/parser.js';
 
 // JPEG minimal avec la date EXIF DateTime (IFD0), puis fichier factice : { name, size, lastModified, slice }
 function jpeg(date) {

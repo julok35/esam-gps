@@ -1,11 +1,11 @@
 /* Carte Leaflet (IGN, topo, photo aérienne, OSM ; relief LiDAR par-dessus), plein écran, passage en 3D (dessin :
-   js/map3d.js), position du téléphone, distance et cap. */
-import { $, f6, esc, fmtDist, fmtWhen, CARD, state } from './util.js';
-import { distM, bearing } from './parser.js';
+   js/map/map3d.js), position du téléphone, distance et cap. */
+import { $, f6, esc, fmtDist, fmtWhen, CARD, state } from '../core/util.js';
+import { distM, bearing } from '../core/parser.js';
 import { updateRelief, knownAlt, fmtAlt } from './place.js';
 import { updateCompass } from './compass.js';
-import { goScreen } from './nav.js';
-import { isAnimal, kindName, kindPin, kindCls, useButtons } from './kinds.js';
+import { goScreen } from '../core/nav.js';
+import { isAnimal, kindName, kindPin, kindCls, useButtons } from '../core/kinds.js';
 import {
   in3d,
   open3d,
@@ -23,6 +23,7 @@ import {
   sight3d,
   side3d
 } from './map3d.js';
+import { FONDS, lidarUrl, placeTags, groupPins, pinLabel, bothView, focusView } from './map-calc.js';
 
 let map = null,
   tMark = null,
@@ -36,24 +37,6 @@ let map = null,
   focus = null, // points lus par le dernier lot : la carte se centre sur eux tant qu'aucun autre point n'est affiché
   watchId = null;
 
-function wmts(layer, fmt, set) {
-  return `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${
-    layer
-  }&STYLE=normal&TILEMATRIXSET=${set || 'PM'}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
-}
-// Relief ombré LiDAR HD de l'IGN, posé sur le fond choisi (voir .leaflet-lidar-pane dans app.css). kind : 'MNT', le sol
-// nu (végétation et bâtiments retirés), ou 'MNS', le sursol (cimes des arbres, toits). Rien hors des zones déjà levées.
-export function lidarUrl(kind) {
-  return wmts(`IGNF_LIDAR-HD_${kind}_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW`, 'image/png', 'PM_0_18');
-}
-
-// Fonds : adresse des tuiles, zoom le plus fin servi, source citée
-const FONDS = {
-  plan: { url: wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png'), max: 19, by: 'IGN Géoplateforme' },
-  topo: { url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png', max: 17, by: 'OpenTopoMap, OpenStreetMap' },
-  ortho: { url: wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg'), max: 19, by: 'IGN Géoplateforme' },
-  osm: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19, by: 'OpenStreetMap' }
-};
 // « Plan IGN relief » : plan ombré par le LiDAR du sol, à mi-force pour que noms, chemins et courbes restent nets
 const SOFT = 0.5;
 let fond = { key: 'plan', lidar: null, force: 1 }; // ce qui est affiché, pour la 3D
@@ -306,41 +289,6 @@ function setTags(on) {
   layTags();
   $('mapTags').lastChild.textContent = on ? 'Masquer les étiquettes' : 'Afficher les étiquettes';
 }
-/**
- * Place de chaque étiquette autour de son point : à droite, à gauche, dessous, dessus, puis en diagonale ; la première
- * qui ne sort pas de la carte et ne couvre ni un point, ni un bouton, ni une autre étiquette, ou null (elle attend un
- * zoom). list : [{ pin (cadre du point), w, h }], les plus importantes d'abord ; box : cadre de la carte ; busy : cadres à
- * laisser libres. Un cadre : { left, top, right, bottom }.
- */
-export function placeTags(list, box, busy) {
-  const taken = [...busy],
-    GAP = 5,
-    hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
-    fits = (r) =>
-      r.left >= box.left &&
-      r.right <= box.right &&
-      r.top >= box.top &&
-      r.bottom <= box.bottom &&
-      !taken.some((t) => hit(r, t));
-  return list.map(({ pin, w, h }) => {
-    const x = [pin.right + GAP, pin.left - GAP - w, (pin.left + pin.right - w) / 2], // droite, gauche, milieu
-      y = [pin.bottom + GAP, pin.top - GAP - h, (pin.top + pin.bottom - h) / 2], // dessous, dessus, milieu
-      r = [
-        [0, 2],
-        [1, 2],
-        [2, 0],
-        [2, 1],
-        [0, 0],
-        [0, 1],
-        [1, 0],
-        [1, 1]
-      ]
-        .map(([a, b]) => ({ left: x[a], top: y[b], right: x[a] + w, bottom: y[b] + h }))
-        .find(fits);
-    if (r) taken.push(r);
-    return r || null;
-  });
-}
 let tagsRaf = 0;
 function layTags() {
   cancelAnimationFrame(tagsRaf);
@@ -383,7 +331,7 @@ function layTags() {
 let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
   hook = { placed() {}, takeoff() {}, touched() {}, changed() {}, open3d() {} };
 /**
- * Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
+ * Ce que la carte annonce à js/map/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
  * touched({ lat, lon }) carte touchée sans rien poser, changed(points du suivi), open3d() vue 3D prête.
  */
 export function hookMap(h) {
@@ -462,7 +410,7 @@ export function setMeasure(ab) {
     : null;
   show3d();
 }
-// Zone de recherche vue du décollage (js/los.js) : { canvas, n, s, e, w (bords), c (centre), r (rayon) }, ou null
+// Zone de recherche vue du décollage (js/map/los.js) : { canvas, n, s, e, w (bords), c (centre), r (rayon) }, ou null
 let zone = null,
   zoneLayer = null;
 export function setZone(z) {
@@ -491,7 +439,7 @@ export function setZone(z) {
     : null;
   zone3d(z);
 }
-// Ce qui masque la zone (js/los.js) : { pins: [{ lat, lon, n, text }] obstacles numérotés, dots: [{ lat, lon }] tout le
+// Ce qui masque la zone (js/map/los.js) : { pins: [{ lat, lon, n, text }] obstacles numérotés, dots: [{ lat, lon }] tout le
 // relief en cause, cut: { from, to, stop (où la ligne de vue est coupée, ou null), air (voir sight3d) } ou null }, ou null
 let block = null,
   blockLayer = null,
@@ -755,24 +703,6 @@ export function setTrack(pts) {
   if (ll.length > 1) L.polyline(ll, { color: '#1E6FD9', weight: 4, opacity: 0.8, interactive: false }).addTo(track);
   drawPins();
 }
-// Regroupe les points dont les pastilles se chevauchent au zoom courant (indices dans l'ordre du suivi)
-export function groupPins(px, minPx) {
-  const groups = [];
-  px.forEach((q, i) => {
-    const g = groups.find((g) => Math.hypot(g.x - q.x, g.y - q.y) < minPx);
-    if (g) g.ids.push(i);
-    else groups.push({ x: q.x, y: q.y, ids: [i] });
-  });
-  return groups;
-}
-// « 2-4 » pour des numéros qui se suivent, « 2,5 » sinon
-export function pinLabel(ids) {
-  const n = ids.map((i) => i + 1);
-  if (n.length === 1) return String(n[0]);
-  const seq = n.every((v, k) => !k || v === n[k - 1] + 1);
-  return seq ? `${n[0]}-${n[n.length - 1]}` : n.join(',');
-}
-// Pastille d'un ou plusieurs points du suivi (indices) : place, dessin, bulle, nom ; la même à plat et en 3D
 const near = (p, c) => distM(p, c) < 3;
 function pinInfo(ids) {
   const lab = pinLabel(ids),
@@ -878,26 +808,12 @@ export function fitTrack() {
   look(ll, 15);
 }
 
-// Ce que la carte doit montrer pour un lot lu : plusieurs points → eux seuls ; un seul → lui et moi
-export function focusView(pts, me) {
-  const ll = (pts || []).map((p) => [p.lat, p.lon]);
-  if (ll.length === 1 && me) ll.push([me.lat, me.lon]);
-  return ll;
-}
 // Lot lu : centre la carte sur ses points (et le garde comme centrage par défaut, « Les deux » compris)
 export function focusPoints(pts) {
   focus = pts && pts.length ? pts.map((p) => ({ lat: p.lat, lon: p.lon })) : null;
   fit();
 }
 
-// « Les deux » : moi et l'ensemble des points (point affiché, points du lot lu, points du suivi), sans doublon
-export function bothView(me, current, pts) {
-  const ll = [];
-  [me, current, ...(pts || [])].forEach((p) => {
-    if (p && !ll.some((q) => q[0] === p.lat && q[1] === p.lon)) ll.push([p.lat, p.lon]);
-  });
-  return ll;
-}
 function fitAll() {
   if (!map) return;
   const ll = bothView(state.me, state.current, (focus || []).concat(trackPts));

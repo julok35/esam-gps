@@ -2,8 +2,8 @@
    Le repère jaune se place à gauche / droite selon le cap, en haut / bas selon la hauteur du point (altitudes du terrain) ;
    il entre dans le viseur central quand le téléphone vise le point.
    Capteurs d'orientation du téléphone ; écoutés seulement quand le point et la position sont connus. */
-import { $, state } from './util.js';
-import { bearing, distM } from './parser.js';
+import { $, state } from '../core/util.js';
+import { bearing, distM } from '../core/parser.js';
 import { reliefNow } from './place.js';
 
 const R = Math.PI / 180,

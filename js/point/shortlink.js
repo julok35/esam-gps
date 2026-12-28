@@ -1,6 +1,6 @@
 /* Liens courts Google Maps (maps.app.goo.gl) : lus par le relais relais/worker.js, qui suit leurs redirections (une page
    web ne le peut pas). Le lien court est remplacé, dans le texte, par le lien complet ou la position renvoyés. */
-import { parse, mapsPlace } from './parser.js';
+import { parse, mapsPlace } from '../core/parser.js';
 
 // Adresse du relais une fois installé (README, « Relais des liens courts »), sans paramètre. Vide : pas de relais,
 // l'appli explique comment copier les coordonnées depuis Google Maps. Son origine doit figurer dans le connect-src
