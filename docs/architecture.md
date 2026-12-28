@@ -6,7 +6,7 @@ feuille de styles (`app.css`), un service worker (`sw.js`). L'index des modules,
 
 ## Rangement de js/
 
-- Un dossier par domaine : `core/` (socle), `photo/`, `point/`, `drone/`, `map/`, `track/`, `share/`. `js/app.js`, le
+- Un dossier par domaine : `core/` (socle), `photo/`, `point/`, `drone/`, `situer/`, `map/`, `track/`, `share/`. `js/app.js`, le
   point d'entrée, relie les écrans entre eux ; ce qui n'appartient qu'à un écran va dans le module de cet écran.
 - Un calcul ne touche pas à la page : il vit dans un module sans DOM, testé sous Node (`*-calc.js` quand l'écran du même
   nom existe : `track-calc.js` et `track.js`, `los-calc.js` et `los.js`...). Le module de l'écran ne garde que l'affichage,
@@ -65,11 +65,12 @@ Photo(s) ─► pipeline.js, la même chaîne pour une photo seule (auto.js l'af
 - Un résultat de `parse()` porte en plus `trust` ({ pct, level, why }, calculé par `auto.js` après une photo, par `app.js` pour un texte saisi), `ocr` (vient d'une photo), `verified` (vérifié à la main) et `byHand` (`'fix'` : corrigé aux molettes, `'confirm'` : confirmé). `trust.trusted()` décide de ce qui peut être transmis. La confirmation marque une copie de la lecture : la lecture d'origine reste douteuse, ce qui permet d'annuler la vérification.
 - Un point repris du suivi ou d'un repère (`app.usePoint`) passe par le même affichage qu'un point lu : `parse()` de ses coordonnées, `verified`, et `from` ({ lat, lon, t, key, mark }), qui dit d'où il vient. `from` disparaît dès que le texte est modifié ou qu'une photo est affichée.
 - `state` (`js/core/util.js`) est le seul état partagé : point affiché et position du téléphone. Après un changement, `updateMap()` met à jour la carte, le dénivelé et la boussole.
+- L'écran Situer ne passe pas par `parse()` ni par `state.current` : ses deux mesures, tapées au pavé (`js/situer/saisie.js`, règles dans `saisie-calc.js`), forment une fiche gardée sur le téléphone (clé `esam-gps-situer`, nettoyée par `readStore`). `announce()` (`js/situer/situer-calc.js`) y est la seule porte vers le résultat et la phrase radio, comme `trusted()` pour les points : sans son accord, `situer.js` n'affiche que ce qui manque.
 - Les bibliothèques de `vendor/` (Leaflet, qrcode, Tesseract ; MapLibre au premier passage en 3D) sont chargées en scripts classiques et utilisées comme variables globales (`L`, `qrcode`, `Tesseract`).
 
 ## Écrans
 
-Écrans (`js/core/nav.js`, `.pager` et `.scr` dans `app.css`) : `main` est une rangée de six sections `#scr-<nom>` d'une largeur d'écran chacune, que le navigateur fait défiler à crans (`scroll-snap`) ; le glissement du doigt est donc le sien, sans code. La page elle-même ne défile pas : bandeau en haut, écrans au milieu (chacun défile en hauteur pour lui), barre en bas. `nav.js` tient la barre à jour pendant le glissement, mène à un écran (`goScreen`, et tout élément `data-nav="<nom>"`), et calcule les pastilles d'après les tuiles affichées. Un `scrollIntoView` vers une tuile d'un autre écran y mène aussi. Ajouter un écran : une section, un onglet, son nom dans `SCREENS` (un test vérifie que les trois concordent). Les pictogrammes des boutons sont des symboles d'une planche en tête d'`index.html` (`<symbol id="i-nom">`), appelés par `<use href="#i-nom">` (`ico('nom')` dans les modules) ; un test refuse un symbole appelé qui n'existe pas.
+Écrans (`js/core/nav.js`, `.pager` et `.scr` dans `app.css`) : `main` est une rangée de sept sections `#scr-<nom>` d'une largeur d'écran chacune, que le navigateur fait défiler à crans (`scroll-snap`) ; le glissement du doigt est donc le sien, sans code. La page elle-même ne défile pas : bandeau en haut, écrans au milieu (chacun défile en hauteur pour lui), barre en bas. `nav.js` tient la barre à jour pendant le glissement, mène à un écran (`goScreen`, et tout élément `data-nav="<nom>"`), et calcule les pastilles d'après les tuiles affichées. Un `scrollIntoView` vers une tuile d'un autre écran y mène aussi. Ajouter un écran : une section, un onglet, son nom dans `SCREENS` (un test vérifie que les trois concordent). Les pictogrammes des boutons sont des symboles d'une planche en tête d'`index.html` (`<symbol id="i-nom">`), appelés par `<use href="#i-nom">` (`ico('nom')` dans les modules) ; un test refuse un symbole appelé qui n'existe pas.
 
 ## Styles
 

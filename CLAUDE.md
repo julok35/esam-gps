@@ -27,8 +27,9 @@ npm run e2e                             # tous les scénarios (3 à 4 min) : seu
 | Favori Pat'rouille, relais des liens courts                                      | `docs/favori.md`, `docs/relais.md`                                          |
 
 Dossiers de `js/` : `core/` socle (util, parser, geo, formats, trust, kinds, nav) · `photo/` lecture d'une photo ·
-`point/` tuile du point, correction, liens, historique · `drone/` Pilot 2 · `map/` carte, 3D, mesure, vue directe ·
-`track/` suivi · `share/` partage, favori. `js/app.js` relie les écrans.
+`point/` tuile du point, correction, liens, historique · `drone/` Pilot 2 · `situer/` animal par rapport au secouriste
+sur corde · `map/` carte, 3D, mesure, vue directe · `track/` suivi · `share/` partage, favori. `js/app.js` relie les
+écrans.
 
 ## Lire peu
 

@@ -22,6 +22,7 @@ import { initCompass } from './map/compass.js';
 import { initFavori } from './share/favori.js';
 import { initNav, goScreen } from './core/nav.js';
 import { initPilot, drawPilot, pilotCtx } from './drone/pilot.js';
+import { initSituer } from './situer/situer.js';
 import { confidence, trusted, carryDoubt } from './core/trust.js';
 import {
   initTrack,
@@ -419,6 +420,7 @@ initTrack(() => {
   pilotCtx(fromText());
   if (n) say(`${n} point${n > 1 ? 's' : ''} versé${n > 1 ? 's' : ''} au suivi`);
 });
+initSituer();
 initPlace();
 initCompass();
 initFavori();

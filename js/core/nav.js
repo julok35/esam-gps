@@ -1,11 +1,11 @@
-/* Écrans de l'appli : six écrans côte à côte (Point, Envoyer, Drone, Carte, Suivi, Aide), que l'on fait glisser
+/* Écrans de l'appli : sept écrans côte à côte (Point, Envoyer, Drone, Situer, Carte, Suivi, Aide), que l'on fait glisser
    du doigt ou que l'on choisit par la barre de pictogrammes du bas. Le glissement est celui du navigateur
    (défilement horizontal à crans, voir .pager dans app.css) : ce module ne fait que tenir la barre à jour, mener
    à un écran sur demande et dire, sur chaque pictogramme, ce qui attend dans son écran. */
 import { $ } from './util.js';
 
 // Écrans, dans l'ordre de la page ; chacun est la section #scr-<nom>, son onglet le bouton [data-nav="<nom>"]
-export const SCREENS = ['point', 'send', 'drone', 'map', 'track', 'help'];
+export const SCREENS = ['point', 'send', 'drone', 'situer', 'map', 'track', 'help'];
 
 /**
  * Écran affiché pour une position de défilement : le plus proche, borné aux écrans existants.

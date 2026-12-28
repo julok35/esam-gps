@@ -223,6 +223,15 @@ const settled = (page, name) =>
       t = document.querySelector('#tabs .tab[aria-current]');
     return Math.abs(r.left - p.left) < 1 && t && t.dataset.nav === n;
   }, name);
+// Écran Situer : touches du pavé (« > » : Suivant, « < » : Effacer), et une mesure entière, relue
+const pave = async (page, keys) => {
+    for (const k of keys) await page.click(`#sitPave [data-key="${{ '>': 'next', '<': 'back' }[k] || k}"]`);
+  },
+  mesure = async (page, who, keys) => {
+    await tap(page, `#sitPts [data-sit="measure"][data-v="${who}"]`);
+    await pave(page, keys);
+    await page.click('#sitOk');
+  };
 const pause = (page, ms) => page.waitForTimeout(ms || 400);
 // Fin de lecture d'une photo seule : un point, ou « Aucun point » (plus « Lecture en cours »)
 async function readOne(page, name, input) {
@@ -1343,7 +1352,7 @@ await scene(
           const r = e.getBoundingClientRect();
           return !e.hidden && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.top < innerHeight;
         });
-    // ouverture : écran Point, six pictogrammes nommés, aucune pastille
+    // ouverture : écran Point, sept pictogrammes nommés, aucune pastille
     let v = await view(page);
     assert.equal(v.scr, 'point');
     assert.deepEqual(v.badges, {});
@@ -1351,7 +1360,7 @@ await scene(
       await page.$$eval('#tabs .tab', (l) =>
         l.map((t) => `${t.textContent.trim()}:${t.querySelectorAll('svg use').length}`)
       ),
-      ['Point:1', 'Envoyer:1', 'Drone:1', 'Carte:1', 'Suivi:1', 'Aide:1']
+      ['Point:1', 'Envoyer:1', 'Drone:1', 'Situer:1', 'Carte:1', 'Suivi:1', 'Aide:1']
     );
     // sans point : Envoyer, Drone et Suivi disent ce qui manque, et leur bouton ramène à la lecture
     for (const [name, id] of [
@@ -1419,6 +1428,7 @@ await scene(
       'point',
       'send',
       'drone',
+      'situer',
       'map',
       'track'
     ]);
@@ -1496,39 +1506,190 @@ await scene(
   }
 );
 
+await scene('situer : deux mesures tapées au pavé, relues, puis la phrase radio ; rien avant', async (op) => {
+  const page = await op(),
+    said = () =>
+      page.evaluate(() => {
+        const out = document.getElementById('sitOut'),
+          t = (sel) => [...out.querySelectorAll(sel)].map((e) => e.textContent);
+        return {
+          big: t('.sit-big'),
+          phrase: t('.sit-say-t').join(''),
+          hold: t('.hold-t').join(''),
+          warn: t('.sit-warn').join(''),
+          text: document.getElementById('sitRes').hidden ? '' : out.textContent
+        };
+      }),
+    // porte fermée : ni phrase, ni ligne en gros, ni aucun chiffre dans la tuile du résultat
+    closed = async (what) => {
+      const v = await said();
+      assert.deepEqual([v.phrase, v.big], ['', []], what);
+      assert.doesNotMatch(v.text, /\d|Répète/, what);
+      return v;
+    },
+    field = () => page.$eval('#sitFields .on', (b) => `${b.dataset.field}:${b.textContent}`),
+    stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('esam-gps-situer'))),
+    PHRASE = 'Corde 1 de Drone. Chien plus bas, environ 15 mètres. À ta droite, environ 10 mètres. Répète.',
+    BIG = ['15 m plus bas', '10 m à droite'];
+  // degrés préremplis d'après le point affiché
+  await page.fill('#src', '45.18756, 5.73412');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'situer');
+  assert.match((await closed('fiche vide')).text, /position du secouriste/);
+  await page.$eval('#sitWho', (d) => (d.open = true));
+  await page.fill('#sitAnimal', 'Chien');
+
+  // secouriste : champ après champ, le point décimal se place seul, passage seul au champ suivant
+  await tap(page, '#sitPts [data-v="sec"]');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('input, textarea')), false, 'pas de clavier');
+  assert.match(await field(), /^alt:/);
+  await pave(page, '1354>');
+  assert.match(await field(), /^latM:/, 'degrés préremplis : les minutes d’abord');
+  // minutes de 60 ou plus : refusées sur le champ, sans avancer
+  await pave(page, '63243>');
+  assert.match(await field(), /^latM:63\.243/);
+  assert.match(await page.textContent('#sitMsg'), /59\.999/);
+  await pave(page, '<<<<<13243');
+  assert.match(await field(), /^lonM:/);
+  // le clavier physique agit aussi
+  await page.keyboard.type('37349');
+  assert.match(await field(), /^wall:/);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  assert.match(await field(), /^lonM:37\.34/, 'effacer dans un champ vide : retour au précédent');
+  await page.keyboard.type('8159');
+  await page.keyboard.press('Enter');
+  // relecture : les valeurs comme sur la radiocommande ; rien n'est entré dans la fiche avant l'accord
+  assert.deepEqual(await page.$$eval('#sitRead dd', (l) => l.map((d) => d.textContent)), [
+    '1354 m',
+    "N 45° 13.243'",
+    "E 5° 37.348'",
+    '159°'
+  ]);
+  assert.equal((await stored()).fiche.sec, null);
+  await shot(page, 'situer-relecture');
+  await page.click('#sitOk');
+  assert.equal((await stored()).fiche.sec.read, true);
+  assert.match((await closed('secouriste seul')).text, /position de l'animal/);
+
+  // animal : annulé, rien ne change ; puis mesuré ; rien avant la relecture
+  await tap(page, '#sitPts [data-v="ani"]');
+  await pave(page, '1339>13245');
+  await tap(page, '#sitForm [data-key="cancel"]');
+  assert.equal((await stored()).fiche.ani, null, 'annulé : la fiche telle qu’elle était');
+  await tap(page, '#sitPts [data-v="ani"]');
+  await pave(page, '1339>1324537339');
+  assert.equal(await page.$eval('#sitReview', (e) => e.hidden), false);
+  assert.ok(await page.$eval('#sitOk', (b) => b.disabled), 'un rebond du doigt ne valide pas la relecture');
+  await closed('animal pas encore relu');
+  await page.click('#sitOk');
+  let v = await said();
+  assert.deepEqual([v.big, v.phrase, v.warn], [BIG, PHRASE, '']);
+  await shot(page, 'situer-resultat');
+
+  // page rechargée : la même fiche
+  await page.clock.install();
+  await page.reload();
+  await page.waitForSelector('#ver:not(:empty)');
+  await goTab(page, 'situer');
+  v = await said();
+  assert.deepEqual([v.big, v.phrase], [BIG, PHRASE], 'fiche retrouvée');
+  // onze minutes plus tard, écran resté affiché : une alerte arrive seule, le résultat reste
+  await page.clock.fastForward(11 * 60000);
+  v = await said();
+  assert.match(v.warn, /11 minutes/);
+  assert.equal(v.phrase, PHRASE);
+
+  // un nom tapé n'est jamais du HTML
+  await page.$eval('#sitWho', (d) => (d.open = true));
+  await page.fill('#sitTo', '<img src=x>');
+  assert.match((await said()).phrase, /^<img src=x> de Drone\. /);
+  assert.equal(await page.$$eval('#sitOut img', (l) => l.length), 0);
+  await page.fill('#sitTo', 'Corde 1');
+
+  // distance et cap (les deux mesures sont effacées) : la question du drone, posée à chaque nouvelle mesure
+  await tap(page, '#sitList [data-v="polar"]');
+  await closed('variante changée');
+  await mesure(page, 'sec', '1354>34>159>');
+  await mesure(page, 'ani', '1339>28>179>');
+  assert.match((await closed('drone : pas de réponse')).hold, /drone a-t-il bougé/);
+  await shot(page, 'situer-drone');
+  await tap(page, '#sitOut [data-sit="moved"][data-v="0"]');
+  v = await said();
+  assert.deepEqual([v.big, v.phrase], [BIG, PHRASE]);
+  await mesure(page, 'sec', '1354>34>159>');
+  assert.match((await closed('nouvelle mesure')).hold, /drone a-t-il bougé/);
+  await tap(page, '#sitOut [data-sit="moved"][data-v="1"]');
+  assert.match((await closed('drone déplacé')).text, /refaire les deux mesures/i);
+  await mesure(page, 'sec', '1354>34>159>');
+  assert.match((await closed('une seule mesure refaite')).text, /position de l'animal/, 'l’autre est à refaire aussi');
+  await mesure(page, 'ani', '1339>28>179>');
+  await tap(page, '#sitOut [data-sit="moved"][data-v="0"]');
+  assert.equal((await said()).phrase, PHRASE);
+
+  // nouvelle intervention : tout est effacé, et le reste après rechargement
+  await tap(page, '#sitWho [data-sit="new"]');
+  await closed('nouvelle intervention');
+  const s = await stored();
+  assert.deepEqual([s.fiche.sec, s.fiche.ani, s.fiche.wall, s.names.animal], [null, null, null, null]);
+});
+
 await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 390 et 360 de large', async (op) => {
   const page = await op();
   await page.fill('#src', '45.18756, 5.73412');
   await page.dispatchEvent('#src', 'change');
-  await page.evaluate(() => document.querySelectorAll('details.tile:not([hidden])').forEach((d) => (d.open = true)));
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 800 });
-    await pause(page);
-    const bad = await page.evaluate(() => {
-      const shown = (e) => !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 2;
-      const small = [
-        ...document.querySelectorAll(
-          'main button, main a[href], main summary, main input:not(.sr-only), main textarea, nav button'
-        )
-      ]
-        .filter((e) => shown(e) && !e.closest('.leaflet-control-attribution') && e.type !== 'file')
-        .filter((e) => {
-          const r = e.getBoundingClientRect();
-          return Math.min(r.width, r.height) < 47.5;
-        })
-        .map((e) => `${e.id || e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`);
-      const tiny = [...document.querySelectorAll('body *')]
-        .filter((e) => shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()))
-        .filter((e) => !e.closest('svg') && parseFloat(getComputedStyle(e).fontSize) < 12.9)
-        .map((e) => `${e.className || e.tagName} ${getComputedStyle(e).fontSize}`);
-      // ni la page ni aucun de ses écrans ne défile de côté (seul le passage d'un écran à l'autre le fait)
-      const wide =
-        document.documentElement.scrollWidth > innerWidth ||
-        [...document.querySelectorAll('.scr')].some((s) => s.scrollWidth > s.clientWidth);
-      return { small, tiny, wide };
-    });
-    assert.deepEqual(bad, { small: [], tiny: [], wide: false }, `en ${width} de large`);
-  }
+  const openAll = () =>
+      page.evaluate(() => document.querySelectorAll('details.tile:not([hidden])').forEach((d) => (d.open = true))),
+    // écran Situer : mesures à faire, pavé ouvert, relecture, résultat
+    steps = {
+      'mesures à faire': () => {},
+      'pavé ouvert': async () => {
+        await goTab(page, 'situer');
+        await tap(page, '#sitPts [data-v="sec"]');
+        await pave(page, '1354>');
+      },
+      relecture: () => pave(page, '1324337348159>'),
+      résultat: async () => {
+        await page.click('#sitOk');
+        await mesure(page, 'ani', '1339>1324537339');
+      }
+    };
+  await openAll();
+  for (const [step, go] of Object.entries(steps))
+    for (const width of [390, 360]) {
+      if (width === 390) await go();
+      await openAll();
+      await page.setViewportSize({ width, height: 800 });
+      await pause(page);
+      const bad = await page.evaluate(() => {
+        const shown = (e) => !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 2;
+        const small = [
+          ...document.querySelectorAll(
+            'main button, main a[href], main summary, main input:not(.sr-only), main textarea, nav button'
+          )
+        ]
+          .filter((e) => shown(e) && !e.closest('.leaflet-control-attribution') && e.type !== 'file')
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return Math.min(r.width, r.height) < 47.5;
+          })
+          .map((e) => `${e.id || e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`);
+        const tiny = [...document.querySelectorAll('body *')]
+          .filter((e) => shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()))
+          .filter((e) => !e.closest('svg') && parseFloat(getComputedStyle(e).fontSize) < 12.9)
+          .map((e) => `${e.className || e.tagName} ${getComputedStyle(e).fontSize}`);
+        // ni la page ni aucun de ses écrans ne défile de côté (seul le passage d'un écran à l'autre le fait)
+        const wide =
+          document.documentElement.scrollWidth > innerWidth ||
+          [...document.querySelectorAll('.scr')].some((s) => s.scrollWidth > s.clientWidth);
+        // texte d'un onglet plus large que son onglet
+        const cut = [...document.querySelectorAll('#tabs .tab-t')]
+          .filter((t) => t.scrollWidth > t.parentElement.clientWidth)
+          .map((t) => t.textContent);
+        return { small, tiny, wide, cut };
+      });
+      assert.deepEqual(bad, { small: [], tiny: [], wide: false, cut: [] }, `${step}, en ${width} de large`);
+    }
 });
 
 // ---------- Bilan ----------

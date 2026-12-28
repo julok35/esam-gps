@@ -9,13 +9,13 @@ import { KINDS } from '../js/core/kinds.js';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('écran affiché : le plus proche de la position de défilement, jamais hors des écrans', () => {
-  assert.equal(screenAt(0, 390, 6), 0);
-  assert.equal(screenAt(390, 390, 6), 1);
-  assert.equal(screenAt(194, 390, 6), 0, 'moins de la moitié glissée : encore le premier');
-  assert.equal(screenAt(196, 390, 6), 1, 'plus de la moitié glissée : le suivant');
-  assert.equal(screenAt(5 * 390 + 40, 390, 6), 5, 'rebond en bout de course');
-  assert.equal(screenAt(-30, 390, 6), 0);
-  assert.equal(screenAt(800, 0, 6), 0, 'page pas encore mesurée');
+  assert.equal(screenAt(0, 390, 7), 0);
+  assert.equal(screenAt(390, 390, 7), 1);
+  assert.equal(screenAt(194, 390, 7), 0, 'moins de la moitié glissée : encore le premier');
+  assert.equal(screenAt(196, 390, 7), 1, 'plus de la moitié glissée : le suivant');
+  assert.equal(screenAt(6 * 390 + 40, 390, 7), 6, 'rebond en bout de course');
+  assert.equal(screenAt(-30, 390, 7), 0);
+  assert.equal(screenAt(800, 0, 7), 0, 'page pas encore mesurée');
 });
 
 test('pastilles : rien sans point, point prêt, point à vérifier, points du suivi', () => {

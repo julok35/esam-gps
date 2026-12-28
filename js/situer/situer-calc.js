@@ -12,12 +12,12 @@ export const LIMITS = {
   level: 2, // m : en dessous, l'écart ne se chiffre pas (« à ta hauteur », « dans ton axe »)
   step5: 100, // m : au mètre en dessous, à 5 m près à partir de là
   far: 300, // m : au-delà entre les deux points, à confirmer
-  old: 600000 // ms (10 minutes) : au-delà, alerte sur l'âge de la mesure
+  old: 600000, // ms (10 minutes) : au-delà, alerte sur l'âge de la mesure
+  range: 1200, // m : portée du télémètre
+  altMin: 1, // m : altitudes admises ; 0 est une altitude inconnue, jamais une mesure
+  altMax: 4999
 };
-const RANGE = 1200, // m : portée du télémètre
-  ALT_MIN = 1, // m : altitudes admises ; 0 est une altitude inconnue, jamais une mesure
-  ALT_MAX = 4999,
-  RAD = Math.PI / 180,
+const RAD = Math.PI / 180,
   LEVELS = ['stop', 'ask', 'warn'], // du plus grave au moins grave
   DU = { sec: 'du secouriste', ani: "de l'animal" },
   CARDINALS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
@@ -91,18 +91,18 @@ export function checks(fiche, now) {
       missing = true;
       const what = polar ? 'la distance à plat et le cap' : 'la latitude et la longitude';
       add('missing', 'stop', `Il manque la position ${du} : saisir ${what}.`, who);
-    } else if (polar ? p.dist <= 0 || p.dist > RANGE || p.cap < 0 || p.cap > 360 : badLatLon(p)) {
+    } else if (polar ? p.dist <= 0 || p.dist > LIMITS.range || p.cap < 0 || p.cap > 360 : badLatLon(p)) {
       const text = polar
-        ? `Distance ou cap ${du} impossible : le télémètre porte à ${RANGE} m, le cap va de 0 à 360°.`
+        ? `Distance ou cap ${du} impossible : le télémètre porte à ${LIMITS.range} m, le cap va de 0 à 360°.`
         : `Latitude ou longitude ${du} impossible : vérifier la saisie.`;
       add('range', 'stop', text, who);
     }
     if (!p) continue;
-    if (!num(p.alt) || p.alt < ALT_MIN || p.alt > ALT_MAX)
+    if (!num(p.alt) || p.alt < LIMITS.altMin || p.alt > LIMITS.altMax)
       add(
         'alt',
         'stop',
-        `Altitude ${du} absente ou impossible : saisir celle lue sur la vidéo, entre ${ALT_MIN} et ${ALT_MAX} m.`,
+        `Altitude ${du} absente ou impossible : saisir celle lue sur la vidéo, entre ${LIMITS.altMin} et ${LIMITS.altMax} m.`,
         who
       );
     if (p.read !== true) add('read', 'ask', `Relire les valeurs ${du}, puis confirmer.`, who);
