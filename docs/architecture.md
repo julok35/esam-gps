@@ -13,7 +13,7 @@ feuille de styles (`app.css`), un service worker (`sw.js`). L'index des modules,
   les réglages et l'enregistrement sur le téléphone.
 - Un module importe vers le socle, jamais l'inverse : `core/` n'importe aucun autre dossier ; un module `*-calc.js`
   n'importe pas son écran.
-- Au-delà de 600 lignes, un module est à découper avant d'y ajouter une fonction (l'index le signale « gros »).
+- Aucun module ne dépasse 600 lignes : au-delà, il est à découper par rôle avant d'y ajouter une fonction (`test/structure.test.js` le refuse).
 
 ## Hors de js/
 

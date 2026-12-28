@@ -50,9 +50,9 @@ Dossiers de `js/` : `core/` socle (util, parser, geo, formats, trust, kinds, nav
    `V` dans `sw.js` et `VERSION` dans `js/core/util.js`, à la même valeur. Fichier ajouté, retiré ou déplacé : liste
    `SHELL` de `sw.js`. Les tests le vérifient.
 3. **Rangement.** Un calcul va dans un module sans DOM (`*-calc.js` à côté de l'écran du même nom), avec son test dans
-   `test/`. `core/` n'importe aucun autre dossier. Pas de nouvelle fonction dans un module de plus de 600 lignes : le
-   découper d'abord. Un nouveau module commence par un commentaire `/* Rôle. */` (repris par l'index), puis
-   `npm run index`.
+   `test/`. `core/` n'importe aucun autre dossier. Aucun module de plus de 600 lignes : le découper
+   par rôle avant d'y ajouter, sans changer le comportement (un test le refuse sinon). Un nouveau module commence par
+   un commentaire `/* Rôle. */` (repris par l'index), puis `npm run index`.
 4. **Photo seule et lot : les mêmes fonctions** à chaque étape (`js/photo/CLAUDE.md`).
 5. **Texte venu de l'extérieur** (lecture, GPX, lien, réponse d'un service) : `esc()` avant d'entrer dans du HTML. Ni
    script ni style en ligne (Content-Security-Policy d'`index.html`) ; un nouveau service appelé s'ajoute à `connect-src`.

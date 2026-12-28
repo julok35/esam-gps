@@ -35,6 +35,14 @@ test('chaque module a un en-tête qui dit son rôle (repris par l’index, js/CL
   for (const f of files) assert.match(readFileSync(new URL(f, root), 'utf8'), /^\/\* \S/, f);
 });
 
+test('aucun module ne dépasse 600 lignes : le découper par rôle avant d’y ajouter (CLAUDE.md, règle 3)', () => {
+  // même seuil et même compte que l'index (BIG dans outils/index.js)
+  for (const f of files) {
+    const n = readFileSync(new URL(f, root), 'utf8').split('\n').length;
+    assert.ok(n <= 600, `${f} : ${n} lignes`);
+  }
+});
+
 test('aucun import relatif ne mène hors de js/ ni vers un fichier absent', () => {
   for (const f of files) for (const i of imports(f)) assert.ok(files.includes(i), `${f} importe ${i}`);
 });
