@@ -14,6 +14,7 @@ const DOMAINS = {
   point:
     'écran Point, hors photo : tuile du point affiché, AirOps et itinéraire, correction aux molettes, liens Google Maps, historique',
   drone: 'écran Drone',
+  situer: "écran Situer : l'animal par rapport au secouriste sur corde (dénivelé, gauche ou droite), phrase radio",
   map: 'écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole',
   track: 'écran Suivi',
   share: "écrans Envoyer et Aide : partage, QR code, favori Pat'rouille"

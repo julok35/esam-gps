@@ -111,6 +111,12 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : pilotDM, drawPilot, pilotCtx, initPilot.
   Tests : pilot.test.js.
 
+## situer/ (écran Situer : l'animal par rapport au secouriste sur corde (dénivelé, gauche ou droite), phrase radio)
+
+- `situer/situer-calc.js` : Écran Situer, partie calcul (sans DOM, testée sous Node) : l'animal par rapport au secouriste sur corde, contrôles, phrase radio.
+  Exporte : LIMITS, wallCap, delta, locate, checks, announce, roundM, cardinal, headline, phrase.
+  Tests : situer.test.js.
+
 ## map/ (écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole)
 
 - `map/compass.js` : Boussole vers le point, dans le bandeau sous l'en-tête : on pointe le téléphone vers l'animal comme pour la photographier.
