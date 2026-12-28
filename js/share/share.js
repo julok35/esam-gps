@@ -1,6 +1,6 @@
 /* Partage du point : message, partage natif, WhatsApp, QR code, et ce qui a été transmis. */
 import { $, f6, copy, state } from '../core/util.js';
-import { toDMM } from '../core/parser.js';
+import { toDMM } from '../core/formats.js';
 import { placeText } from '../map/place.js';
 import { toGPX } from '../track/track-calc.js';
 import { ignUrl } from '../core/go.js';

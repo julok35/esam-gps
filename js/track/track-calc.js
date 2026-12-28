@@ -1,6 +1,6 @@
 /* Suivi de plusieurs points, partie calcul (sans DOM, testée sous Node) : étapes entre deux signalements, bilan, message,
    lien de reprise (#s=...), fichier GPX, fusion de deux suivis. La tuile et l'enregistrement sont dans track.js. */
-import { distM, bearing } from '../core/parser.js';
+import { distM, bearing } from '../core/geo.js';
 import { fmtDist, fmtWhen, CARD, f6 } from '../core/util.js';
 import { fmtAlt, fmtDelta } from '../map/place.js';
 import { cleanKind, kindName, kindFrom, isAnimal } from '../core/kinds.js';

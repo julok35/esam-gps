@@ -13,6 +13,15 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 
 ## core/ (socle commun à tous les écrans : outils, coordonnées, confiance, types de points, écrans)
 
+- `core/formats.js` : Formats de coordonnées (sans DOM, testés sous Node) : degrés décimaux vers DMM (degrés, minutes), DMS (degrés, minutes, secondes) et UTM, et UTM vers…
+  Exporte : utmToLatLon, toDMM, toDMS, toUTM.
+  Tests : parser.test.js.
+- `core/geo.js` : Géométrie sur le globe (sans DOM, testée sous Node) : distance et cap entre deux points, zone d'intervention (Alpes, France métropolitaine).
+  Exporte : ALPES, FRANCE, inBox, inRegion, distM, bearing.
+  Tests : map.test.js, parser.test.js.
+- `core/gmaps.js` : Liens Google Maps dans un texte (sans DOM, testés sous Node) : position du repère d'un lien complet, liens courts sans position, lieu désigné par son…
+  Exporte : mapsPin, shortLinks, mapsPlace, mapsLinks.
+  Tests : geocode.test.js, shortlink.test.js.
 - `core/go.js` : Aller sur place : contrôle du point, liens AirOps, itinéraire Google Maps, Cartes IGN et autre appli GPS (sans DOM, testé sous Node).
   Exporte : FR, checkPoint, ddText, airopsUrl, routeUrl, ignUrl, geoUrl.
   Tests : go.test.js.
@@ -22,8 +31,8 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `core/nav.js` : Écrans de l'appli : six écrans côte à côte (Point, Envoyer, Drone, Carte, Suivi, Aide), que l'on fait glisser du doigt ou que l'on choisit par la…
   Exporte : SCREENS, screenAt, badges, screen, goScreen, initNav.
   Tests : nav.test.js.
-- `core/parser.js` (gros : à lire par morceaux) : Moteur de détection et de conversion de coordonnées dans un texte bruité (lecture OCR, copier-coller, saisie).
-  Exporte : inRegion, normalize, mapsPin, shortLinks, mapsPlace, parse, distM, bearing, toDMM, toDMS, toUTM.
+- `core/parser.js` : Moteur de détection de coordonnées dans un texte bruité (lecture OCR, copier-coller, saisie).
+  Exporte : normalize, parse.
   Tests : parser.test.js.
 - `core/trust.js` : Confiance dans un point et règle de transmission (sans DOM, testé sous Node).
   Exporte : confidence, trusted, carryDoubt.

@@ -1,7 +1,7 @@
 /* Point affiché, partie calcul (sans DOM, testée sous Node) : lecture dans le format de sa source, ce qui ferme AirOps
    et Itinéraire, ce qu'une lecture a d'inhabituel, autres formats, vérification annulable. */
 import { f6 } from '../core/util.js';
-import { toDMM, toDMS, toUTM } from '../core/parser.js';
+import { toDMM, toDMS, toUTM } from '../core/formats.js';
 import { checkPoint } from '../core/go.js';
 import { trusted } from '../core/trust.js';
 

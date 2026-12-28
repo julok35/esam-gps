@@ -3,7 +3,7 @@
    À part : carte en grand (map-full.js), étiquettes (map-tags.js), dessin des repères (map-pins.js), couches de la
    mesure et de la vue directe (map-overlays.js), calculs (map-calc.js). */
 import { $, f6, fmtDist, CARD, state } from '../core/util.js';
-import { distM, bearing } from '../core/parser.js';
+import { distM, bearing } from '../core/geo.js';
 import { updateRelief } from './place.js';
 import { updateCompass } from './compass.js';
 import { isAnimal } from '../core/kinds.js';

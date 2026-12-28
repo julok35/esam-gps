@@ -1,6 +1,8 @@
 /* Correction de la lecture à la main : chaque chiffre devient une molette, comme un cadenas à code. */
 import { $, esc, f6 } from '../core/util.js';
-import { parse, toDMM, toDMS, toUTM, distM } from '../core/parser.js';
+import { parse } from '../core/parser.js';
+import { distM } from '../core/geo.js';
+import { toDMM, toDMS, toUTM } from '../core/formats.js';
 import { readZone } from '../photo/prep.js';
 
 const STEP = 40; // hauteur d'un chiffre sur la molette (px), voir .wh dans app.css

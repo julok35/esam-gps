@@ -1,7 +1,7 @@
 /* Repères posés à la main sur la carte (piste, parking, point d'écoute...) et mesure entre deux points, l'écran :
    repères gardés sur le téléphone, choix des deux points, tableau et profil. Les calculs sont dans measure-calc.js,
    les altitudes dans place.js. */
-import { distM } from '../core/parser.js';
+import { distM } from '../core/geo.js';
 import { $, esc, f6, fmtDist, copy, state } from '../core/util.js';
 import { altitudes, fmtDelta } from './place.js';
 import { profileSvg } from './profile.js';

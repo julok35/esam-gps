@@ -1,7 +1,8 @@
 /* Lien Google Maps sans coordonnées : lien court (maps.app.goo.gl) lu par le relais, lieu désigné par son nom dont
    l'adresse est cherchée. Ce module garde l'état des deux recherches et rend ce que la tuile du point en dit. */
 import { $, esc } from '../core/util.js';
-import { parse, shortLinks } from '../core/parser.js';
+import { parse } from '../core/parser.js';
+import { shortLinks } from '../core/gmaps.js';
 import { RELAY, expandShort } from './shortlink.js';
 import { geocode, addressNote } from './geocode.js';
 

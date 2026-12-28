@@ -2,7 +2,8 @@
    coordonnées sur toute la photo, lectures successives du cadre, vote entre lectures. La photo affichée, son cadre et
    son redressement sont dans ocr.js ; l'enchaînement des étapes dans pipeline.js. */
 import { $, flash } from '../core/util.js';
-import { parse, inRegion, distM } from '../core/parser.js';
+import { parse } from '../core/parser.js';
+import { inRegion, distM } from '../core/geo.js';
 import { toGray, flatten, screenBox } from './enhance.js';
 import { coordZone } from './zone.js';
 import { grayOf } from './image.js';

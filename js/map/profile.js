@@ -1,6 +1,6 @@
 /* Relief du suivi (sans DOM, testé sous Node) : échantillons le long du parcours en ligne droite entre les points,
    dénivelés entre points, profil du terrain dessiné en SVG. */
-import { distM } from '../core/parser.js';
+import { distM } from '../core/geo.js';
 
 /**
  * Échantillons le long du parcours : chaque point du suivi (k = son index), plus des points intermédiaires répartis

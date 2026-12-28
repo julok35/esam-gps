@@ -1,7 +1,7 @@
 /* Repères de la carte, leur dessin : pastille, étiquette, bulle et nom d'un point du suivi ou d'un repère posé à la
    main, les mêmes à plat et en 3D. Les couches sont posées par map.js et map-overlays.js. */
 import { f6, esc, fmtDist, fmtWhen } from '../core/util.js';
-import { distM } from '../core/parser.js';
+import { distM } from '../core/geo.js';
 import { knownAlt, fmtAlt } from './place.js';
 import { kindName, kindPin, kindCls, useButtons } from '../core/kinds.js';
 import { pinLabel } from './map-calc.js';

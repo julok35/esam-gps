@@ -16,7 +16,7 @@ import {
   isDup,
   placePoint
 } from '../js/track/track-calc.js';
-import { distM } from '../js/core/parser.js';
+import { distM } from '../js/core/geo.js';
 
 const H = 3600000;
 // chien perdu : collier le matin, nouveau signalement le soir 1,5 km plus au nord-est, puis le lendemain

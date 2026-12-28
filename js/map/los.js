@@ -1,7 +1,7 @@
 /* Vue directe du drone, l'écran : depuis un point de décollage, le relief coupe-t-il la liaison radio avec la zone de
    recherche ? Altitudes de l'IGN (les mêmes tuiles que la carte en 3D, donc gardées hors ligne), dessin sur la carte,
    réglages et constat. Les calculs (terrain nu seulement) sont dans los-calc.js. */
-import { distM, bearing } from '../core/parser.js';
+import { distM, bearing } from '../core/geo.js';
 import { $, esc, fmtDist, CARD, state } from '../core/util.js';
 import { fmtAlt, fmtDelta } from './place.js';
 import { in3d } from './map3d.js';

@@ -1,6 +1,6 @@
 /* Vue directe du drone, partie calcul (sans DOM, testée sous Node) : grille d'altitudes, ligne de vue et marge de Fresnel
    à 2,4 GHz, zone de recherche, verdict, obstacles, coupe du terrain et leurs phrases. L'écran est dans los.js. */
-import { bearing } from '../core/parser.js';
+import { bearing } from '../core/geo.js';
 import { fmtDist } from '../core/util.js';
 import { fmtAlt } from './place.js';
 

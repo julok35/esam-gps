@@ -1,6 +1,6 @@
 /* Mesure entre deux points, partie calcul (sans DOM, testée sous Node) : tronçons de la ligne, distance dans la pente,
    dénivelé, passages raides, temps à pied, lettres des repères, texte de la mesure. L'écran est dans measure.js. */
-import { distM, bearing } from '../core/parser.js';
+import { distM, bearing } from '../core/geo.js';
 import { fmtDist, CARD } from '../core/util.js';
 import { fmtAlt, fmtDelta } from './place.js';
 import { samplePath, climbs } from './profile.js';

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupPins, pinLabel, focusView, bothView, lidarUrl, placeTags } from '../js/map/map-calc.js';
 import { demUrl, fillVoids, terrarium, blend, ring, strip } from '../js/map/map3d-calc.js';
-import { distM } from '../js/core/parser.js';
+import { distM } from '../js/core/geo.js';
 
 test('pastilles proches à l’écran regroupées, éloignées séparées', () => {
   const g = groupPins(

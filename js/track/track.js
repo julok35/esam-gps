@@ -1,7 +1,7 @@
 /* Suivi de plusieurs points, la tuile : un animal perdu signalé le matin, puis à nouveau le soir. Nom de l'animal, liste
    des points, relief, partage, reprise d'un suivi enregistré ; les calculs (étapes, bilan, message, lien, GPX) sont dans
    track-calc.js. */
-import { distM, bearing } from '../core/parser.js';
+import { distM, bearing } from '../core/geo.js';
 import { fmtDist, fmtWhen, f6, $, esc, copy, openTile } from '../core/util.js';
 import { setTrack, fitTrack, probe } from '../map/map.js';
 import { shareText, shareFile, gpxSaid } from '../share/share.js';

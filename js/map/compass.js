@@ -3,7 +3,7 @@
    il entre dans le viseur central quand le téléphone vise le point.
    Capteurs d'orientation du téléphone ; écoutés seulement quand le point et la position sont connus. */
 import { $, state } from '../core/util.js';
-import { bearing, distM } from '../core/parser.js';
+import { bearing, distM } from '../core/geo.js';
 import { reliefNow } from './place.js';
 
 const R = Math.PI / 180,
