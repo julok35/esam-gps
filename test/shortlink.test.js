@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../relais/worker.js';
-import { RELAY, relayText } from '../js/shortlink.js';
-import { parse, shortLinks, distM } from '../js/parser.js';
+import { RELAY, relayText } from '../js/point/shortlink.js';
+import { parse } from '../js/core/parser.js';
+import { distM } from '../js/core/geo.js';
+import { shortLinks } from '../js/core/gmaps.js';
 
 const APP = 'https://julok35.github.io';
 const SHORT = 'https://maps.app.goo.gl/9CbwJ6hP7Qx3abcd8';

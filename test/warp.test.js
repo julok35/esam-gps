@@ -1,9 +1,9 @@
-// Tests de la perspective (js/warp.js) : `npm test`.
+// Tests de la perspective (js/photo/warp.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { homography, invert, apply, warp, findQuad, rectFor, grow, tiltOf, area } from '../js/warp.js';
+import { homography, invert, apply, warp, findQuad, rectFor, grow, tiltOf, area } from '../js/photo/warp.js';
 
 // « écran » clair sur fond sombre avec des lignes de texte, puis la même scène vue en perspective (photo)
 const W = 400,

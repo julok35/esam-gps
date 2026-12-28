@@ -1,7 +1,7 @@
-// Tests de la date de prise de vue EXIF (js/exif.js) : `npm test`.
+// Tests de la date de prise de vue EXIF (js/photo/exif.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exifDate, parseDate } from '../js/exif.js';
+import { exifDate, parseDate } from '../js/photo/exif.js';
 
 // JPEG minimal : SOI, APP1 Exif (TIFF petit-boutiste, IFD0 avec DateTime et pointeur Exif, sous-IFD avec DateTimeOriginal), SOS
 function jpeg(orig, mod, bigEndian) {

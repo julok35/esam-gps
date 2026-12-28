@@ -1,8 +1,9 @@
 // Lieu désigné par son nom dans un lien Google Maps : lecture du lien et recherche de son adresse (service simulé).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressQuery, pickAddress, geocode, addressNote } from '../js/geocode.js';
-import { parse, mapsPlace } from '../js/parser.js';
+import { addressQuery, pickAddress, geocode, addressNote } from '../js/point/geocode.js';
+import { parse } from '../js/core/parser.js';
+import { mapsPlace } from '../js/core/gmaps.js';
 
 // Cas réel du 14/12/2026 : lien suivi par le relais, puis le même lieu une fois la page chargée dans un navigateur
 const NAMED =

@@ -1,4 +1,4 @@
-// Tests de l'amélioration d'image (js/enhance.js) : `npm test`.
+// Tests de l'amélioration d'image (js/photo/enhance.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
@@ -14,7 +14,7 @@ import {
   flatten,
   otsu,
   screenBox
-} from '../js/enhance.js';
+} from '../js/photo/enhance.js';
 
 const garmin = () => ({
   g: new Uint8Array(gunzipSync(readFileSync(new URL('./garmin-ecran-560x525.gray.gz', import.meta.url)))),

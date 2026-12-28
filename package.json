@@ -8,12 +8,15 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --test-reporter=./outils/rapport-tests.js",
+    "test:detail": "node --test",
     "e2e": "node e2e/parcours.js && node e2e/favori.js",
+    "e2e:parcours": "node e2e/parcours.js",
+    "index": "node outils/index.js",
     "favori": "node favori/build.js",
     "lint": "eslint .",
-    "format": "prettier --write \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" eslint.config.js",
-    "format:check": "prettier --check \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" eslint.config.js",
+    "format": "prettier --write \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" \"outils/**/*.js\" eslint.config.js",
+    "format:check": "prettier --check \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" \"outils/**/*.js\" eslint.config.js",
     "check": "npm run lint && npm run format:check && npm test"
   },
   "devDependencies": {

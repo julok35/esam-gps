@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./vendor/**/*)",
+      "Read(./package-lock.json)",
+      "Read(./js/share/favori-code.js)",
+      "Read(./test/*.gz)"
+    ]
+  }
+}

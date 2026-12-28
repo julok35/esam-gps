@@ -1,8 +1,8 @@
-// Tests de la zone des coordonnées dans une lecture pleine image (js/zone.js) : `npm test`.
+// Tests de la zone des coordonnées dans une lecture pleine image (js/photo/zone.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse } from '../js/parser.js';
-import { coordZone, wordsConf } from '../js/zone.js';
+import { parse } from '../js/core/parser.js';
+import { coordZone, wordsConf } from '../js/photo/zone.js';
 
 // lignes à la façon de Tesseract, d'après l'écran Garmin de test (mots avec boîte et confiance)
 function line(y, words) {

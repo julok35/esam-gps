@@ -1,7 +1,7 @@
-// Tests de la mesure d'inclinaison du texte (js/skew.js) : `npm test`.
+// Tests de la mesure d'inclinaison du texte (js/photo/skew.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skewAngle } from '../js/skew.js';
+import { skewAngle } from '../js/photo/skew.js';
 
 // Image d'essai : deux lignes de « caractères » (traits sombres sur fond clair) inclinées de deg degrés, comme un écran
 // de GPS photographié de travers. Graine fixe : même image à chaque essai.

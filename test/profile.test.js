@@ -1,7 +1,7 @@
-// Tests du relief du suivi (js/profile.js) : `npm test`.
+// Tests du relief du suivi (js/map/profile.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { samplePath, pointAlts, climbs, slope, profileSvg } from '../js/profile.js';
+import { samplePath, pointAlts, climbs, slope, profileSvg } from '../js/map/profile.js';
 
 const pts = [
   { lat: 45.1007, lon: 5.902133 },

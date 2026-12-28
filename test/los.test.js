@@ -20,7 +20,7 @@ import {
   HID,
   FAR,
   UNK
-} from '../js/los.js';
+} from '../js/map/los-calc.js';
 
 const C = { lat: 45.22129, lon: 5.623978 },
   M = (40075016.68 / (2 ** 15 * 128)) * Math.cos((C.lat * Math.PI) / 180), // mètres par pas de grille

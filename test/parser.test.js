@@ -2,7 +2,9 @@
 // Chaque piège de lecture rencontré sur le terrain doit finir ici comme cas de non-régression.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, normalize, inRegion, toDMM, toDMS, toUTM, distM, bearing } from '../js/parser.js';
+import { parse, normalize } from '../js/core/parser.js';
+import { inRegion, distM, bearing } from '../js/core/geo.js';
+import { toDMM, toDMS, toUTM } from '../js/core/formats.js';
 
 // Point de référence : 45.271283, 5.934200 (N 45°16.277' E 005°56.052')
 const REF = { lat: 45.271283, lon: 5.9342 };

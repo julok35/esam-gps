@@ -1,11 +1,11 @@
-/* Fabrique js/favori-code.js, la version réduite de favori/patrouille.js : `npm run favori`, après toute modification
+/* Fabrique js/share/favori-code.js, la version réduite de favori/patrouille.js : `npm run favori`, après toute modification
    de la source. test/favori.test.js refuse une version réduite qui ne correspond plus à la source. */
 import { minify } from 'terser';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SRC = new URL('patrouille.js', import.meta.url),
-  OUT = new URL('../js/favori-code.js', import.meta.url);
+  OUT = new URL('../js/share/favori-code.js', import.meta.url);
 
 // Guillemets simples partout : dans l'adresse du favori, un guillemet double coûte trois caractères (%22)
 export async function reduce() {
@@ -25,5 +25,5 @@ export const CODE = ${JSON.stringify(await reduce())};
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await writeFile(OUT, await moduleText());
-  console.log(`js/favori-code.js : ${(await reduce()).length} caractères`);
+  console.log(`js/share/favori-code.js : ${(await reduce()).length} caractères`);
 }
