@@ -10,6 +10,8 @@ import {
   obstacles,
   section,
   saysCut,
+  saysLine,
+  openSide,
   cutSvg,
   survey,
   verdict,
@@ -222,4 +224,34 @@ test('coupe : hauteur conseillée quand elle reste raisonnable', () => {
       20
     );
   assert.match(saysCut(u, 20)[1], new RegExp(`^Vue directe à partir de ${Math.ceil(u.need / 5) * 5}\\sm du sol`));
+});
+
+test('ligne droite entre deux points : dite en une phrase, vue depuis le côté le plus bas', () => {
+  const a = off(0, 1000),
+    line = (f, h) => saysLine('Moi', 'A', section(land(a, 300, f), a, C, h), h),
+    ridge = (x, y) => (Math.abs(y - 600) < 15 ? 1060 : 1000);
+  assert.match(
+    line(() => 1000, 50),
+    /^De Moi à A, drone à 50\sm du sol : ligne dégagée \(relief seul\)\.$/
+  );
+  assert.match(line(ridge, 20), /ligne coupée par le relief à (39|40|41)\d\sm \(relief seul\)/);
+  // ligne vers le nord ; terrain qui descend vers l'est : regard depuis l'est, donc vers l'ouest ; et l'inverse
+  assert.ok(
+    Math.abs(
+      openSide(
+        land(a, 600, (x) => 1000 - x / 2),
+        a,
+        C
+      ) - 270
+    ) < 1
+  );
+  assert.ok(
+    Math.abs(
+      openSide(
+        land(a, 600, (x) => 1000 + x / 2),
+        a,
+        C
+      ) - 90
+    ) < 1
+  );
 });

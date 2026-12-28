@@ -167,13 +167,14 @@ function drawMarks() {
 // ---------- Mesure ----------
 // Points mesurables ; k : clé gardée quand la liste change
 let track = [],
-  deco = { placed() {}, changed() {}, touched() {} };
+  deco = { placed() {}, changed() {}, touched() {}, measured() {} };
 /**
  * Ce que les points annoncent à js/los.js : placed(clé) décollage posé, changed() points changés, touched({ lat, lon })
- * carte touchée sans rien poser.
+ * carte touchée sans rien poser, measured([a, b] ou null, dit) points mesurés changés, ou vue 3D ouverte (dit : vrai).
  */
 export function hookTakeoff(h) {
   deco = h;
+  deco.measured(last && [last.a, last.b]);
 }
 export function points() {
   const out = [];
@@ -223,6 +224,7 @@ function refresh() {
     $('measOut').innerHTML = ps.length > 1 ? '<p class="hint flush">Choisissez deux points différents.</p>' : '';
     $('measCopy').hidden = true;
     setMeasure(null);
+    deco.measured(null);
     return;
   }
   // le GPS du téléphone bouge sans cesse : mesure refaite tous les 10 m seulement
@@ -233,6 +235,7 @@ function refresh() {
   last = mine;
   show();
   setMeasure([a, b]);
+  deco.measured([a, b]);
   if (!mine.wait) {
     tell();
     return;
@@ -299,7 +302,7 @@ function touchProfile(e) {
 export function initMeasure() {
   load();
   hookMap({
-    // carte touchée après le bouton « + » : repère posé, mesuré jusqu'au point affiché (ou à l'autre point choisi)
+    // carte touchée après « Poser un repère » : repère posé, mesuré jusqu'au point affiché (ou à l'autre point choisi)
     placed(p) {
       const id = nextLetter(marks);
       if (!id) {
@@ -316,7 +319,8 @@ export function initMeasure() {
       refresh();
     },
     touched: (p) => deco.touched(p),
-    // bouton drone : un seul décollage, déplacé s'il est déjà posé ; js/los.js vérifie la vue directe
+    open3d: () => deco.measured(last && [last.a, last.b], true),
+    // « Décollage drone » : un seul décollage, déplacé s'il est déjà posé ; js/los.js vérifie la vue directe
     takeoff(p) {
       let m = marks.find((x) => x.name === DECO);
       if (!m) {

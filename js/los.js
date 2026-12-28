@@ -4,9 +4,9 @@
 import { distM, bearing } from './parser.js';
 import { $, esc, fmtDist, CARD, state } from './util.js';
 import { fmtAlt, fmtDelta } from './place.js';
-import { demUrl } from './map3d.js';
+import { demUrl, in3d } from './map3d.js';
 import { hookTakeoff, points } from './measure.js';
-import { mapSay, setZone, setBlock, lookAt } from './map.js';
+import { mapSay, setZone, setBlock, setSight, offerSight, lookAt } from './map.js';
 
 // ---------- Calculs ----------
 const Z = 15, // tuiles d'altitude : 128 points par côté, soit un point tous les 7 m environ en France
@@ -281,6 +281,26 @@ export function saysCut(u, h) {
       : `Vue directe à partir de ${up}\u00a0m du sol.`
   ];
 }
+/** Cap du regard pour voir de côté la ligne de a à b : depuis le côté où le terrain g est le plus bas, donc dégagé. */
+export function openSide(g, a, b) {
+  const p = toGrid(a),
+    q = toGrid(b),
+    dx = q.x - p.x,
+    dy = q.y - p.y,
+    low = (s) => {
+      const z = [0.25, 0.5].map((k) => ground(g, p.x + dx / 2 - dy * k * s, p.y + dy / 2 + dx * k * s));
+      return Math.max(...z.map((v) => (isNaN(v) ? Infinity : v)));
+    }; // s = 1 : à droite de la ligne, vue de a
+  return (bearing(a, b) + (low(1) <= low(-1) ? 270 : 90)) % 360;
+}
+/** La ligne droite de a à b, en une phrase courte, d'après sa coupe u (section), drone à h m du sol. */
+export function saysLine(a, b, u, h) {
+  return `De ${a} à ${b}, drone à ${h}\u00a0m du sol : ${
+    u.hid
+      ? `${u.by.over >= 1 ? 'ligne coupée par le relief' : 'ligne trop près du relief'} à ${fmtDist(u.by.d)}`
+      : 'ligne dégagée'
+  } (relief seul).`.replace(/(\d) (?=k?m\b)/g, '$1\u00a0');
+}
 /** Dessin de la coupe : terrain, ligne de vue (rouge une fois coupée), obstacle, drone. Hauteurs exagérées. */
 export function cutSvg(u) {
   const W = 600,
@@ -405,6 +425,70 @@ let on = false, // vérification demandée : elle suit alors les changements de 
   turn = 0;
 const val = (id) => Number($(id).value);
 
+// Ligne de vue en l'air, pour la 3D (voir sight3d), d'après la coupe u de a à b, drone à h m du sol
+const air = (a, b, u, h, g) => ({
+  side: openSide(g, a, b),
+  a: { lat: a.lat, lon: a.lon, z: u.z0 },
+  b: { lat: b.lat, lon: b.lon, z: u.z1, foot: u.z1 - h },
+  stop: u.stop
+});
+// Ligne droite entre les deux points mesurés. Les altitudes sont celles de la vue 3D : elles ne sont demandées qu'une
+// fois celle-ci ouverte. loud : le constat se dit aussi sur la carte
+let pair = null,
+  pairTurn = 0;
+async function drawPair(ab, loud) {
+  const me = ++pairTurn,
+    say = (t) => {
+      $('sightOut').innerHTML = `<p class="hint flush">${esc(t)}</p>`;
+    },
+    none = (t) => {
+      setSight(null);
+      say(t);
+    };
+  const same = pair && ab && ab.every((p, i) => p.k === pair[i].k && distM(p, pair[i]) < 50);
+  pair = ab;
+  $('sight').hidden = !ab;
+  offerSight(!!ab && distM(...ab) >= 5 && distM(...ab) <= RANGE);
+  if (!ab) {
+    none('');
+    return;
+  }
+  const [a, b] = ab,
+    d = distM(a, b);
+  if (d > RANGE) {
+    none(`${fmtDist(d)} entre les deux points : au-delà des 3\u00a0km de portée radio, la ligne n'est pas tracée.`);
+    return;
+  }
+  if (d < 5) {
+    none('Les deux points sont au même endroit.');
+    return;
+  }
+  if (!in3d()) {
+    none('Bouton « 3D » de la carte : la ligne se voit en l’air, au-dessus du relief ou coupée par lui.');
+    return;
+  }
+  // d'autres points : l'ancien constat ne reste pas affiché pour eux (le téléphone, lui, bouge sans cesse)
+  if (!same) none('Lecture du relief…');
+  try {
+    const { g, coarse } = await terrain(a, b, 0);
+    if (me !== pairTurn) return;
+    const h = val('measH'),
+      u = section(g, a, b, h);
+    if (!u) {
+      none('Altitudes inconnues sur cette ligne : non vérifiée.');
+      return;
+    }
+    setSight(air(a, b, u, h, g));
+    say(
+      `${saysCut(u, h).join(' ')} En 3D : vert, ligne dégagée ; rouge, après l'obstacle. Relief seul : arbres, bâtiments et lignes électriques ne sont pas comptés.${
+        coarse ? ' Hors de France, relief approché : résultat indicatif seulement.' : ''
+      }`
+    );
+    if (loud) mapSay(saysLine(a.name, b.name, u, h), 8000);
+  } catch (e) {
+    if (me === pairTurn) none('Relief non reçu : ligne non vérifiée. Il faut du réseau, ou un secteur déjà vu en 3D.');
+  }
+}
 function drawZone(v) {
   const { s } = last,
     cv = document.createElement('canvas');
@@ -449,7 +533,7 @@ function drawBlock(v, h) {
   setBlock({
     pins: list,
     dots: all.flatMap((o) => o.dots.map(fromGrid)),
-    cut: cut && { from: a, to, stop: cut.hid ? cut.from : null }
+    cut: cut && { from: a, to, stop: cut.hid ? cut.from : null, air: air(a, to, cut, h, g) }
   });
   const parts = [];
   if (list.length)
@@ -563,7 +647,7 @@ let asked = null; // ce que montre (ou calcule) l'écran
 
 export function initLos() {
   hookTakeoff({
-    // bouton drone, puis carte touchée : repère « Décollage » posé (ou déplacé), vérifié aussitôt
+    // « Décollage drone », puis carte touchée : repère « Décollage » posé (ou déplacé), vérifié aussitôt
     placed(k) {
       from = k;
       if (!state.current && !points().some((p) => p.k === to && p.k !== k)) {
@@ -575,6 +659,7 @@ export function initLos() {
       refresh(true);
     },
     changed: () => refresh(),
+    measured: drawPair,
     // zone touchée sur la carte : coupe jusque-là
     touched(p) {
       if (!last || distM(p, last.c) > last.r) return;
@@ -593,9 +678,17 @@ export function initLos() {
     refresh();
   });
   $('losR').addEventListener('change', () => refresh());
-  $('losH').addEventListener('change', () => {
-    if (last) show();
-  });
+  // une seule hauteur de vol, réglée ici ou avec la mesure
+  [
+    ['losH', 'measH'],
+    ['measH', 'losH']
+  ].forEach(([id, other]) =>
+    $(id).addEventListener('change', () => {
+      $(other).value = $(id).value;
+      if (last) show();
+      drawPair(pair, id === 'measH');
+    })
+  );
   $('losGo').addEventListener('click', () => {
     on = true;
     from = $('losA').value;
