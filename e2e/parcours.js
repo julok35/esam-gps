@@ -198,6 +198,15 @@ async function open(geo, track, tiles) {
   return page;
 }
 const tap = (page, sel) => page.$eval(sel, (e) => e.click());
+// Menus sous la carte : un outil, ou le centrage sur le point
+const tool = async (page, sel) => {
+    await page.click('#mapMore');
+    await page.click(sel);
+  },
+  centre = async (page, sel = '#goTarget') => {
+    await page.click('#mapCtr');
+    await page.click(sel);
+  };
 // Écran choisi par son pictogramme, dans la barre du bas ; attend la fin du glissement
 async function goTab(page, name) {
   await tap(page, `#tabs .tab[data-nav="${name}"]`);
@@ -850,8 +859,8 @@ await scene(
         dog: $('dogCard').hidden,
         h2: document.querySelectorAll('main h2').length,
         live: ['geoMsg', 'prepMsg', 'trackMsg', 'shareDone'].map((id) => $(id).getAttribute('role')),
-        zoom: document.querySelector('.leaflet-control-zoom-in').title,
-        layers: document.querySelector('.leaflet-control-layers-toggle').getAttribute('aria-label'),
+        zoom: $('mapIn').title,
+        layers: document.querySelector('.leaflet-control-layers').getAttribute('aria-label'),
         tiles: JSON.parse(localStorage.getItem('esam-gps-tiles')),
         clear: getComputedStyle($('clear')).visibility
       };
@@ -861,7 +870,7 @@ await scene(
     assert.ok(first.h2 >= 10, `une structure de titres (${first.h2} h2)`);
     assert.deepEqual(first.live, ['status', 'status', 'status', 'status']);
     assert.equal(first.zoom, 'Zoomer');
-    assert.equal(first.layers, 'Choisir le fond de carte et le relief LiDAR');
+    assert.equal(first.layers, 'Fond de carte et relief LiDAR');
     assert.deepEqual(first.tiles, { _v: 3, histCard: true }, 'anciens défauts oubliés, choix gardé pour l’historique');
     assert.equal(first.clear, 'hidden', 'champ vide : pas de bouton Effacer');
     // point douteux : rien à transmettre, signalé sur l'onglet Point ; point sûr : l'onglet Envoyer le dit prêt,
@@ -925,11 +934,11 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   await page.fill('#src', '45.222517, 5.623517');
   await page.dispatchEvent('#src', 'change');
   await goTab(page, 'map');
-  await page.click('#goTarget');
+  await centre(page);
   await pause(page, 600);
   const head = () => page.textContent('.los-h'),
     takeoff = async (fy) => {
-      await page.click('.map-deco-box button');
+      await tool(page, '#mapDeco');
       const b = await page.locator('#map').boundingBox();
       await page.mouse.click(b.x + b.width * 0.4, b.y + b.height * fy);
       await page.waitForSelector('.los-h');
@@ -944,7 +953,7 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   assert.equal(await page.locator('.pin-o').count(), 0, 'rien ne bloque');
   assert.match(await page.textContent('#losOut'), /arbres, bâtiments et lignes électriques ne sont pas comptés/);
   // derrière la crête : masqué, dit sur la carte ; plus haut, la zone se découvre sans nouvelle demande d'altitudes
-  await page.click('#goTarget');
+  await centre(page);
   await pause(page, 600);
   await takeoff(0.93);
   assert.match(await head(), /relief masque/);
@@ -971,7 +980,7 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   await page.selectOption('#losR', '100');
   await page.waitForFunction((t) => document.querySelector('.leaflet-control-scale-line').textContent === t, near);
   const pin = await page.locator('.pin-l').boundingBox(),
-    row = await page.locator('.map-deco-box').boundingBox();
+    row = await page.locator('.maptools').boundingBox();
   assert.ok(pin.y + pin.height <= row.y, 'décollage au-dessus des boutons');
   await shot(page, 'vue-directe');
   const before = asked;
@@ -979,7 +988,7 @@ await scene('vue directe du drone : crête entre le décollage et la zone, puis 
   assert.match(await head(), /drone à 20\sm/);
   assert.equal(asked, before, 'altitudes gardées');
   // un second décollage remplace le premier
-  await page.click('#goTarget');
+  await centre(page);
   await pause(page, 600);
   await takeoff(0.1);
   assert.equal(await page.locator('#markList li').count(), 1);
@@ -1018,14 +1027,20 @@ await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou
         const r = document.getElementById('map').getBoundingClientRect(),
           seen = (id) => {
             const e = document.getElementById(id).getBoundingClientRect();
-            return e.width > 0 && e.left >= 0 && e.right <= innerWidth && e.top >= r.bottom && e.bottom <= innerHeight;
+            return (
+              e.width > 0 &&
+              e.left >= 0 &&
+              e.right <= innerWidth &&
+              (e.top >= r.bottom || e.left >= r.right) &&
+              e.bottom <= innerHeight
+            );
           };
         return {
           w: r.width / innerWidth,
           h: r.height / innerHeight,
-          tools: ['fitBoth', 'trackFit', 'dD', 'dA'].every(seen),
+          tools: ['mapCtr', 'mapMore', 'dD', 'dA'].every(seen),
           tabs: document.getElementById('tabs').getClientRects().length > 0,
-          btn: document.querySelector('.map-full-btn').getAttribute('aria-label')
+          btn: document.querySelector('#mapFull').getAttribute('aria-label')
         };
       }),
     lidar = () =>
@@ -1039,12 +1054,21 @@ await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou
     };
   const small = await look();
   assert.equal(small.btn, 'Agrandir la carte');
-  await page.click('.map-full-btn');
+  assert.ok(small.w === 1 && small.h > 0.6 && small.tools, `carte bord à bord, boutons dehors (${small.h})`);
+  assert.equal(await page.locator('#map button:visible').count(), 0, 'aucun bouton sur la carte');
+  // un seul menu à la fois ; un toucher sur la carte le referme sans rien poser
+  await page.click('#mapCtr');
+  await page.click('#mapMore');
+  assert.deepEqual([await page.isVisible('#ctrMenu'), await page.isVisible('#toolMenu')], [false, true]);
+  const top = await page.locator('#map').boundingBox();
+  await page.mouse.click(top.x + 200, top.y + 60);
+  assert.ok(!(await page.isVisible('#toolMenu')), 'menu refermé');
+  await page.click('#mapFull');
   await pause(page);
   let v = await look();
   assert.equal(v.w, 1, 'carte sur toute la largeur');
   assert.ok(v.h > 0.8, `carte sur presque toute la hauteur (${v.h})`);
-  assert.ok(v.tools, 'centrage et mesures à l’écran, sous la carte');
+  assert.ok(v.tools, 'boutons et mesures à l’écran, sous la carte');
   assert.ok(!v.tabs, 'pictogrammes effacés');
   assert.equal(v.btn, 'Réduire la carte');
   await shot(page, 'carte-en-grand');
@@ -1061,8 +1085,8 @@ await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou
   await page.setViewportSize({ width: 844, height: 390 });
   await pause(page, 600);
   v = await look();
-  assert.ok(v.w === 1 && v.h > 0.6 && v.tools, 'à l’horizontale aussi');
-  await page.click('.map-full-btn');
+  assert.ok(v.w > 0.8 && v.h > 0.8 && v.tools, 'à l’horizontale aussi');
+  await page.click('#mapFull');
   await pause(page, 600);
   await settled(page, 'map');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1072,7 +1096,7 @@ await scene('carte en grand : tout l’écran, puis retour ; relief LiDAR sol ou
   assert.ok(v.tabs, 'pictogrammes revenus');
   assert.deepEqual([v.w, v.h], [small.w, small.h], 'carte revenue à sa taille');
   // touche Échap
-  await page.click('.map-full-btn');
+  await page.click('#mapFull');
   await page.keyboard.press('Escape');
   await pause(page);
   assert.equal((await look()).btn, 'Agrandir la carte');
@@ -1126,7 +1150,7 @@ await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure en
   // un toucher sans « + » ne pose rien ; avec, un seul repère
   await touch(0.4, 0.5);
   assert.equal(await page.locator('#markList li').count(), 0);
-  await page.click('.map-add-box button');
+  await tool(page, '#mapAdd');
   await touch(0.4, 0.5);
   await touch(0.6, 0.5);
   assert.equal(await page.locator('#markList li').count(), 1);
@@ -1139,19 +1163,32 @@ await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure en
   await pause(page);
   assert.ok(asked.lidar > 0, 'LiDAR demandé');
   // 3D : altitudes demandées, repères présents, repère posé en 3D
-  await page.click('.map-3d-box button');
+  await page.click('#map3d');
   await page.waitForSelector('.m3d[data-ready]', { state: 'attached', timeout: 60000 });
   assert.ok(asked.dem > 0, 'altitudes demandées');
   const marks3d = () => page.$$eval('.m3d-mk.hit', (l) => l.map((e) => e.getAttribute('aria-label').split(' :')[0]));
   assert.deepEqual((await marks3d()).sort(), ['Point de l’animal', 'Repère A, Piste <4×4>']);
   await shot(page, 'carte-3d');
-  await page.click('.map-add-box button');
+  // ligne droite en l'air entre les deux points mesurés : terrain plat simulé, donc dégagée ; hauteur de vol partagée
+  await page.waitForFunction(() => /Vue directe ici, drone à 50/.test(document.getElementById('sightOut').textContent));
+  await page.selectOption('#measH', '80');
+  await page.waitForFunction(() =>
+    /drone à 80\sm du sol : ligne dégagée/.test(document.querySelector('.m3d-say').textContent)
+  );
+  assert.equal(await page.inputValue('#losH'), '80');
+  await page.click('#mapCtr');
+  await page.click('#goSight');
+  await pause(page, 900);
+  await shot(page, 'ligne-de-cote');
+  await centre(page);
+  await pause(page, 900);
+  await tool(page, '#mapAdd');
   await touch(0.5, 0.7);
   assert.equal(await page.locator('#markList li').count(), 2);
   assert.equal((await marks3d()).length, 3);
-  await page.click('.leaflet-control-zoom-in');
+  await page.click('#mapIn');
   await pause(page);
-  await page.click('.map-3d-box button');
+  await page.click('#map3d');
   assert.equal(await page.locator('.m3d').count(), 0, 'retour à plat');
   // de A à B, inversé, puis B retiré ; A gardé au rechargement
   await page.selectOption('#measB', 'mA');
@@ -1164,12 +1201,13 @@ await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure en
   await page.reload();
   await page.waitForSelector('#ver:not(:empty)');
   assert.equal(await page.inputValue('.mk-name'), 'Piste <4×4>');
+  assert.match(await page.textContent('#sightOut'), /Bouton « 3D »/, 'ligne proposée dès l’ouverture');
   // bibliothèque 3D impossible à charger : dit, et la carte à plat reste
   await goTab(page, 'map');
   await page.route('**/vendor/maplibre*/**', (r) => r.abort());
-  await page.click('.map-3d-box button');
+  await page.click('#map3d');
   await page.waitForFunction(() => /3D indisponible/.test(document.querySelector('.m3d-say').textContent));
-  assert.equal(await page.textContent('.map-3d-box button'), '3D');
+  assert.equal(await page.textContent('#map3d'), '3D');
 });
 
 await scene(
@@ -1229,7 +1267,7 @@ await scene(
 
     // carte : pictogrammes, étiquettes, masquées au toucher et gardées masquées
     await goTab(page, 'map');
-    await page.click('#trackFit');
+    await centre(page, '#trackFit');
     await pause(page, 800);
     const tags = () => page.$$eval('.pin-tag', (l) => l.filter((e) => e.offsetWidth > 0).map((e) => e.innerText));
     assert.deepEqual(await tags(), ['collier\n20/12 08:12', 'Requérant\n20/12 09:12', 'sous <la> barre\n20/12 10:12']);
@@ -1245,11 +1283,11 @@ await scene(
     assert.equal(clash, 0, 'aucune étiquette coupée ni posée sur un point ou un bouton');
     assert.equal(await page.locator('.pin-tag.off').count(), 0, 'toutes ont trouvé leur place');
     await shot(page, 'carte-types');
-    await page.click('.map-tags-box button');
+    await tool(page, '#mapTags');
     assert.deepEqual(await tags(), []);
 
     // depuis la bulle, carte en grand : la carte se réduit et la saisie s'affiche
-    await page.click('.map-full-btn');
+    await page.click('#mapFull');
     await pause(page);
     await page.click('#map .pin-n.k-garmin');
     await pause(page);

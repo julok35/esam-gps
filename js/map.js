@@ -19,7 +19,9 @@ import {
   zoom3d,
   north3d,
   zone3d,
-  block3d
+  block3d,
+  sight3d,
+  side3d
 } from './map3d.js';
 
 let map = null,
@@ -69,8 +71,8 @@ export function initMap() {
     ortho = tiles('ortho'),
     osm = tiles('osm');
   // commandes de la carte en français (Leaflet les nomme en anglais)
+  // zoom, fonds et outils : hors de la carte, dans la barre dessous (initTools)
   map = L.map('map', { layers: [ign], zoomControl: false }).setView([45.2, 6.2], 8);
-  L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
   map.createPane('lidar');
   map.createPane('zone');
   map.createPane('cut');
@@ -94,7 +96,7 @@ export function initMap() {
     .layers(
       { 'Plan IGN': ign, 'Plan IGN relief': relief, 'Topo (courbes)': topo, 'Photo aérienne': ortho, OSM: osm },
       { 'LiDAR sol': sol, 'LiDAR sursol': sursol },
-      { position: 'topright' }
+      { collapsed: false }
     )
     .addTo(map);
   // Après un choix : un seul relief à la fois (superposés, aucun ne se lit), celui coché l'emportant sur celui du « Plan
@@ -122,13 +124,13 @@ export function initMap() {
     }, 0);
   });
   map.on('overlayremove', () => setTimeout(chosen, 0));
-  const lt = layers.getContainer().querySelector('.leaflet-control-layers-toggle');
-  if (lt) {
-    lt.title = 'Fond de carte et relief LiDAR';
-    lt.setAttribute('aria-label', 'Choisir le fond de carte et le relief LiDAR');
-  }
+  const lt = layers.getContainer();
+  lt.setAttribute('role', 'group');
+  lt.setAttribute('aria-label', 'Fond de carte et relief LiDAR');
+  $('mapFonds').append(lt);
   L.control.scale({ imperial: false }).addTo(map);
   initFull();
+  initTools();
   init3d();
   tMark = L.marker([0, 0], {
     icon: L.divIcon({ className: '', html: '<div class="pin-t"></div>', iconSize: [28, 28], iconAnchor: [14, 34] }),
@@ -145,13 +147,10 @@ export function initMap() {
   map.on('zoomend', drawPins);
   map.on('moveend resize', layTags);
 
-  // carte dépliée : Leaflet recalcule sa taille (elle était nulle tant que la tuile était repliée)
-  $('mapCard').addEventListener('toggle', () => {
-    if ($('mapCard').open) {
-      map.invalidateSize();
-      fit();
-    }
-  });
+  // la place laissée à la carte change (message, téléphone tourné) : Leaflet recalcule sa taille
+  new ResizeObserver(() => {
+    if ($('map').offsetWidth) map.invalidateSize({ animate: false });
+  }).observe($('map'));
   $('fitBoth').addEventListener('click', fitAll);
   $('goTarget').addEventListener('click', () => {
     if (state.current) look([[state.current.lat, state.current.lon]], 16);
@@ -164,21 +163,9 @@ export function initMap() {
 // ---------- Carte en grand ----------
 // La carte prend tout l'écran (classe map-full, voir app.css) ; le navigateur passe aussi en plein écran, sans sa barre
 // d'adresse, là où il le permet (pas sur iPhone). Centre et zoom sont gardés.
-let full = false,
-  fullBtn = null;
+let full = false;
 function initFull() {
-  const c = L.control({ position: 'bottomright' });
-  c.onAdd = () => {
-    const box = L.DomUtil.create('div', 'leaflet-bar map-full-box');
-    fullBtn = L.DomUtil.create('button', 'map-btn map-full-btn', box);
-    fullBtn.type = 'button';
-    fullBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="big" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="small" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
-    L.DomEvent.disableClickPropagation(box);
-    fullBtn.addEventListener('click', () => setFull(!full));
-    return box;
-  };
-  c.addTo(map);
+  $('mapFull').addEventListener('click', () => setFull(!full));
   nameFull();
   // plein écran quitté par le téléphone (touche retour, geste) : la carte reprend sa place
   document.addEventListener('fullscreenchange', () => {
@@ -189,8 +176,10 @@ function initFull() {
   });
 }
 function nameFull() {
-  fullBtn.title = full ? 'Réduire la carte' : 'Agrandir la carte';
-  fullBtn.setAttribute('aria-label', fullBtn.title);
+  const b = $('mapFull');
+  b.lastChild.textContent = full ? 'Réduire' : 'Agrandir';
+  b.title = full ? 'Réduire la carte' : 'Agrandir la carte';
+  b.setAttribute('aria-label', b.title);
 }
 /**
  * Carte en grand réduite, puis then(vrai si elle l'était) : tout de suite, ou une fois le plein écran du navigateur
@@ -231,11 +220,44 @@ function setFull(on) {
   else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
+// ---------- Barre sous la carte ----------
+// « Centrer » et « Outils » ouvrent chacun leur menu, posé sur le bas de la carte ; un choix ou un toucher sur la carte
+// le referme (sauf le fond, dont on essaie souvent plusieurs)
+const MENUS = { mapCtr: 'ctrMenu', mapMore: 'toolMenu' };
+function menu(btn) {
+  let was = false;
+  Object.entries(MENUS).forEach(([b, m]) => {
+    const on = b === btn && $(m).hidden;
+    was = was || !$(m).hidden;
+    $(m).hidden = !on;
+    $(b).setAttribute('aria-expanded', String(on));
+  });
+  return was;
+}
+function initTools() {
+  Object.entries(MENUS).forEach(([b, m]) => {
+    $(b).addEventListener('click', () => menu(b));
+    $(m).addEventListener('click', (e) => {
+      if (e.target.closest('.mm')) menu();
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') menu();
+  });
+  const zoom = (d) => (in3d() ? zoom3d(d) : map.setZoom(map.getZoom() + d));
+  $('mapIn').addEventListener('click', () => zoom(1));
+  $('mapOut').addEventListener('click', () => zoom(-1));
+  $('map3d').addEventListener('click', () => set3d(!want3d));
+  $('goSight').addEventListener('click', sideView);
+  $('mapAdd').addEventListener('click', () => setPlacing(placing === 'mark' ? '' : 'mark'));
+  $('mapDeco').addEventListener('click', () => setPlacing(placing === 'takeoff' ? '' : 'takeoff'));
+  $('mapTags').addEventListener('click', () => setTags(!tags));
+}
+
 // ---------- Carte en 3D ----------
-// La vue 3D se pose sur la carte à plat, dont les boutons (zoom, couches, plein écran) restent affichés et agissent sur
-// elle ; en la quittant, la carte à plat reprend au même endroit.
+// La vue 3D se pose sur la carte à plat ; les boutons sous la carte agissent alors sur elle ; en la quittant, la carte à
+// plat reprend au même endroit.
 let want3d = false,
-  btn3d = null,
   north = null,
   say = null,
   sayT = 0;
@@ -245,76 +267,29 @@ function init3d() {
   say = L.DomUtil.create('p', 'm3d-say', $('map'));
   say.setAttribute('role', 'status');
   say.hidden = true;
-  const button = (position, cls, html, fn) => {
-    const c = L.control({ position });
-    let b = null;
-    c.onAdd = () => {
-      const box = L.DomUtil.create('div', `leaflet-bar ${cls}`);
-      b = L.DomUtil.create('button', 'map-btn', box);
-      b.type = 'button';
-      b.innerHTML = html;
-      L.DomEvent.disableClickPropagation(box);
-      b.addEventListener('click', fn);
-      return box;
-    };
-    c.addTo(map);
-    return b;
-  };
-  // ordre d'ajout à droite : le plus récent à gauche des autres
-  btn3d = button('bottomright', 'map-3d-box', '3D', () => set3d(!want3d));
-  btnAdd = button(
-    'bottomright',
-    'map-add-box',
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-    () => setPlacing(placing === 'mark' ? '' : 'mark')
-  );
-  btnAdd.title = 'Poser un repère sur la carte';
-  btnAdd.setAttribute('aria-label', btnAdd.title);
-  btnDeco = button(
-    'bottomright',
-    'map-deco-box',
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drone"/></svg>',
-    () => setPlacing(placing === 'takeoff' ? '' : 'takeoff')
-  );
-  btnDeco.title = 'Vérifier la vue directe depuis un décollage';
-  btnDeco.setAttribute('aria-label', btnDeco.title);
-  setPlacing('');
-  btnTags = button(
-    'topright',
-    'map-tags-box',
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z"/><circle cx="8.6" cy="8.6" r="1"/><path class="off" d="M3.5 20.5l17-17"/></svg>',
-    () => setTags(!tags)
-  );
   setTags(tagsKept());
   map.on('click', (e) => {
     if (!in3d()) tapped({ lat: e.latlng.lat, lon: e.latlng.lng });
   });
-  north = button(
-    'topleft',
-    'map-north-box',
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 2l5 10H7z"/><path class="s" d="M12 22l5-10H7z"/></svg>',
-    north3d
-  );
-  north.title = 'Remettre le nord en haut';
-  north.setAttribute('aria-label', north.title);
+  const c = L.control({ position: 'topleft' });
+  c.onAdd = () => {
+    const box = L.DomUtil.create('div', 'leaflet-bar map-north-box');
+    north = L.DomUtil.create('button', 'map-btn', box);
+    north.type = 'button';
+    north.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 2l5 10H7z"/><path class="s" d="M12 22l5-10H7z"/></svg>';
+    north.title = 'Remettre le nord en haut';
+    north.setAttribute('aria-label', north.title);
+    L.DomEvent.disableClickPropagation(box);
+    north.addEventListener('click', north3d);
+    return box;
+  };
+  c.addTo(map);
   name3d();
-  // boutons + et − : en 3D, ils agissent sur la vue 3D (écoute avant Leaflet)
-  document.querySelector('#map .leaflet-control-zoom').addEventListener(
-    'click',
-    (e) => {
-      const a = e.target.closest('a');
-      if (!a || !in3d()) return;
-      e.preventDefault();
-      e.stopPropagation();
-      zoom3d(a.classList.contains('leaflet-control-zoom-in') ? 1 : -1);
-    },
-    true
-  );
 }
 // Étiquettes à côté des points (type, étiquette, date), affichées ou masquées ; le choix est gardé sur le téléphone
 const TAGS = 'esam-gps-map-tags';
-let tags = true,
-  btnTags = null;
+let tags = true;
 function tagsKept() {
   try {
     return localStorage.getItem(TAGS) !== '0';
@@ -329,8 +304,7 @@ function setTags(on) {
   } catch (e) {}
   $('map').classList.toggle('no-tags', !on);
   layTags();
-  btnTags.title = on ? 'Masquer les étiquettes des points' : 'Afficher les étiquettes des points';
-  btnTags.setAttribute('aria-label', btnTags.title);
+  $('mapTags').lastChild.textContent = on ? 'Masquer les étiquettes' : 'Afficher les étiquettes';
 }
 /**
  * Place de chaque étiquette autour de son point : à droite, à gauche, dessous, dessus, puis en diagonale ; la première
@@ -405,26 +379,25 @@ function layTags() {
     });
   });
 }
-// Pose d'un repère : bouton « + », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
+// Pose d'un repère ou du décollage : menu « Outils », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
 let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
-  btnAdd = null,
-  btnDeco = null,
-  hook = { placed() {}, takeoff() {}, touched() {}, changed() {} };
+  hook = { placed() {}, takeoff() {}, touched() {}, changed() {}, open3d() {} };
 /**
  * Ce que la carte annonce à js/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
- * touched({ lat, lon }) carte touchée sans rien poser, changed(points du suivi).
+ * touched({ lat, lon }) carte touchée sans rien poser, changed(points du suivi), open3d() vue 3D prête.
  */
 export function hookMap(h) {
   hook = h;
 }
 function setPlacing(what) {
   placing = what;
-  btnAdd.setAttribute('aria-pressed', String(what === 'mark'));
-  btnDeco.setAttribute('aria-pressed', String(what === 'takeoff'));
+  $('mapAdd').setAttribute('aria-pressed', String(what === 'mark'));
+  $('mapDeco').setAttribute('aria-pressed', String(what === 'takeoff'));
   $('map').classList.toggle('placing', !!what);
   tell(what ? `Touchez la carte à l’endroit du ${what === 'mark' ? 'repère' : 'décollage'}` : '');
 }
 function tapped(p) {
+  if (menu()) return; // le toucher a refermé le menu
   const what = placing;
   if (!what) {
     hook.touched(p);
@@ -519,7 +492,7 @@ export function setZone(z) {
   zone3d(z);
 }
 // Ce qui masque la zone (js/los.js) : { pins: [{ lat, lon, n, text }] obstacles numérotés, dots: [{ lat, lon }] tout le
-// relief en cause, cut: { from, to, stop (où la ligne de vue est coupée, ou null) } ou null }, ou null
+// relief en cause, cut: { from, to, stop (où la ligne de vue est coupée, ou null), air (voir sight3d) } ou null }, ou null
 let block = null,
   blockLayer = null,
   blockPins = [];
@@ -566,24 +539,51 @@ export function setBlock(b) {
       ]).addTo(map)
     : null;
   block3d(b);
+  lines3d();
   show3d();
 }
-/** Cadre la carte sur des points [[lat, lon], ...], au-dessus de la rangée de boutons du bas. */
+// Lignes de vue en l'air, en 3D seulement : entre les deux points mesurés, et celle de la coupe (air : voir sight3d)
+let sight = null;
+export function setSight(s) {
+  sight = s;
+  lines3d();
+  if (s && wantSide) {
+    side3d(s);
+    wantSide = false;
+  }
+}
+// « Ligne vers le drone, vue de côté » : la 3D s'ouvre s'il le faut, la ligne se cadre dès qu'elle est calculée
+let wantSide = false;
+function sideView() {
+  if (in3d() && sight) side3d(sight);
+  else {
+    wantSide = true;
+    set3d(true);
+  }
+}
+/** Une ligne de vue est à montrer (deux points à portée) ou non. */
+export function offerSight(on) {
+  $('goSight').hidden = !on;
+}
+function lines3d() {
+  sight3d([sight, block && block.cut && block.cut.air].filter(Boolean));
+}
+/** Cadre la carte sur des points [[lat, lon], ...]. */
 export function lookAt(ll) {
   if (in3d()) look3d(ll);
   // sans animation : Leaflet ignore un cadrage demandé pendant qu'un autre s'anime
   else if (map)
     map.fitBounds(L.latLngBounds(ll), {
-      paddingTopLeft: [24, 24],
-      paddingBottomRight: [24, 84],
+      padding: [32, 32],
       maxZoom: 17,
       animate: false
     });
 }
 function name3d() {
-  btn3d.textContent = want3d ? '2D' : '3D';
-  btn3d.title = want3d ? 'Revenir à la carte à plat' : 'Voir la carte en 3D';
-  btn3d.setAttribute('aria-label', btn3d.title);
+  const b = $('map3d');
+  b.textContent = want3d ? '2D' : '3D';
+  b.title = want3d ? 'Revenir à la carte à plat' : 'Voir la carte en 3D';
+  b.setAttribute('aria-label', b.title);
 }
 function tell(text, ms) {
   clearTimeout(sayT);
@@ -608,6 +608,7 @@ function set3d(on) {
   $('map').classList.toggle('is-3d', on);
   HANDS.forEach((h) => map[h] && map[h][on ? 'disable' : 'enable']());
   if (!on) {
+    wantSide = false;
     const at = close3d();
     tell('');
     map.attributionControl.removeAttribution(ALT_BY);
@@ -618,8 +619,9 @@ function set3d(on) {
   map.attributionControl.addAttribution(ALT_BY);
   tell('Chargement de la 3D…');
   const c = map.getCenter(),
-    // regard de moi vers le point : le versant où il se trouve fait face ; sinon, nord en haut
-    toward = state.me && state.current ? bearing(state.me, state.current) : 0;
+    // regard de moi vers le point, un peu de biais : le versant où il se trouve fait face, et la ligne droite qui y mène
+    // se détache du relief ; sinon, nord en haut
+    toward = state.me && state.current ? bearing(state.me, state.current) - 35 : 0;
   let flat = false;
   open3d(
     $('map'),
@@ -630,7 +632,9 @@ function set3d(on) {
         show3d();
         zone3d(zone);
         block3d(block);
+        lines3d();
         if (!flat) tell('Deux doigts : tourner, incliner', 5000);
+        hook.open3d();
       },
       turned: (b) => {
         north.firstChild.style.transform = `rotate(${-b}deg)`;
@@ -724,11 +728,9 @@ export function updateMap(recentre) {
       b = bearing(me, current);
     $('dD').textContent = fmtDist(d);
     $('dB').textContent = `${Math.round(b)}° ${CARD[Math.round(b / 22.5) % 16]}`;
-    $('mapSum').textContent = `${fmtDist(d)} · ${CARD[Math.round(b / 22.5) % 16]}`;
   } else {
     $('dD').textContent = '-';
     $('dB').textContent = '-';
-    $('mapSum').textContent = '';
   }
   $('dA').textContent = me ? `± ${Math.round(me.acc)} m` : '-';
   updateRelief();

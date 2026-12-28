@@ -71,6 +71,34 @@ export function ring(p, r) {
   return out;
 }
 
+const NEAR = 1e-3; // devant l'œil : ce qui est derrière lui ne se projette pas
+/**
+ * Trait droit en l'air, d'épaisseur constante à l'écran : deux triangles, en coordonnées de découpe (la profondeur est
+ * gardée, le relief le cache donc comme il faut). m : matrice 4 × 4 en colonnes ; a, b : [x, y, z] ; half : demi-épaisseur
+ * en pixels ; W, H : taille du dessin. Retour : 6 sommets [x, y, z, w, écart à l'axe en pixels], [] si rien n'est visible.
+ */
+export function strip(m, a, b, half, W, H) {
+  const put = (p) => [0, 1, 2, 3].map((i) => m[i] * p[0] + m[i + 4] * p[1] + m[i + 8] * p[2] + m[i + 12]);
+  let p = put(a),
+    q = put(b);
+  if (p[3] < NEAR && q[3] < NEAR) return [];
+  const clip = (u, v) => {
+    const t = (NEAR - u[3]) / (v[3] - u[3]);
+    return u.map((c, i) => c + (v[i] - c) * t);
+  };
+  if (p[3] < NEAR) p = clip(p, q);
+  else if (q[3] < NEAR) q = clip(q, p);
+  const dx = (q[0] / q[3] - p[0] / p[3]) * W,
+    dy = (q[1] / q[3] - p[1] / p[3]) * H,
+    len = Math.hypot(dx, dy);
+  if (!(len > 0)) return [];
+  const e = half + 1, // un pixel de plus, pour le bord adouci
+    ox = (-dy / len) * ((2 * e) / W),
+    oy = (dx / len) * ((2 * e) / H),
+    at = (u, s) => [u[0] + ox * s * u[3], u[1] + oy * s * u[3], u[2], u[3], e * s];
+  return [at(p, -1), at(p, 1), at(q, -1), at(q, -1), at(p, 1), at(q, 1)];
+}
+
 // ---------- Bibliothèque et tuiles ----------
 let lib = null;
 function load() {
@@ -159,6 +187,7 @@ let gl = null,
   marks = [],
   meMark = null,
   probeMark = null,
+  lines = [], // lignes de vue montrées en l'air (sight3d)
   turn = 0; // un passage en 3D quitté pendant le téléchargement ne s'affiche pas
 
 const line = (ll) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ll } });
@@ -238,11 +267,11 @@ export async function open3d(el, v, on) {
             paint: { 'line-color': '#6B2A86', 'line-width': 4 }
           },
           {
-            id: 'cut',
+            id: 'cut', // trace au sol de la ligne de vue de la coupe, elle-même en l'air (sight3d)
             type: 'line',
             source: 'block',
             filter: ['==', ['geometry-type'], 'LineString'],
-            paint: { 'line-color': ['get', 'color'], 'line-width': 5 }
+            paint: { 'line-color': '#111111', 'line-width': 2, 'line-opacity': 0.45 }
           },
           {
             id: 'dots',
@@ -276,13 +305,21 @@ export async function open3d(el, v, on) {
   });
   gl.on('rotate', () => on.turned(gl.getBearing()));
   gl.on('zoomend', on.zoomed);
-  gl.on('moveend', on.moved);
+  // MapLibre 5 garde figée l'altitude de la caméra après un déplacement animé : parti avant que les altitudes n'arrivent,
+  // il la laissait à 0 m, sous la montagne, et la vue restait vide
+  gl.on('moveend', () => {
+    gl._elevationFreeze = false;
+    gl.triggerRepaint();
+    on.moved();
+  });
   gl.on('click', (e) => on.tap({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
   // altitudes fines arrivées après les repères : chacun redescend (ou remonte) sur le terrain
   gl.on('idle', () => [...marks, meMark, probeMark].forEach((m) => m && m.setLngLat(m.getLngLat())));
   gl.once('idle', () => {
     if (box) box.dataset.ready = '1';
   });
+  // en dernier, donc par-dessus le terrain ; reposé si l'appareil a repris sa mémoire graphique
+  gl.on('style.load', () => gl.getLayer('sight') || gl.addLayer(sightLayer()));
   await new Promise((ok) => gl.once('style.load', ok));
   if (me === turn) on.ready();
 }
@@ -380,11 +417,100 @@ export function zone3d(z) {
     'acc'
   );
 }
+// Couche des lignes de vue, dessinée en l'air (les traits de MapLibre, eux, se posent sur le terrain). Vert jusqu'à
+// l'obstacle, rouge après, liseré blanc ; ce qui passe sous ou derrière le relief reste visible en transparence.
+const GREEN = [0.043, 0.478, 0.231],
+  RED = [0.784, 0.118, 0.118],
+  WHITE = [1, 1, 1],
+  GREY = [0.07, 0.07, 0.07];
+function sightLayer() {
+  let prog = null,
+    buf = null;
+  return {
+    id: 'sight',
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(map, g) {
+      const sh = (type, src) => {
+        const s = g.createShader(type);
+        g.shaderSource(s, src);
+        g.compileShader(s);
+        g.attachShader(prog, s);
+      };
+      prog = g.createProgram();
+      sh(g.VERTEX_SHADER, 'attribute vec4 p;attribute float e;varying float v;void main(){gl_Position=p;v=e;}');
+      sh(
+        g.FRAGMENT_SHADER,
+        'precision mediump float;uniform vec4 c;uniform float h;varying float v;void main(){gl_FragColor=vec4(c.rgb,1.)*c.a*clamp(h-abs(v)+.5,0.,1.);}'
+      );
+      g.linkProgram(prog);
+      buf = g.createBuffer();
+    },
+    onRemove(map, g) {
+      g.deleteProgram(prog);
+      g.deleteBuffer(buf);
+    },
+    render(g, o) {
+      if (!lines.length) return;
+      const W = g.drawingBufferWidth,
+        H = g.drawingBufferHeight,
+        px = W / gl.getContainer().clientWidth,
+        k = M.MercatorCoordinate.fromLngLat(gl.getCenter()).meterInMercatorCoordinateUnits(),
+        m = o.defaultProjectionData.mainMatrix,
+        ip = g.getAttribLocation(prog, 'p'),
+        ie = g.getAttribLocation(prog, 'e'),
+        draw = (a, b, half, color, alpha) => {
+          const v = strip(m, a, b, half * px, W, H);
+          if (!v.length) return;
+          g.bufferData(g.ARRAY_BUFFER, new Float32Array(v.flat()), g.DYNAMIC_DRAW);
+          g.uniform4f(g.getUniformLocation(prog, 'c'), ...color, alpha);
+          g.uniform1f(g.getUniformLocation(prog, 'h'), half * px);
+          g.drawArrays(g.TRIANGLES, 0, 6);
+        },
+        at = (p, z) => {
+          const c = M.MercatorCoordinate.fromLngLat(p);
+          return [c.x, c.y, z * k];
+        };
+      g.useProgram(prog);
+      g.bindBuffer(g.ARRAY_BUFFER, buf);
+      g.enableVertexAttribArray(ip);
+      g.enableVertexAttribArray(ie);
+      g.vertexAttribPointer(ip, 4, g.FLOAT, false, 20, 0);
+      g.vertexAttribPointer(ie, 1, g.FLOAT, false, 20, 16);
+      g.enable(g.DEPTH_TEST);
+      g.depthMask(false);
+      g.enable(g.BLEND);
+      g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+      const legs = lines.flatMap((s) => {
+        const a = at(s.a, s.a.z),
+          b = at(s.b, s.b.z),
+          cut = a.map((v, i) => v + (b[i] - v) * s.stop);
+        return [
+          [at(s.b, s.b.foot), b, 1.5, GREY], // le mât dit à quelle hauteur vole le drone
+          [a, cut, 2.5, GREEN],
+          ...(s.stop < 1 ? [[cut, b, 2.5, RED]] : [])
+        ];
+      });
+      g.depthFunc(g.GREATER);
+      legs.forEach(([a, b, w, c]) => draw(a, b, w, c, 0.45));
+      g.depthFunc(g.LEQUAL);
+      legs.forEach(([a, b, w]) => draw(a, b, w + 1.5, WHITE, 1));
+      legs.forEach(([a, b, w, c]) => draw(a, b, w, c, 1));
+    }
+  };
+}
+/**
+ * Lignes de vue, droites et en l'air : [{ a: { lat, lon, z (antennes) }, b: { lat, lon, z (drone), foot (sol dessous) },
+ * stop (part du trajet où le relief la coupe, 1 si rien ne la coupe) }] ; altitudes en mètres.
+ */
+export function sight3d(list) {
+  lines = list;
+  if (gl) gl.triggerRepaint();
+}
 /** Ce qui masque la zone (voir setBlock dans js/map.js), ou null ; les obstacles numérotés passent par draw3d. */
 export function block3d(b) {
   if (!gl) return;
-  const cut = b && b.cut,
-    leg = (p, q, color) => ({ ...line([lonLat(p), lonLat(q)]), properties: { color } });
+  const cut = b && b.cut;
   gl.getSource('block').setData({
     type: 'FeatureCollection',
     features: b
@@ -394,8 +520,7 @@ export function block3d(b) {
             properties: {},
             geometry: { type: 'Point', coordinates: lonLat(p) }
           })),
-          ...(cut ? [leg(cut.from, cut.stop || cut.to, '#0B7A3B')] : []),
-          ...(cut && cut.stop ? [leg(cut.stop, cut.to, '#C81E1E')] : [])
+          ...(cut ? [line([lonLat(cut.from), lonLat(cut.to)])] : [])
         ]
       : []
   });
@@ -419,6 +544,13 @@ export function look3d(ll, zoom) {
   const b = new M.LngLatBounds();
   ll.forEach((q) => b.extend([q[1], q[0]]));
   gl.fitBounds(b, { padding: 50, maxZoom: 15, pitch: gl.getPitch(), bearing: gl.getBearing() });
+}
+/** Une ligne de vue (voir sight3d) vue de côté, au ras du relief, tout entière à l'écran. */
+export function side3d(s) {
+  const b = new M.LngLatBounds();
+  b.extend(lonLat(s.a));
+  b.extend(lonLat(s.b));
+  gl.fitBounds(b, { padding: 40, maxZoom: 16.5, pitch: 72, bearing: s.side });
 }
 export function zoom3d(d) {
   gl.easeTo({ zoom: gl.getZoom() + d, duration: 250 });

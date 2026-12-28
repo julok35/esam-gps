@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupPins, pinLabel, focusView, bothView, lidarUrl, placeTags } from '../js/map.js';
-import { demUrl, fillVoids, terrarium, blend, ring } from '../js/map3d.js';
+import { demUrl, fillVoids, terrarium, blend, ring, strip } from '../js/map3d.js';
 import { distM } from '../js/parser.js';
 
 test('pastilles proches à l’écran regroupées, éloignées séparées', () => {
@@ -157,4 +157,19 @@ test('étiquettes : à droite, sinon ailleurs autour du point, jamais sur un poi
   );
   assert.equal(lay([[150, 100]], [{ left: 0, top: 0, right: 300, bottom: 200 }])[0], null, 'tout est pris');
   assert.equal(lay([[-200, 100]])[0], null, 'point hors de la vue');
+});
+
+test('3D : trait en l’air, d’épaisseur constante à l’écran, coupé derrière l’œil', () => {
+  // projection simple : x, y divisés par la profondeur z
+  const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+    px = (v) => [(v[0] / v[3]) * 50, (v[1] / v[3]) * 50], // dessin de 100 × 100
+    gap = (u, v) => Math.hypot(px(u)[0] - px(v)[0], px(u)[1] - px(v)[1]),
+    s = strip(m, [-0.5, 0, 1], [2, 0, 4], 3, 100, 100);
+  assert.equal(s.length, 6);
+  assert.ok(Math.abs(gap(s[0], s[1]) - 8) < 1e-9, 'près : 2 × 3 px et le bord adouci');
+  assert.ok(Math.abs(gap(s[2], s[5]) - 8) < 1e-9, 'loin : pareil');
+  assert.deepEqual([s[0][3], s[2][3]], [1, 4], 'profondeur gardée');
+  assert.deepEqual(strip(m, [0, 0, -1], [1, 0, -2], 3, 100, 100), [], 'derrière l’œil');
+  const half = strip(m, [0, 0, -1], [1, 0, 2], 3, 100, 100);
+  assert.ok(half.length === 6 && half.every((v) => v[3] > 0 && v.every(isFinite)), 'à cheval : partie visible seule');
 });
