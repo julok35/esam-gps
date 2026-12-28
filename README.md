@@ -25,7 +25,7 @@ sw.js                  service worker : appli hors ligne (version V, liste SHELL
 js/app.js              point d'entrée : relie les écrans
 js/core/               socle : outils, lecture des coordonnées (parser), confiance, types de points, écrans
 js/photo/              lecture d'une photo : photo affichée, chaîne de lecture, lot, traitement d'image
-js/point/              correction aux molettes, liens Google Maps, historique
+js/point/              tuile du point affiché, AirOps et itinéraire, correction aux molettes, liens Google Maps, historique
 js/drone/              saisie DJI Pilot 2
 js/map/                carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole
 js/track/              suivi de plusieurs points
@@ -39,14 +39,14 @@ vendor/                Leaflet, MapLibre, qrcode-generator, tesseract.js, police
 docs/                  documentation détaillée
 ```
 
-| Pour | Lire |
-| --- | --- |
-| Savoir quel module fait quoi et ce qu'il exporte | [js/CLAUDE.md](js/CLAUDE.md), index fabriqué par `npm run index` |
-| Comprendre le chemin d'un point, de la photo à l'écran ; les écrans ; les styles | [docs/architecture.md](docs/architecture.md) |
-| Tests et scénarios de bout en bout | [docs/tests.md](docs/tests.md) |
-| Favori Pat'rouille | [docs/favori.md](docs/favori.md) |
-| Relais des liens courts (installation, vérification) | [docs/relais.md](docs/relais.md) |
-| Travailler avec Claude Code | [CLAUDE.md](CLAUDE.md) |
+| Pour                                                                             | Lire                                                             |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Savoir quel module fait quoi et ce qu'il exporte                                 | [js/CLAUDE.md](js/CLAUDE.md), index fabriqué par `npm run index` |
+| Comprendre le chemin d'un point, de la photo à l'écran ; les écrans ; les styles | [docs/architecture.md](docs/architecture.md)                     |
+| Tests et scénarios de bout en bout                                               | [docs/tests.md](docs/tests.md)                                   |
+| Favori Pat'rouille                                                               | [docs/favori.md](docs/favori.md)                                 |
+| Relais des liens courts (installation, vérification)                             | [docs/relais.md](docs/relais.md)                                 |
+| Travailler avec Claude Code                                                      | [CLAUDE.md](CLAUDE.md)                                           |
 
 ## Développer
 

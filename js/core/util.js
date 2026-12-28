@@ -1,6 +1,6 @@
 /* Petits outils partagés : DOM, échappement, formats, copie. */
 // Version affichée dans le bandeau ; doit suivre le cache V de sw.js (vérifié par les tests)
-export const VERSION = '1.55';
+export const VERSION = '1.56';
 
 export const $ = function (id) {
   return document.getElementById(id);
@@ -77,6 +77,14 @@ export function flash(btn, txt, bad) {
       btn.classList.remove('done', 'flash-bad');
     }, 1600)
   );
+}
+// Annonce courte pour les lecteurs d'écran, une fois la saisie posée
+let sayTimer = null;
+export function say(t) {
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => {
+    $('announce').textContent = t;
+  }, 800);
 }
 // Copie puis message sur btn : « Copié », ou « Copie impossible » si le navigateur la refuse
 export function copy(text, btn) {

@@ -9,8 +9,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 
 ## js/ (point d'entrée)
 
-- `app.js` (gros : à lire par morceaux) : Point d'entrée de l'appli : texte saisi ou collé, point affiché (render), AirOps et itinéraire, événements, démarrage.
-  Tests : nav.test.js.
+- `app.js` : Point d'entrée de l'appli : texte saisi ou collé, lecture affichée (render : ce qui est montré et ouvert selon la confiance), point repris du suivi ou…
 
 ## core/ (socle commun à tous les écrans : outils, coordonnées, confiance, types de points, écrans)
 
@@ -30,7 +29,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : confidence, trusted, carryDoubt.
   Tests : trust.test.js.
 - `core/util.js` : Petits outils partagés : DOM, échappement, formats, copie.
-  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, copy, execCopy, clip, tilesFor, initTiles, ico, openTile.
+  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ico, openTile.
   Tests : tiles.test.js, version.test.js.
 
 ## photo/ (écran Point, lecture d'une photo : photo affichée, chaîne de lecture, lot, traitement d'image)
@@ -67,15 +66,26 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : coordZone, wordsConf.
   Tests : zone.test.js.
 
-## point/ (écran Point, hors photo : correction aux molettes, liens Google Maps, historique)
+## point/ (écran Point, hors photo : tuile du point affiché, AirOps et itinéraire, correction aux molettes, liens Google Maps, historique)
 
 - `point/fix.js` : Correction de la lecture à la main : chaque chiffre devient une molette, comme un cadenas à code.
   Exporte : openFix, closeFix, initFix.
 - `point/geocode.js` : Position d'un lieu désigné par son nom dans un lien Google Maps (« Nom, adresse, code postal commune »), sans coordonnées : son adresse est cherchée…
   Exporte : addressQuery, pickAddress, geocode, addressNote.
   Tests : geocode.test.js.
+- `point/goblock.js` : AirOps et Itinéraire, sous le point affiché : les deux boutons et « Autre appli GPS », grisés tant que le point est retenu, hors de France ou inversé…
+  Exporte : goBlock, initGoBlock, airopsGo, toggleGoHelp.
 - `point/history.js` : Historique des 10 derniers points (stockage local du téléphone).
   Exporte : loadHist, scheduleHist, flushHist, cancelHist, dropHist, drawHist.
+- `point/intrack.js` : Sous le point affiché : sa place dans le suivi (son numéro et son type, ou le bouton pour l'y ajouter), d'où il est repris (suivi, repère), et…
+  Exporte : fromLabel, trackSlot, sayTrack.
+- `point/lookup.js` : Lien Google Maps sans coordonnées : lien court (maps.app.goo.gl) lu par le relais, lieu désigné par son nom dont l'adresse est cherchée.
+  Exporte : initLookup, shortHtml, withSpot, spotHtml, shortBusy, spotBusy, retryLookup.
+- `point/point-calc.js` : Point affiché, partie calcul (sans DOM, testée sous Node) : lecture dans le format de sa source, ce qui ferme AirOps et Itinéraire, ce qu'une lecture…
+  Exporte : srcLines, goStop, warnings, eqRows, eqText, undoable.
+  Tests : point.test.js.
+- `point/point.js` : Tuile « Point de la victime », son dessin : état de la tuile, point absent (attente, lecture en cours, lien sans coordonnées), point sûr, point…
+  Exporte : hideSend, drawEmpty, drawPoint, drawOthers.
 - `point/shortlink.js` : Liens courts Google Maps (maps.app.goo.gl) : lus par le relais relais/worker.js, qui suit leurs redirections (une page web ne le peut pas).
   Exporte : RELAY, relayText, expandShort.
   Tests : shortlink.test.js.

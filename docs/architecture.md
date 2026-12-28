@@ -14,7 +14,7 @@ feuille de styles (`app.css`), un service worker (`sw.js`). L'index des modules,
 - Un module importe vers le socle, jamais l'inverse : `core/` n'importe aucun autre dossier ; un module `*-calc.js`
   n'importe pas son écran.
 - Au-delà de 600 lignes, un module est à découper avant d'y ajouter une fonction (l'index le signale « gros »).
-  Restent à découper : `js/app.js`, `js/photo/ocr.js`, `js/core/parser.js`.
+  Restent à découper : `js/photo/ocr.js`, `js/core/parser.js`.
 
 ## Hors de js/
 
@@ -57,6 +57,7 @@ Photo(s) ─► pipeline.js, la même chaîne pour une photo seule (auto.js l'af
               fix.js (molettes) : texte corrigé ─► parse() à nouveau, point vérifié à la main
 ```
 
+- `js/app.js` garde la lecture en cours et décide de ce qui est montré (`render`) ; la tuile du point est dessinée par `js/point/point.js`, à partir des calculs de `js/point/point-calc.js` (format de la source, avertissements, autres formats), avec `goblock.js` (AirOps, itinéraire), `intrack.js` (place dans le suivi) et `lookup.js` (lien court, lieu désigné par son nom).
 - `js/core/parser.js` est le cœur : son en-tête décrit l'algorithme, le barème des candidats (`SCORE`, `PEN`) et les structures de données (`Candidate`, `ParseResult`).
 - Une photo, seule ou dans un lot, a une fiche (`js/photo/shot.js`) et passe par les mêmes fonctions à chaque étape : `newShot` (date : EXIF, sinon fichier), `readShot` (chaîne de `pipeline.js`), `auto.openShot` (photo affichée telle que lue), `app.showShot` (point de l'animal, ou `clearPoint` si rien n'est lu), `fixShot` (correction, confirmation), `sendShot` (suivi). Le lot n'ajoute qu'une liste et une boucle. Toute évolution d'une étape se fait dans sa fonction, jamais dans un seul des deux parcours.
 - Le point affiché est effacé dès qu'une lecture commence et chaque fois qu'elle ne donne rien : le point d'une photo précédente ne reste jamais à l'écran.

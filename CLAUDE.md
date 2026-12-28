@@ -18,17 +18,17 @@ npm run e2e                             # tous les scénarios (3 à 4 min) : seu
 
 ## Où chercher
 
-| Besoin | Où |
-| --- | --- |
-| Quel module fait quoi, ce qu'il exporte, ses tests | `js/CLAUDE.md` (index fabriqué, à lire avant d'ouvrir du code) |
-| Chemin d'un point, structure d'un résultat de `parse()`, écrans, jetons de style | `docs/architecture.md` |
-| Ce que fait l'appli pour l'utilisateur, fonction par fonction | `docs/fonctionnalites.md` (16 Ko : chercher par mot, ne pas lire en entier) |
-| Tests, scénarios de bout en bout | `docs/tests.md`, `e2e/CLAUDE.md` |
-| Favori Pat'rouille, relais des liens courts | `docs/favori.md`, `docs/relais.md` |
+| Besoin                                                                           | Où                                                                          |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Quel module fait quoi, ce qu'il exporte, ses tests                               | `js/CLAUDE.md` (index fabriqué, à lire avant d'ouvrir du code)              |
+| Chemin d'un point, structure d'un résultat de `parse()`, écrans, jetons de style | `docs/architecture.md`                                                      |
+| Ce que fait l'appli pour l'utilisateur, fonction par fonction                    | `docs/fonctionnalites.md` (16 Ko : chercher par mot, ne pas lire en entier) |
+| Tests, scénarios de bout en bout                                                 | `docs/tests.md`, `e2e/CLAUDE.md`                                            |
+| Favori Pat'rouille, relais des liens courts                                      | `docs/favori.md`, `docs/relais.md`                                          |
 
-Dossiers de `js/` : `core/` socle (util, parser, trust, kinds, nav) · `photo/` lecture d'une photo · `point/` correction,
-liens, historique · `drone/` Pilot 2 · `map/` carte, 3D, mesure, vue directe · `track/` suivi · `share/` partage, favori.
-`js/app.js` relie les écrans.
+Dossiers de `js/` : `core/` socle (util, parser, trust, kinds, nav) · `photo/` lecture d'une photo · `point/` tuile du
+point, correction, liens, historique · `drone/` Pilot 2 · `map/` carte, 3D, mesure, vue directe · `track/` suivi ·
+`share/` partage, favori. `js/app.js` relie les écrans.
 
 ## Lire peu
 

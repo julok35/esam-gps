@@ -1,6 +1,6 @@
 /* Fiche d'une photo : tout ce que l'appli sait d'elle (date, lecture, correction, état), et les étapes communes à une
    photo seule et à un lot de photos : la dater, la lire, retenir son point, le verser au suivi. Les deux parcours
-   n'ont que ces fonctions ; rien n'est affiché ici (la photo et ses étapes : auto.js ; le point : app.js). */
+   n'ont que ces fonctions ; rien n'est affiché ici (la photo et ses étapes : auto.js ; le point : app.js et point/point.js). */
 import * as ocr from './ocr.js';
 import { readPhoto, NO_ZONE, NO_READ } from './pipeline.js';
 import { exifDate } from './exif.js';

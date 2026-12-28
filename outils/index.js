@@ -11,7 +11,8 @@ const DOMAINS = {
   '': "point d'entrée",
   core: 'socle commun à tous les écrans : outils, coordonnées, confiance, types de points, écrans',
   photo: "écran Point, lecture d'une photo : photo affichée, chaîne de lecture, lot, traitement d'image",
-  point: 'écran Point, hors photo : correction aux molettes, liens Google Maps, historique',
+  point:
+    'écran Point, hors photo : tuile du point affiché, AirOps et itinéraire, correction aux molettes, liens Google Maps, historique',
   drone: 'écran Drone',
   map: 'écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole',
   track: 'écran Suivi',
