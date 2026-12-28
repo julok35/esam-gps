@@ -24,6 +24,7 @@
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
   <symbol id="i-drone" viewBox="0 0 24 24"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M7.5 7.5l2.5 2.5M16.5 7.5L14 10M7.5 16.5l2.5-2.5M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></symbol>
+  <symbol id="i-situer" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 7.5l7.7 7.7M15.5 9.8v5.7H9.8"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
   <symbol id="i-track" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M6.8 16.2l3.8-6M13.8 9.4l3.6 2.9"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 1.9M12 16.8v.2"/></symbol>
@@ -42,6 +43,13 @@
   <symbol id="i-k-ent" viewBox="0 0 24 24"><path d="M3.5 9.5v5h3.7L12 19V5L7.2 9.5z"/><path d="M15.3 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/></symbol>
   <symbol id="i-k-req" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.8"/><path d="M4.5 20.5c0-4.2 3.2-6.7 7.5-6.7s7.5 2.5 7.5 6.7"/></symbol>
   <symbol id="i-k-sec" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M9 8V4.5h6V8M12 11v6M9 14h6"/></symbol>
+  <symbol id="i-d-up" viewBox="0 0 24 24"><path d="M12 21V4M5 11l7-7 7 7"/></symbol>
+  <symbol id="i-d-down" viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></symbol>
+  <symbol id="i-d-left" viewBox="0 0 24 24"><path d="M21 12H4M11 5l-7 7 7 7"/></symbol>
+  <symbol id="i-d-right" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+  <symbol id="i-d-level" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16"/></symbol>
+  <symbol id="i-d-axis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+  <symbol id="i-d-card" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke-width="1" d="M17 7l-3 7-7 3 3-7z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></symbol>
 </svg>
 <header class="band">
@@ -255,6 +263,73 @@
       </div>
     </details>
   </section>
+  <section class="scr" id="scr-situer" aria-label="Situer">
+    <p class="sit-test flush">À l'essai : à valider à l'entraînement avec un cordiste avant tout usage en secours.</p>
+    <details class="block tile" id="sitMeas" open>
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-situer"/></svg><h2 class="tt">Mesures</h2></summary>
+      <div class="tile-b">
+        <div class="sit-list" id="sitList">
+          <div class="seg3 seg2" role="group" aria-label="Valeurs lues sur la vidéo">
+            <button type="button" data-sit="how" data-v="coord">Coordonnées</button>
+            <button type="button" data-sit="how" data-v="polar">Distance et cap</button>
+          </div>
+          <div class="sit-pts" id="sitPts"></div>
+        </div>
+        <div class="sit-form" id="sitForm" role="group" aria-labelledby="sitFormT" hidden>
+          <div class="sit-head">
+            <h3 class="sit-t" id="sitFormT" tabindex="-1"></h3>
+            <button class="btn sec" type="button" data-key="cancel">Annuler</button>
+          </div>
+          <div class="sit-edit" id="sitEdit">
+            <div class="sit-fields" id="sitFields"></div>
+            <p class="sit-msg flush" id="sitMsg" role="status"></p>
+            <div class="pave" id="sitPave" role="group" aria-label="Pavé numérique">
+              <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+              <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+              <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+              <button class="pave-w" type="button" data-key="back">Effacer</button><button type="button" data-key="0">0</button><button class="pave-w pave-go" type="button" data-key="next" id="sitNext">Suivant</button>
+            </div>
+          </div>
+          <div class="sit-review" id="sitReview" hidden>
+            <p class="flush">Comparez chaque chiffre avec l'écran vidéo de la radiocommande.</p>
+            <dl class="sit-read" id="sitRead"></dl>
+            <button class="btn big wide" type="button" data-key="ok" id="sitOk">J'ai relu, c'est juste</button>
+            <button class="btn sec big wide" type="button" data-key="edit">Corriger</button>
+          </div>
+        </div>
+      </div>
+    </details>
+    <details class="block tile" id="sitRes" open>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h3.7L12 19V5L7.2 9.5z"/><path d="M15.3 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/></svg><h2 class="tt">Résultat</h2></summary>
+      <div class="tile-b" id="sitOut" tabindex="-1"></div>
+    </details>
+    <details class="block tile" id="sitWho">
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.8"/><path d="M4.5 20.5c0-4.2 3.2-6.7 7.5-6.7s7.5 2.5 7.5 6.7"/></svg><h2 class="tt">Intervention</h2></summary>
+      <div class="tile-b">
+        <div class="tp-name"><label class="lbl" for="sitTo">Qui est appelé</label><input class="tname" type="text" id="sitTo" data-name="to" maxlength="40" autocomplete="off"></div>
+        <div class="tp-name"><label class="lbl" for="sitFrom">Qui appelle</label><input class="tname" type="text" id="sitFrom" data-name="from" maxlength="40" autocomplete="off"></div>
+        <div class="tp-name"><label class="lbl" for="sitAnimal">Animal</label><input class="tname" type="text" id="sitAnimal" data-name="animal" maxlength="40" autocomplete="off" placeholder="Animal"></div>
+        <button class="btn sec wide" type="button" data-sit="new">Nouvelle intervention</button>
+      </div>
+    </details>
+    <details class="block tile" id="sitHelp">
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><h2 class="tt">Comment mesurer</h2></summary>
+      <div class="tile-b">
+        <ol class="how-steps">
+          <li>Placez le drone face à la paroi, décalé des cordistes, jamais à leur aplomb.</li>
+          <li>Visez au télémètre le rocher à côté du secouriste, puis le rocher à côté de l'animal. Pour viser, tournez le drone, pas la nacelle seule.</li>
+          <li>Tapez les valeurs lues sur la vidéo, relisez-les, puis annoncez la phrase à la radio.</li>
+          <li>La gauche et la droite s'entendent face à la paroi, comme le secouriste sur corde.</li>
+          <li>Quand le secouriste avance, seule sa mesure est refaite.</li>
+        </ol>
+        <ul class="sit-rules">
+          <li>Le dénivelé n'est pas une longueur de corde : garder une marge et un nœud en bout de corde.</li>
+          <li>Le résultat informe, le cordiste décide.</li>
+          <li>Un chiffre annoncé est toujours précédé de "environ".</li>
+        </ul>
+      </div>
+    </details>
+  </section>
   <section class="scr" id="scr-map" aria-label="Carte">
     <div class="block" id="mapCard">
       <h2 class="sr-only">Carte et guidage</h2>
@@ -382,6 +457,7 @@
         <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, corriger, AirOps, itinéraire.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli, autres formats.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Saisie du repère dans DJI Pilot 2.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="situer"><svg class="ic" aria-hidden="true"><use href="#i-situer"/></svg><span><b>Situer</b>À l'essai. Dire à la radio où est l'animal par rapport au secouriste sur corde, d'après deux visées au télémètre du drone : plus haut ou plus bas, à gauche ou à droite.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Barre sous la carte : zoom, « Centrer », « 3D » (deux doigts pour tourner et incliner), « Outils », « Agrandir ». Dans « Outils » : poser un repère ; décollage du drone, pour vérifier que le relief ne masque pas la zone de recherche (en orange, ce qui bloque ; touchez la zone pour une coupe du terrain) ; étiquettes à côté des points (faute de place, il en manque : zoomez ou agrandissez la carte) ; fonds, dont le plan IGN avec relief, et relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout. Plus bas : distance, dénivelé, pente et passages raides entre deux points. En 3D, une ligne droite en l'air relie ces deux points, de la radiocommande au drone : verte tant que rien ne gêne, rouge après l'obstacle ; « Centrer » la montre de côté.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="track"><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><span><b>Suivi</b>Signalements successifs d'un même animal.</span></button></li>
         </ul>
@@ -461,6 +537,7 @@
   <button class="tab" type="button" data-nav="point" aria-controls="scr-point"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-pin"/></svg><b class="tab-b" id="tb-point" hidden></b></span><span class="tab-t">Point</span></button>
   <button class="tab" type="button" data-nav="send" aria-controls="scr-send"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-share"/></svg><b class="tab-b" id="tb-send" hidden></b></span><span class="tab-t">Envoyer</span></button>
   <button class="tab" type="button" data-nav="drone" aria-controls="scr-drone"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-drone"/></svg><b class="tab-b" id="tb-drone" hidden></b></span><span class="tab-t">Drone</span></button>
+  <button class="tab" type="button" data-nav="situer" aria-controls="scr-situer"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-situer"/></svg><b class="tab-b" id="tb-situer" hidden></b></span><span class="tab-t">Situer</span></button>
   <button class="tab" type="button" data-nav="map" aria-controls="scr-map"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-map"/></svg><b class="tab-b" id="tb-map" hidden></b></span><span class="tab-t">Carte</span></button>
   <button class="tab" type="button" data-nav="track" aria-controls="scr-track"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-track"/></svg><b class="tab-b" id="tb-track" hidden></b></span><span class="tab-t">Suivi</span></button>
   <button class="tab" type="button" data-nav="help" aria-controls="scr-help"><span class="tab-i"><svg class="tab-ic" aria-hidden="true"><use href="#i-help"/></svg><b class="tab-b" id="tb-help" hidden></b></span><span class="tab-t">Aide</span></button>

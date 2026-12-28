@@ -28,7 +28,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `core/kinds.js` : Type d'un point du suivi ou d'un repère : ce qu'il montre (collier, animal vu, personne), avec son pictogramme et sa couleur (.k-* dans app.css), les…
   Exporte : KINDS, cleanKind, kindName, kindFrom, isAnimal, kindPin, kindCls, kindSelect, useButtons.
   Tests : kinds.test.js.
-- `core/nav.js` : Écrans de l'appli : six écrans côte à côte (Point, Envoyer, Drone, Carte, Suivi, Aide), que l'on fait glisser du doigt ou que l'on choisit par la…
+- `core/nav.js` : Écrans de l'appli : sept écrans côte à côte (Point, Envoyer, Drone, Situer, Carte, Suivi, Aide), que l'on fait glisser du doigt ou que l'on choisit…
   Exporte : SCREENS, screenAt, badges, screen, goScreen, initNav.
   Tests : nav.test.js.
 - `core/parser.js` : Moteur de détection de coordonnées dans un texte bruité (lecture OCR, copier-coller, saisie).
@@ -110,6 +110,19 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `drone/pilot.js` : Écran Drone : saisie DJI Pilot 2 (longitude, latitude, altitude ASL dans l'ordre de l'écran « Modifier les repères ») et écran du téléphone gardé…
   Exporte : pilotDM, drawPilot, pilotCtx, initPilot.
   Tests : pilot.test.js.
+
+## situer/ (écran Situer : l'animal par rapport au secouriste sur corde (dénivelé, gauche ou droite), phrase radio)
+
+- `situer/saisie-calc.js` : Écran Situer, saisie et fiche gardée (sans DOM, testées sous Node) : chiffres tapés au pavé vers valeurs, champ plein, minutes valides, relecture,…
+  Exporte : FIELDS, fieldError, shownDigits, newEntry, reviewEntry, pickField, flipHemi, nextField, typeDigit, eraseDigit, editAgain, textOf, reviewLines, degOf, presetDeg, newFiche, withHow, withPoint, withMoved, pointOf, applyEntry, NAMES, readStore.
+  Tests : saisie.test.js.
+- `situer/saisie.js` : Écran Situer, saisie d'une mesure : champs, pavé numérique à l'écran (gants, plein soleil), relecture en grand.
+  Exporte : saisieOpen, openSaisie, closeSaisie, initSaisie.
+- `situer/situer-calc.js` : Écran Situer, partie calcul (sans DOM, testée sous Node) : l'animal par rapport au secouriste sur corde, contrôles, phrase radio.
+  Exporte : LIMITS, wallCap, delta, locate, checks, announce, roundM, cardinal, headline, phrase.
+  Tests : situer.test.js.
+- `situer/situer.js` : Écran Situer : l'animal par rapport au secouriste sur corde, à dire à la radio.
+  Exporte : initSituer.
 
 ## map/ (écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole)
 

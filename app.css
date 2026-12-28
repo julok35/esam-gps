@@ -1,4 +1,4 @@
-/* Fiche terrain ESAM : bandeau Bleu glacier, six écrans à faire glisser, barre de pictogrammes au pouce, résultat en
+/* Fiche terrain ESAM : bandeau Bleu glacier, sept écrans à faire glisser, barre de pictogrammes au pouce, résultat en
    gros chiffres, carte pleine largeur. */
 :root {
   --noir: #111111;
@@ -3133,7 +3133,7 @@ small {
   position: relative;
   z-index: 1100;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   background: var(--surface);
   border-top: var(--b-fort) solid var(--noir);
   padding: 0 max(0px, calc(50% - 340px)) env(safe-area-inset-bottom, 0px);
@@ -3151,14 +3151,14 @@ small {
   color: var(--muted);
   cursor: pointer;
   font: 600 var(--fs-xs)/1.1 var(--f-label);
-  letter-spacing: var(--ls-btn);
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 .tab-i {
   position: relative;
   display: grid;
   place-items: center;
-  width: 50px;
+  width: 46px;
   height: 30px;
   border-radius: var(--r-pill);
   border: var(--b-ctl) solid transparent;
@@ -3222,7 +3222,7 @@ small {
   }
   .tabs {
     grid-template-columns: none;
-    grid-template-rows: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(7, minmax(0, 1fr));
     border-top: 0;
     border-right: var(--b-fort) solid var(--noir);
     padding: 0 0 0 env(safe-area-inset-left, 0px);
@@ -3572,4 +3572,314 @@ body.map-full {
 .m3d .maplibregl-popup-content {
   max-height: 230px;
   overflow-y: auto;
+}
+
+/* Écran Situer (js/situer/) : mesures, pavé numérique, relecture, résultat à dire à la radio. « À l'essai » reste en vue
+   en haut de l'écran, au-dessus de ce qui défile. */
+#scr-situer {
+  scroll-padding-top: 54px;
+}
+.sit-test {
+  position: sticky;
+  top: -12px;
+  z-index: 5;
+  padding: 6px 10px;
+  border: var(--b-fin) solid var(--ctl);
+  border-radius: var(--r-m);
+  background: var(--pale);
+  font: 600 var(--fs-xs)/1.3 var(--f-label);
+  letter-spacing: 0.01em;
+}
+.seg2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sit-list,
+.sit-pts {
+  display: grid;
+  gap: 10px;
+}
+.sit-pt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-top: 10px;
+  border-top: var(--b-fin) solid var(--line);
+}
+.sit-pt > div {
+  display: grid;
+  gap: 1px;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.sit-pt > div > b {
+  font: 700 var(--fs-lg)/1.3 var(--f-label);
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+}
+.sit-pt small {
+  color: var(--muted);
+}
+.sit-pt .btn {
+  min-width: 96px;
+}
+/* saisie : le champ en cours en jaune ; sa valeur est surlignée quand le prochain chiffre la remplace */
+.sit-form,
+.sit-review {
+  display: grid;
+  gap: 8px;
+}
+.sit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sit-t {
+  margin: 0;
+  font: 700 var(--fs-xl)/1.2 var(--f-label);
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+}
+.sit-edit {
+  display: grid;
+  gap: 6px;
+}
+.sit-fields {
+  display: grid;
+  gap: 6px;
+}
+.sit-f {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.sit-f.dm {
+  grid-template-columns: minmax(0, 1fr) var(--hit) 60px 118px;
+  gap: 4px;
+}
+.sit-k {
+  font: 600 var(--fs-md)/1.15 var(--f-label);
+}
+.sit-v,
+.sit-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  align-content: center;
+  min-width: 0;
+  height: var(--hit);
+  padding: 7px 2px;
+  border: var(--b-ctl) solid var(--ctl);
+  border-radius: var(--r-s);
+  background: var(--field);
+  color: var(--fg);
+  font: 700 var(--fs-2xl)/1.2 var(--f-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sit-v b {
+  font-weight: inherit;
+}
+.sit-v i {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 500;
+}
+.sit-v small {
+  margin-left: 6px;
+  font-size: var(--fs-lg);
+}
+.sit-v.on {
+  border-color: var(--noir);
+  border-width: var(--b-fort);
+  padding-block: 6px;
+  background: var(--jaune);
+  color: var(--noir);
+}
+.sit-v.on i {
+  color: var(--encre2);
+}
+.sit-v.fresh b {
+  background: var(--noir);
+  color: var(--jaune);
+}
+.sit-v.bad {
+  border-color: var(--rouge);
+  background: #ffffff;
+  color: var(--rouge-fonce);
+}
+/* lettre N / S, E / O : teinte et forme à part, comme sur les molettes */
+.sit-h {
+  border-color: var(--noir);
+  border-radius: var(--r-pill);
+  background: var(--glacier);
+  color: var(--noir);
+}
+/* deux lignes réservées : une consigne plus longue ne déplace pas le pavé sous le doigt */
+.sit-msg {
+  display: grid;
+  align-items: center;
+  min-height: 2.5em;
+  font: 600 var(--fs-md)/1.25 var(--f-label);
+}
+.sit-msg.bad {
+  color: var(--alerte);
+  font-weight: 700;
+}
+/* pavé : aussi haut que l'écran le permet ; un doigt qui dérape ne change pas d'écran et ne zoome pas */
+.pave {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.pave button {
+  min-width: 0;
+  min-height: 56px;
+  height: clamp(56px, calc((100svh - 510px) / 4), 88px);
+  padding: 0 2px;
+  border: var(--b-ctl) solid var(--noir);
+  border-radius: var(--r-m);
+  background: #ffffff;
+  color: #000000;
+  font: 700 2rem/1 var(--f-label);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pave button:active {
+  background: var(--glacier);
+}
+.pave .pave-w {
+  background: var(--soft);
+  color: var(--fg);
+  font-size: var(--fs-lg);
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+}
+.pave .pave-go {
+  background: var(--jaune);
+  color: var(--noir);
+}
+/* relecture et résultat : noir sur blanc quel que soit le thème, comme la saisie DJI Pilot 2 */
+.sit-read,
+.sit-res,
+.sit-say {
+  margin: 0;
+  border: var(--b-fort) solid #000000;
+  border-radius: var(--r-m);
+  background: #ffffff;
+  color: #000000;
+  color-scheme: light;
+}
+.sit-read {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+.sit-read dt {
+  font: 600 var(--fs-md)/1.2 var(--f-label);
+  color: #333333;
+}
+.sit-read dd {
+  margin: 0;
+  font: 700 clamp(1.8rem, 11.5vw, 3.6rem)/1.1 var(--f-label);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.sit-res {
+  display: grid;
+}
+.sit-big {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 8px;
+}
+.sit-big + .sit-big {
+  border-top: var(--b-ctl) solid #000000;
+}
+.sit-arrow {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border-radius: var(--r-m);
+  background: var(--jaune);
+}
+.sit-arrow .bi {
+  width: 48px;
+  height: 48px;
+  stroke-width: 3;
+}
+.sit-w {
+  font: 700 clamp(1.7rem, 8.4vw, 3.2rem)/1.05 var(--f-label);
+  overflow-wrap: anywhere;
+}
+.sit-w span {
+  display: inline-block;
+}
+.sit-w b {
+  font-size: 1.7em;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+.sit-say {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--hit);
+  padding: 10px 12px;
+  text-align: left;
+  font: 700 clamp(1.2rem, 5.6vw, 1.7rem)/1.3 var(--f-body);
+  cursor: pointer;
+}
+.sit-say small {
+  color: #333333;
+  font-weight: 500;
+}
+.sit-warn {
+  padding: 10px 12px;
+  border: var(--b-ctl) solid var(--rouge);
+  border-radius: var(--r-m);
+  background: var(--pale);
+  font-weight: 700;
+}
+.sit-more {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+}
+/* rien n'est faux, il manque seulement une mesure : pas de rouge */
+.hold.todo {
+  border-color: var(--ctl);
+  background: var(--soft);
+}
+.sit-rules {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  font-weight: 700;
+}
+#sitOut:focus,
+.sit-t:focus {
+  outline: none;
+  box-shadow: none;
+}
+/* écran large ou à l'horizontale : le pavé à droite des champs */
+@container (min-width: 620px) {
+  .sit-edit {
+    grid-template: 'fields pave' auto 'msg pave' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .pave {
+    grid-area: 1 / 2 / 3 / 3;
+  }
 }
