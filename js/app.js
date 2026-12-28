@@ -1,4 +1,5 @@
-/* GPS ESAM : point d'entrée. Lecture du texte, affichage du résultat, liens, événements. */
+/* Point d'entrée de l'appli : texte saisi ou collé, point affiché (render), AirOps et itinéraire, événements,
+   démarrage. Il relie les écrans entre eux ; ce qui n'appartient qu'à un écran va dans le module de cet écran. */
 import { $, esc, f6, fmtWhen, copy, clip, state, VERSION, initTiles, openTile, ico } from './core/util.js';
 import { checkPoint, ddText, airopsUrl, routeUrl, geoUrl, ignUrl } from './core/go.js';
 import { parse, toDMM, toDMS, toUTM, shortLinks } from './core/parser.js';
