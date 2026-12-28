@@ -14,22 +14,22 @@ feuille de styles (`app.css`), un service worker (`sw.js`). L'index des modules,
 - Un module importe vers le socle, jamais l'inverse : `core/` n'importe aucun autre dossier ; un module `*-calc.js`
   n'importe pas son écran.
 - Au-delà de 600 lignes, un module est à découper avant d'y ajouter une fonction (l'index le signale « gros »).
-  Restent à découper : `js/app.js`, `js/map/map.js`, `js/photo/ocr.js`, `js/core/parser.js`.
+  Restent à découper : `js/app.js`, `js/photo/ocr.js`, `js/core/parser.js`.
 
 ## Hors de js/
 
-| Fichier | Rôle |
-| --- | --- |
-| `index.html`, `app.css` | Page et styles |
-| `relais/worker.js` | Relais des liens courts Google Maps : Cloudflare Worker à installer à part (voir [relais.md](relais.md)) |
-| `favori/patrouille.js` | Source lisible du favori, lancée dans la page d'une fiche Pat'rouille (elle n'est pas chargée par l'appli) |
-| `favori/build.js` | Fabrique `js/share/favori-code.js` à partir de la source (terser, outil de développement) |
-| `sw.js` | Service worker : appli hors ligne, moteur de lecture et tuiles en cache |
-| `test/` | Tests Node (`node --test`), dont une vraie photo d'écran Garmin en niveaux de gris |
-| `e2e/` | Scénario de bout en bout dans un navigateur (Playwright, hors dépôt) : photo seule et lot de photos, étape par étape (`parcours.js`) ; favori Pat'rouille sur une fausse fiche (`favori.js`) |
-| `eslint.config.js`, `.prettierrc.json`, `.editorconfig` | Règles de qualité et de mise en forme |
-| `vendor/` | Leaflet 1.9.4, MapLibre GL JS 5.24.2 (version « csp », sans code évalué), qrcode-generator 1.4.4, tesseract.js 7.0.0 (bibliothèque, worker, moteur WebAssembly et langue), polices (licence OFL ; Montserrat et Roboto Condensed sont variables, de 100 à 900, déclarées comme telles dans `fonts.css`) |
-| `outils/` | Outils de développement : index des modules (`index.js`), compte rendu court des tests (`rapport-tests.js`) |
+| Fichier                                                 | Rôle                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`, `app.css`                                 | Page et styles                                                                                                                                                                                                                                                                                          |
+| `relais/worker.js`                                      | Relais des liens courts Google Maps : Cloudflare Worker à installer à part (voir [relais.md](relais.md))                                                                                                                                                                                                |
+| `favori/patrouille.js`                                  | Source lisible du favori, lancée dans la page d'une fiche Pat'rouille (elle n'est pas chargée par l'appli)                                                                                                                                                                                              |
+| `favori/build.js`                                       | Fabrique `js/share/favori-code.js` à partir de la source (terser, outil de développement)                                                                                                                                                                                                               |
+| `sw.js`                                                 | Service worker : appli hors ligne, moteur de lecture et tuiles en cache                                                                                                                                                                                                                                 |
+| `test/`                                                 | Tests Node (`node --test`), dont une vraie photo d'écran Garmin en niveaux de gris                                                                                                                                                                                                                      |
+| `e2e/`                                                  | Scénario de bout en bout dans un navigateur (Playwright, hors dépôt) : photo seule et lot de photos, étape par étape (`parcours.js`) ; favori Pat'rouille sur une fausse fiche (`favori.js`)                                                                                                            |
+| `eslint.config.js`, `.prettierrc.json`, `.editorconfig` | Règles de qualité et de mise en forme                                                                                                                                                                                                                                                                   |
+| `vendor/`                                               | Leaflet 1.9.4, MapLibre GL JS 5.24.2 (version « csp », sans code évalué), qrcode-generator 1.4.4, tesseract.js 7.0.0 (bibliothèque, worker, moteur WebAssembly et langue), polices (licence OFL ; Montserrat et Roboto Condensed sont variables, de 100 à 900, déclarées comme telles dans `fonts.css`) |
+| `outils/`                                               | Outils de développement : index des modules (`index.js`), compte rendu court des tests (`rapport-tests.js`)                                                                                                                                                                                             |
 
 Le moteur WebAssembly de Tesseract (`vendor/tesseract/core-7`, tesseract.js-core 7.0.0) et la langue (`vendor/tesseract/lang`, @tesseract.js-data/eng 1.0.0, modèle `4.0.0_best_int`) sont hébergés avec l'appli : aucun code ni donnée ne vient d'un autre site. Ces 7 Mo ne sont téléchargés qu'au premier usage ou par le bouton « Préparer la lecture de photo sans réseau », puis gardés par le service worker d'une version de l'appli à l'autre. Pour changer de version de Tesseract : remplacer les fichiers, renommer le dossier du moteur (`core-7`) dans `js/photo/reader.js` et `sw.js`, puis vérifier les lectures sur de vraies photos.
 

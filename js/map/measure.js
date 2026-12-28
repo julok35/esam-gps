@@ -5,7 +5,8 @@ import { distM } from '../core/parser.js';
 import { $, esc, f6, fmtDist, copy, state } from '../core/util.js';
 import { altitudes, fmtDelta } from './place.js';
 import { profileSvg } from './profile.js';
-import { hookMap, setMarks, setMeasure, mapSay, probe } from './map.js';
+import { hookMap, mapSay, probe } from './map.js';
+import { setMarks, setMeasure } from './map-overlays.js';
 import { cleanKind, kindName, kindPin, kindCls, kindSelect, useButtons } from '../core/kinds.js';
 import { cleanMarks, sampleLine, measure, glue, n1, measureLines, nextLetter } from './measure-calc.js';
 

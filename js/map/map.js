@@ -1,11 +1,12 @@
-/* Carte Leaflet (IGN, topo, photo aérienne, OSM ; relief LiDAR par-dessus), plein écran, passage en 3D (dessin :
-   js/map/map3d.js), position du téléphone, distance et cap. */
-import { $, f6, esc, fmtDist, fmtWhen, CARD, state } from '../core/util.js';
+/* Carte Leaflet, le cœur : fonds (IGN, topo, photo aérienne, OSM) et relief LiDAR, barre sous la carte, pose d'un
+   repère, passage en 3D (dessin : map3d.js), points du suivi, cadrages, position du téléphone, distance et cap.
+   À part : carte en grand (map-full.js), étiquettes (map-tags.js), dessin des repères (map-pins.js), couches de la
+   mesure et de la vue directe (map-overlays.js), calculs (map-calc.js). */
+import { $, f6, fmtDist, CARD, state } from '../core/util.js';
 import { distM, bearing } from '../core/parser.js';
-import { updateRelief, knownAlt, fmtAlt } from './place.js';
+import { updateRelief } from './place.js';
 import { updateCompass } from './compass.js';
-import { goScreen } from '../core/nav.js';
-import { isAnimal, kindName, kindPin, kindCls, useButtons } from '../core/kinds.js';
+import { isAnimal } from '../core/kinds.js';
 import {
   in3d,
   open3d,
@@ -19,11 +20,13 @@ import {
   zoom3d,
   north3d,
   zone3d,
-  block3d,
-  sight3d,
-  side3d
+  block3d
 } from './map3d.js';
-import { FONDS, lidarUrl, placeTags, groupPins, pinLabel, bothView, focusView } from './map-calc.js';
+import { FONDS, lidarUrl, groupPins, bothView, focusView } from './map-calc.js';
+import { initFull } from './map-full.js';
+import { initTags, toggleTags, layTags } from './map-tags.js';
+import { named, POP, near, pinInfo } from './map-pins.js';
+import { initOverlays, overlays, sideView, lines3d, cancelSide } from './map-overlays.js';
 
 let map = null,
   tMark = null,
@@ -59,6 +62,7 @@ export function initMap() {
   map.createPane('lidar');
   map.createPane('zone');
   map.createPane('cut');
+  initOverlays(map, { redraw: show3d, to3d: () => set3d(true) });
   const lidar = (kind, opacity) =>
       L.tileLayer(
         lidarUrl(kind),
@@ -112,7 +116,7 @@ export function initMap() {
   lt.setAttribute('aria-label', 'Fond de carte et relief LiDAR');
   $('mapFonds').append(lt);
   L.control.scale({ imperial: false }).addTo(map);
-  initFull();
+  initFull(map);
   initTools();
   init3d();
   tMark = L.marker([0, 0], {
@@ -141,66 +145,6 @@ export function initMap() {
   $('goMe').addEventListener('click', () => {
     if (state.me) look([[state.me.lat, state.me.lon]], 16);
   });
-}
-
-// ---------- Carte en grand ----------
-// La carte prend tout l'écran (classe map-full, voir app.css) ; le navigateur passe aussi en plein écran, sans sa barre
-// d'adresse, là où il le permet (pas sur iPhone). Centre et zoom sont gardés.
-let full = false;
-function initFull() {
-  $('mapFull').addEventListener('click', () => setFull(!full));
-  nameFull();
-  // plein écran quitté par le téléphone (touche retour, geste) : la carte reprend sa place
-  document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) setFull(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setFull(false);
-  });
-}
-function nameFull() {
-  const b = $('mapFull');
-  b.lastChild.textContent = full ? 'Réduire' : 'Agrandir';
-  b.title = full ? 'Réduire la carte' : 'Agrandir la carte';
-  b.setAttribute('aria-label', b.title);
-}
-/**
- * Carte en grand réduite, puis then(vrai si elle l'était) : tout de suite, ou une fois le plein écran du navigateur
- * quitté. La page change alors de taille, et le navigateur se recale sur l'écran Carte : mener ailleurs avant ne tient pas.
- */
-export function leaveFull(then) {
-  const was = full,
-    root = document.fullscreenElement;
-  setFull(false);
-  if (!was || !root) {
-    then(was);
-    return;
-  }
-  let done = false;
-  const go = () => {
-    if (done) return;
-    done = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => then(true)));
-  };
-  document.addEventListener('fullscreenchange', go, { once: true });
-  setTimeout(go, 1000);
-}
-function setFull(on) {
-  if (on === full) return;
-  full = on;
-  document.body.classList.toggle('map-full', on);
-  nameFull();
-  goScreen('map', { now: true, top: true }); // la largeur des écrans a pu changer (téléphone à l'horizontale)
-  map.invalidateSize({ animate: false });
-  const root = document.documentElement;
-  if (on && root.requestFullscreen)
-    root.requestFullscreen().then(
-      () => {
-        if (!full) document.exitFullscreen().catch(() => {}); // réduite entre-temps
-      },
-      () => {} // refusé : la carte occupe déjà toute la page
-    );
-  else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
 // ---------- Barre sous la carte ----------
@@ -234,7 +178,7 @@ function initTools() {
   $('goSight').addEventListener('click', sideView);
   $('mapAdd').addEventListener('click', () => setPlacing(placing === 'mark' ? '' : 'mark'));
   $('mapDeco').addEventListener('click', () => setPlacing(placing === 'takeoff' ? '' : 'takeoff'));
-  $('mapTags').addEventListener('click', () => setTags(!tags));
+  $('mapTags').addEventListener('click', toggleTags);
 }
 
 // ---------- Carte en 3D ----------
@@ -250,7 +194,7 @@ function init3d() {
   say = L.DomUtil.create('p', 'm3d-say', $('map'));
   say.setAttribute('role', 'status');
   say.hidden = true;
-  setTags(tagsKept());
+  initTags();
   map.on('click', (e) => {
     if (!in3d()) tapped({ lat: e.latlng.lat, lon: e.latlng.lng });
   });
@@ -269,63 +213,6 @@ function init3d() {
   };
   c.addTo(map);
   name3d();
-}
-// Étiquettes à côté des points (type, étiquette, date), affichées ou masquées ; le choix est gardé sur le téléphone
-const TAGS = 'esam-gps-map-tags';
-let tags = true;
-function tagsKept() {
-  try {
-    return localStorage.getItem(TAGS) !== '0';
-  } catch (e) {
-    return true;
-  }
-}
-function setTags(on) {
-  tags = on;
-  try {
-    localStorage.setItem(TAGS, on ? '1' : '0');
-  } catch (e) {}
-  $('map').classList.toggle('no-tags', !on);
-  layTags();
-  $('mapTags').lastChild.textContent = on ? 'Masquer les étiquettes' : 'Afficher les étiquettes';
-}
-let tagsRaf = 0;
-function layTags() {
-  cancelAnimationFrame(tagsRaf);
-  tagsRaf = requestAnimationFrame(() => {
-    if (!tags || !$('map').offsetWidth) return;
-    const all = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetWidth),
-      rect = (e) => e.getBoundingClientRect(),
-      // cadre d'un point, pastille du numéro comprise
-      pinRect = (e) => {
-        const r = rect(e),
-          n = e.querySelector('.k-no'),
-          q = n ? rect(n) : r;
-        return { left: r.left, bottom: r.bottom, top: Math.min(r.top, q.top), right: Math.max(r.right, q.right) };
-      },
-      view = in3d() ? '#map .m3d' : '#map .leaflet-map-pane',
-      pins = all(['.pin-n', '.pin-l', '.pin-t', '.pin-o', '.pin-me'].map((c) => `${view} ${c}`).join()),
-      // le point affiché d'abord, puis les plus récents du suivi, puis les repères
-      list = all(`${view} .pin-tag, ${view} .pin-l i`).reverse(),
-      rank = (t) => (t.parentNode.classList.contains('cur') ? 0 : t.classList.contains('pin-tag') ? 1 : 2);
-    list.sort((a, b) => rank(a) - rank(b));
-    const spots = placeTags(
-      list.map((t) => ({ pin: pinRect(t.parentNode), w: rect(t).width, h: rect(t).height })),
-      rect($('map')),
-      [...pins.map(pinRect), ...all('#map .leaflet-control').map(rect)]
-    );
-    list.forEach((t, i) => {
-      const p = t.parentNode,
-        r = rect(p),
-        k = r.width / p.offsetWidth, // le point affiché est dessiné plus grand
-        s = spots[i];
-      t.classList.toggle('off', !s);
-      if (!s) return;
-      t.style.left = `${(s.left - r.left) / k - p.clientLeft}px`;
-      t.style.top = `${(s.top - r.top) / k - p.clientTop}px`;
-      t.style.transform = 'none';
-    });
-  });
 }
 // Pose d'un repère ou du décollage : menu « Outils », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
 let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
@@ -357,164 +244,6 @@ function tapped(p) {
 }
 export function mapSay(text, ms) {
   if (say) tell(text, ms);
-}
-// Repères posés à la main et trait de la mesure en cours
-let handPts = [],
-  handLayer = null,
-  measLine = null,
-  measPts = null;
-const handPin = (m) => {
-  const what = [kindName(m.kind), m.name].filter(Boolean),
-    tag = m.name || kindName(m.kind);
-  return {
-    at: m,
-    html: `<div class="pin-l${kindCls(m.kind)}">${kindPin(m.kind, m.id) || m.id}${tag ? `<i>${esc(tag)}</i>` : ''}</div>`,
-    pop: `<b>${[`Repère ${m.id}`, ...what].map(esc).join(' · ')}</b>${popPlace(m)}${useButtons(`m${m.id}`)}`,
-    label: `${[`Repère ${m.id}`, ...what].join(', ')} : afficher ses coordonnées`
-  };
-};
-// Dans une bulle : coordonnées, qu'un toucher copie
-const popPlace = (p) => {
-  const t = `${f6(p.lat)}, ${f6(p.lon)}`;
-  return `<button class="pop-c" type="button" data-copy="${t}" aria-label="Copier ${t}">${t}</button>`;
-};
-const POP = { maxHeight: 230, minWidth: 210, maxWidth: 230 }; // plusieurs points dans une bulle : elle défile
-export function setMarks(marks) {
-  handPts = marks.map(handPin);
-  if (!map) return;
-  if (handLayer) handLayer.remove();
-  handLayer = L.layerGroup(
-    handPts.map((h) =>
-      named(
-        L.marker([h.at.lat, h.at.lon], {
-          icon: L.divIcon({ className: '', html: h.html, iconSize: [26, 26], iconAnchor: [13, 13] })
-        }),
-        h.label
-      ).bindPopup(h.pop, POP)
-    )
-  ).addTo(map);
-  layTags();
-  show3d();
-}
-export function setMeasure(ab) {
-  measPts = ab;
-  if (!map) return;
-  if (measLine) measLine.remove();
-  // de moi au point affiché : c'est déjà le trait rouge
-  if (ab && ab[0].k === 'me' && ab[1].k === 'cur') measPts = null;
-  measLine = measPts
-    ? L.polyline(
-        measPts.map((p) => [p.lat, p.lon]),
-        { color: '#6B2A86', weight: 4, interactive: false }
-      ).addTo(map)
-    : null;
-  show3d();
-}
-// Zone de recherche vue du décollage (js/map/los.js) : { canvas, n, s, e, w (bords), c (centre), r (rayon) }, ou null
-let zone = null,
-  zoneLayer = null;
-export function setZone(z) {
-  zone = z;
-  if (!map) return;
-  if (zoneLayer) zoneLayer.remove();
-  zoneLayer = z
-    ? L.layerGroup([
-        L.imageOverlay(
-          z.canvas.toDataURL(),
-          [
-            [z.s, z.w],
-            [z.n, z.e]
-          ],
-          { pane: 'zone', className: 'zone-img' }
-        ),
-        L.circle([z.c.lat, z.c.lon], {
-          pane: 'zone',
-          radius: z.r,
-          color: '#111111',
-          weight: 2,
-          fill: false,
-          interactive: false
-        })
-      ]).addTo(map)
-    : null;
-  zone3d(z);
-}
-// Ce qui masque la zone (js/map/los.js) : { pins: [{ lat, lon, n, text }] obstacles numérotés, dots: [{ lat, lon }] tout le
-// relief en cause, cut: { from, to, stop (où la ligne de vue est coupée, ou null), air (voir sight3d) } ou null }, ou null
-let block = null,
-  blockLayer = null,
-  blockPins = [];
-export function setBlock(b) {
-  block = b;
-  blockPins = b
-    ? b.pins.map((o) => ({
-        at: { lat: o.lat, lon: o.lon },
-        html: `<div class="pin-o">${o.n}</div>`,
-        pop: `<b>Obstacle ${o.n}</b><br>Relief ${esc(o.text)}`,
-        label: `Obstacle ${o.n}, relief ${esc(o.text)}`
-      }))
-    : [];
-  if (!map) return;
-  if (blockLayer) blockLayer.remove();
-  const ll = (p) => [p.lat, p.lon],
-    leg = (p, q, color, dashArray) =>
-      L.polyline([ll(p), ll(q)], { pane: 'cut', color, weight: 5, dashArray, interactive: false }),
-    cut = b && b.cut;
-  blockLayer = b
-    ? L.layerGroup([
-        ...b.dots.map((p) =>
-          L.circleMarker(ll(p), {
-            pane: 'cut',
-            radius: 4,
-            color: '#111111',
-            weight: 1,
-            fillColor: '#FF8A00',
-            fillOpacity: 1,
-            interactive: false
-          })
-        ),
-        ...(cut ? [leg(cut.from, cut.stop || cut.to, '#0B7A3B')] : []),
-        ...(cut && cut.stop ? [leg(cut.stop, cut.to, '#C81E1E', '3 9')] : []),
-        ...blockPins.map((o) =>
-          named(
-            L.marker(ll(o.at), {
-              icon: L.divIcon({ className: '', html: o.html, iconSize: [26, 26], iconAnchor: [13, 13] }),
-              zIndexOffset: -1000 // sous le point de l'animal
-            }),
-            o.label
-          ).bindPopup(o.pop)
-        )
-      ]).addTo(map)
-    : null;
-  block3d(b);
-  lines3d();
-  show3d();
-}
-// Lignes de vue en l'air, en 3D seulement : entre les deux points mesurés, et celle de la coupe (air : voir sight3d)
-let sight = null;
-export function setSight(s) {
-  sight = s;
-  lines3d();
-  if (s && wantSide) {
-    side3d(s);
-    wantSide = false;
-  }
-}
-// « Ligne vers le drone, vue de côté » : la 3D s'ouvre s'il le faut, la ligne se cadre dès qu'elle est calculée
-let wantSide = false;
-function sideView() {
-  if (in3d() && sight) side3d(sight);
-  else {
-    wantSide = true;
-    set3d(true);
-  }
-}
-/** Une ligne de vue est à montrer (deux points à portée) ou non. */
-export function offerSight(on) {
-  $('goSight').hidden = !on;
-}
-function lines3d() {
-  sight3d([sight, block && block.cut && block.cut.air].filter(Boolean));
 }
 /** Cadre la carte sur des points [[lat, lon], ...]. */
 export function lookAt(ll) {
@@ -556,7 +285,7 @@ function set3d(on) {
   $('map').classList.toggle('is-3d', on);
   HANDS.forEach((h) => map[h] && map[h][on ? 'disable' : 'enable']());
   if (!on) {
-    wantSide = false;
+    cancelSide();
     const at = close3d();
     tell('');
     map.attributionControl.removeAttribution(ALT_BY);
@@ -578,8 +307,8 @@ function set3d(on) {
       ready: () => {
         setFond3d(fond3d()); // fond changé pendant le chargement
         show3d();
-        zone3d(zone);
-        block3d(block);
+        zone3d(overlays().zone);
+        block3d(overlays().block);
         lines3d();
         if (!flat) tell('Deux doigts : tourner, incliner', 5000);
         hook.open3d();
@@ -607,7 +336,8 @@ let shown3d = '';
 function show3d() {
   if (!in3d()) return;
   const cur = state.current,
-    groups = groupPins(trackPts.map(px3d), GROUP_PX).map((g) => pinInfo(g.ids)),
+    { handPts, blockPins, measPts } = overlays(),
+    groups = groupPins(trackPts.map(px3d), GROUP_PX).map((g) => pinInfo(trackPts, g.ids)),
     pins = groups.map((g) => ({ ...g.at, html: g.html(cur && g.has(cur)), pop: g.pop, label: g.label }));
   if (cur && !groups.some((g) => g.has(cur)))
     pins.push({
@@ -634,15 +364,6 @@ function look(ll, zoom) {
   if (in3d()) look3d(ll, zoom);
   else if (ll.length === 1) map.setView(ll[0], zoom);
   else map.fitBounds(L.latLngBounds(ll), { padding: [40, 40], maxZoom: 16 });
-}
-
-// Repère touchable (role=button, tabindex=0 posés par Leaflet) : son nom pour les lecteurs d'écran
-function named(m, label) {
-  m.on('add', () => {
-    const el = m.getElement();
-    if (el) el.setAttribute('aria-label', label);
-  });
-  return m;
 }
 
 export function updateMap(recentre) {
@@ -703,50 +424,6 @@ export function setTrack(pts) {
   if (ll.length > 1) L.polyline(ll, { color: '#1E6FD9', weight: 4, opacity: 0.8, interactive: false }).addTo(track);
   drawPins();
 }
-const near = (p, c) => distM(p, c) < 3;
-function pinInfo(ids) {
-  const lab = pinLabel(ids),
-    p0 = trackPts[ids[0]],
-    // points réunis dans une pastille : pictogramme seulement s'ils sont tous du même type
-    kind = ids.every((i) => trackPts[i].kind === p0.kind) ? p0.kind : '',
-    pic = kindPin(kind, lab),
-    w = pic ? 30 : Math.max(24, 10 + lab.length * 8),
-    title = `${ids.length > 1 ? 'Points' : 'Point'} ${lab} du suivi${pic ? `, ${kindName(kind)}` : ''}`,
-    // étiquette : ce que montre le point, et quand ; points réunis : une ligne chacun, trois au plus, la bulle dit le reste
-    what = (i) => esc(trackPts[i].label || kindName(trackPts[i].kind)),
-    lines = ids.map((i) => `${i + 1}. ${what(i) || fmtWhen(trackPts[i].t)}`),
-    tag =
-      ids.length === 1
-        ? [what(ids[0]) && `<b>${what(ids[0])}</b>`, p0.t && fmtWhen(p0.t)].filter(Boolean)
-        : lines.length > 3
-          ? [...lines.slice(0, 2), `et ${lines.length - 2} autres`]
-          : lines;
-  return {
-    at: { lat: p0.lat, lon: p0.lon },
-    w,
-    h: pic ? 30 : 24,
-    title,
-    label: `${title} : afficher le détail`,
-    has: (c) => ids.some((i) => near(trackPts[i], c)),
-    html: (cur) =>
-      `<div class="pin-n${pic ? kindCls(kind) : ids.length > 1 ? ' multi' : ''}${cur ? ' cur' : ''}">${
-        pic || lab
-      }<span class="pin-tag">${tag.join('<br>')}</span></div>`,
-    pop: ids
-      .map((i) => {
-        const p = trackPts[i];
-        return `<b>${[`Point ${i + 1}`, kindName(p.kind), p.label]
-          .filter(Boolean)
-          .map(esc)
-          .join(' · ')}</b><br>${p.t ? fmtWhen(p.t) : ''}${
-          knownAlt(p) !== undefined ? ` · alt. ${fmtAlt(knownAlt(p))}` : ''
-        }${i > ids[0] ? `<br><small>à ${fmtDist(distM(trackPts[i - 1], p))} du point ${i}</small>` : ''}${popPlace(
-          p
-        )}${useButtons(`t${i}`)}`;
-      })
-      .join('<hr>')
-  };
-}
 let pinLayer = null;
 function drawPins() {
   if (!map || !track) return;
@@ -754,7 +431,7 @@ function drawPins() {
   pinLayer = L.layerGroup().addTo(track);
   const px = trackPts.map((p) => map.latLngToLayerPoint([p.lat, p.lon]));
   trackMarks = groupPins(px, GROUP_PX).map((g) => {
-    const i = pinInfo(g.ids),
+    const i = pinInfo(trackPts, g.ids),
       m = named(
         L.marker([i.at.lat, i.at.lon], {
           icon: L.divIcon({ className: '', html: i.html(false), iconSize: [i.w, i.h], iconAnchor: [i.w / 2, i.h / 2] }),

@@ -299,7 +299,7 @@ export function me3d(me, to) {
   );
   gl.getSource('aim').setData(me && to ? line([lonLat(me), lonLat(to)]) : NONE);
 }
-/** Zone de recherche vue du décollage (voir setZone dans js/map/map.js), ou null. */
+/** Zone de recherche vue du décollage (voir setZone dans js/map/map-overlays.js), ou null. */
 export function zone3d(z) {
   if (!gl) return;
   ['zone-img', 'zone-bord'].forEach((id) => gl.getLayer(id) && gl.removeLayer(id));
@@ -414,7 +414,7 @@ export function sight3d(list) {
   lines = list;
   if (gl) gl.triggerRepaint();
 }
-/** Ce qui masque la zone (voir setBlock dans js/map/map.js), ou null ; les obstacles numérotés passent par draw3d. */
+/** Ce qui masque la zone (voir setBlock dans js/map/map-overlays.js), ou null ; les obstacles numérotés passent par draw3d. */
 export function block3d(b) {
   if (!gl) return;
   const cut = b && b.cut;

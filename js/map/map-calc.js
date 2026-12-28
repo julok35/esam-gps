@@ -70,7 +70,6 @@ export function pinLabel(ids) {
   const seq = n.every((v, k) => !k || v === n[k - 1] + 1);
   return seq ? `${n[0]}-${n[n.length - 1]}` : n.join(',');
 }
-// Pastille d'un ou plusieurs points du suivi (indices) : place, dessin, bulle, nom ; la même à plat et en 3D
 // Ce que la carte doit montrer pour un lot lu : plusieurs points → eux seuls ; un seul → lui et moi
 export function focusView(pts, me) {
   const ll = (pts || []).map((p) => [p.lat, p.lon]);

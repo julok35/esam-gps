@@ -7,7 +7,8 @@ import { fmtAlt, fmtDelta } from './place.js';
 import { in3d } from './map3d.js';
 import { demUrl } from './map3d-calc.js';
 import { hookTakeoff, points } from './measure.js';
-import { mapSay, setZone, setBlock, setSight, offerSight, lookAt } from './map.js';
+import { mapSay, lookAt } from './map.js';
+import { setZone, setBlock, setSight, offerSight } from './map-overlays.js';
 import {
   Z,
   PX,
