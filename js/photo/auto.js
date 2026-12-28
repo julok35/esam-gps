@@ -3,6 +3,8 @@
    passent par les mêmes fonctions : runShot (la lire), openShot (l'afficher telle que lue). */
 import { $, esc, openTile } from '../core/util.js';
 import * as ocr from './ocr.js';
+import * as image from './image.js';
+import * as prep from './prep.js';
 import * as reader from './reader.js';
 import { autoParams } from './enhance.js';
 import { zone, read, trust, enhInfo, RUN } from './pipeline.js';
@@ -238,14 +240,14 @@ export async function openShot(shot, o) {
       return true;
     }
     for (let i = 0; i < (r.turns || 0); i++) ocr.quarterTurn();
-    if (r.enh) ocr.setEnh(r.enh);
+    if (r.enh) prep.setEnh(r.enh);
     const orig = ocr.getOrig(),
-      base = (r.quad && ocr.warpCanvas(orig, r.quad)) || orig;
+      base = (r.quad && image.warpCanvas(orig, r.quad)) || orig;
     out = {
       base,
       quad: base === orig ? null : r.quad,
       angle: r.angle || 0,
-      img: r.angle ? ocr.rotateCanvas(base, r.angle) : base,
+      img: r.angle ? image.rotateCanvas(base, r.angle) : base,
       box: r.box
     };
   }
@@ -259,7 +261,7 @@ export async function openShot(shot, o) {
   ocr.adopt(out);
   $('cropBox').hidden = true;
   lastRead = r.found && r.res ? { img: out.img, box: r.box } : null;
-  if (lastRead) ocr.showZoneOf(out.img, r.box);
+  if (lastRead) prep.showZoneOf(out.img, r.box);
   showCb(shot, o);
   if (!pointOf(shot)) ocr.openStage('frame');
   else if (o.scroll) scrollTo('resCard');
@@ -280,7 +282,7 @@ function keep(rd, tr) {
     quad: ocr.getApplied(),
     angle: ocr.getAngle(),
     box: rd.box,
-    enh: ocr.getEnh(),
+    enh: prep.getEnh(),
     found: true,
     res: rd.res,
     steps
@@ -316,7 +318,7 @@ async function readThenTrust(isStale, manual) {
   }
   // zone lue affichée, lecture gardée par la fiche, point transmis à l'appli
   lastRead = { img, box: rd.box };
-  ocr.showZoneOf(img, rd.box);
+  prep.showZoneOf(img, rd.box);
   keep(rd, tr);
   showCb(cur);
   if (rd.res.none) {
@@ -397,8 +399,8 @@ function slider(id, v) {
   $(`${id}V`).textContent = `×${String(v).replace('.', ',')}`;
 }
 function openEnh() {
-  const e = ocr.getEnh();
-  const G = ocr.grayOf(ocr.getWork(), null, 800),
+  const e = prep.getEnh();
+  const G = image.grayOf(ocr.getWork(), null, 800),
     p = autoParams(G.g, G.w, G.h);
   slider('enhC', e.contrast);
   slider('enhS', e.sharp === null ? p.sharp : e.sharp);
@@ -411,14 +413,14 @@ function openEnh() {
 function previewEnh() {
   if (!ocr.hasPhoto()) return;
   const box = lastRead ? lastRead.box : ocr.getSel(),
-    c = ocr.prepared(ocr.getWork(), box, 1000, 0).c,
+    c = prep.prepared(ocr.getWork(), box, 1000, 0).c,
     out = $('enhCv');
   out.width = c.width;
   out.height = c.height;
   out.getContext('2d').drawImage(c, 0, 0);
 }
 function readEnh() {
-  ocr.setEnh({ contrast: +$('enhC').value, sharp: +$('enhS').value });
+  prep.setEnh({ contrast: +$('enhC').value, sharp: +$('enhS').value });
   previewEnh();
 }
 
@@ -489,7 +491,7 @@ export function initAuto(show, clear) {
     });
   });
   $('enhAuto').addEventListener('click', () => {
-    ocr.setEnh({ contrast: 1, sharp: null });
+    prep.setEnh({ contrast: 1, sharp: null });
     openEnh();
   });
   $('enhGo').addEventListener('click', () => {
@@ -518,7 +520,7 @@ export function forget() {
   lastRead = null;
   hideSteps();
   $('cropBox').hidden = true;
-  ocr.clearZone();
+  prep.clearZone();
 }
 // Aucun point à afficher (lot en cours de lecture, lot sans point sûr) : la photo affichée est oubliée, le point effacé
 export function noPoint(why, wait) {

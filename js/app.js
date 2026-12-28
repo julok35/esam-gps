@@ -35,7 +35,7 @@ import {
 } from './track/track.js';
 import { decodeTrack } from './track/track-calc.js';
 import { initBatch } from './photo/batch.js';
-import { clearZone, readZone } from './photo/ocr.js';
+import { clearZone, readZone } from './photo/prep.js';
 import {
   shotPoint,
   fixShot,

@@ -14,7 +14,7 @@ feuille de styles (`app.css`), un service worker (`sw.js`). L'index des modules,
 - Un module importe vers le socle, jamais l'inverse : `core/` n'importe aucun autre dossier ; un module `*-calc.js`
   n'importe pas son écran.
 - Au-delà de 600 lignes, un module est à découper avant d'y ajouter une fonction (l'index le signale « gros »).
-  Restent à découper : `js/photo/ocr.js`, `js/core/parser.js`.
+  Reste à découper : `js/core/parser.js`.
 
 ## Hors de js/
 
@@ -39,7 +39,7 @@ Le moteur WebAssembly de Tesseract (`vendor/tesseract/core-7`, tesseract.js-core
 Saisie / collage ──────────────────────────────────────────────────────┐
                                                                        ▼
 Photo(s) ─► pipeline.js, la même chaîne pour une photo seule (auto.js l'affiche étape par étape) et pour un lot (batch.js) :
-                   1. redressement  warp.findQuad (bords de l'écran) ─► ocr.warpCanvas ; skew.skewAngle ─► ocr.rotateCanvas
+                   1. redressement  warp.findQuad (bords de l'écran) ─► image.warpCanvas ; skew.skewAngle ─► image.rotateCanvas
                    2. contraste     enhance.autoParams (plage de gris, flou)
                    3. zone          reader.findZone : vues successives de la photo (entière, fond égalisé, écran recadré)
                                     lues par Tesseract ─► zone.coordZone ; zone mal lue : cadre élargi aux lignes voisines

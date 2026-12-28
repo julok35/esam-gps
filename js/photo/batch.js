@@ -2,7 +2,8 @@
    Chaque photo a sa fiche (shot.js) et passe par les fonctions d'une photo seule : readShot pour la lire, sendShot
    pour le suivi, auto.openShot pour l'afficher telle que lue. Ni affichage du point ni règle de suivi ici. */
 import { $, esc, f6, fmtWhen, openTile } from '../core/util.js';
-import * as ocr from './ocr.js';
+import * as image from './image.js';
+import * as prep from './prep.js';
 import * as reader from './reader.js';
 import { setFilesHandler, runShot, openShot, noPoint } from './auto.js';
 import { newShot, readShot, sendShot, pointOf, shown, watch, busyWith, setBusy } from './shot.js';
@@ -20,7 +21,7 @@ let photos = [], // fiches du lot, dans l'ordre des dates
   stopped = false; // arrêt demandé pendant la lecture
 
 function thumbOf(file) {
-  return ocr.loadCanvas(file, THUMB).then(
+  return image.loadCanvas(file, THUMB).then(
     (c) => c.toDataURL('image/jpeg', 0.7),
     () => ''
   );
@@ -141,7 +142,7 @@ function runAll() {
   stopped = false;
   setBusy('lot');
   // réglages de contraste par défaut, comme à l'ouverture d'une photo seule
-  ocr.setEnh({ contrast: 1, sharp: null });
+  prep.setEnh({ contrast: 1, sharp: null });
   // le point affiché avant n'est celui d'aucune photo en cours de lecture : effacé
   noPoint('Lecture du lot en cours…', true);
   const head = `Lecture de ${plural(first, 'photo', 'photos')}…`;

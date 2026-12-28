@@ -5,7 +5,8 @@ import { $, flash } from '../core/util.js';
 import { parse, inRegion, distM } from '../core/parser.js';
 import { toGray, flatten, screenBox } from './enhance.js';
 import { coordZone } from './zone.js';
-import { grayOf, prepared } from './ocr.js';
+import { grayOf } from './image.js';
+import { prepared } from './prep.js';
 
 // Tout Tesseract est hébergé avec l'appli (vendor/tesseract) : aucun code ni donnée ne vient d'un autre site.
 // Bibliothèque et worker sont dans le cache de l'appli ; le moteur WebAssembly et la langue (7 Mo) ne sont téléchargés

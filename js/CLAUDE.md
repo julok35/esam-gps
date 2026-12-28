@@ -44,12 +44,18 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `photo/exif.js` : Date de prise de vue d'une photo JPEG (sans DOM, testé sous Node) : segment APP1 « Exif », IFD0 puis sous-IFD Exif, étiquette DateTimeOriginal…
   Exporte : exifDate, parseDate.
   Tests : exif.test.js.
-- `photo/ocr.js` (gros : à lire par morceaux) : Photo affichée : chargement, recadrage au doigt, zoom, redressement (inclinaison, perspective), image préparée pour la lecture et zone lue montrée.
-  Exporte : AUTO_GAIN, QUAD_GAIN, PHOTO_MAX, loadCanvas, loadFile, rotateCanvas, turnBox, getWork, hasPhoto, photoSize, photoGen, setAngle, getAngle, grayOf, leanIn, setMode, getMode, detectQuadIn, detectQuad, setQuad, getQuad, warpCanvas, applyQuad, hasQuad, getApplied, resetQuad, quarterTurn, getTurns, openStage, getSel, fitBox, setSel, adopt, getOrig, getBase, getEnh, setEnh, prepared, readZone, clearZone, showZone, showZoneOf, initOcr.
+- `photo/gestures.js` : Doigts sur la photo affichée : cadre déplacé ou redimensionné, coins de perspective, photo zoomée glissée, zoom.
+  Exporte : ZMAX, initGestures.
+- `photo/image.js` : Image d'une photo, outils sans état : fichier devenu canevas, rotation, cadre retrouvé après rotation, niveaux de gris d'un cadre, inclinaison du…
+  Exporte : AUTO_GAIN, QUAD_GAIN, MIN_SIDE, clamp, PHOTO_MAX, loadCanvas, rotDimsOf, rotateCanvas, turnBox, grayOf, leanIn, detectQuadIn, warpCanvas, fitBox.
   Tests : ocr-vote.test.js.
+- `photo/ocr.js` : Photo affichée : la photo choisie, son cadre de lecture, le zoom, les redressements (quart de tour, inclinaison, perspective) et les réglages sous la…
+  Exporte : loadFile, getWork, hasPhoto, photoSize, photoGen, setAngle, getAngle, setMode, getMode, detectQuad, setQuad, getQuad, applyQuad, hasQuad, getApplied, resetQuad, quarterTurn, getTurns, openStage, getSel, setSel, adopt, getOrig, getBase, initOcr.
 - `photo/pipeline.js` : Chaîne de lecture d'une photo, la même pour une photo seule (auto.js, étapes affichées) et pour un lot (batch.js) : redressement (perspective,…
   Exporte : NO_ZONE, NO_READ, viewWords, RUN, deg, level, enhInfo, zone, read, trust, readPhoto.
   Tests : shot.test.js.
+- `photo/prep.js` : Image préparée pour la lecture : cadre agrandi, niveaux de gris étirés, contraste et netteté selon les réglages (enh), et zone lue montrée sous la…
+  Exporte : getEnh, setEnh, prepared, readZone, clearZone, showZone, showZoneOf.
 - `photo/reader.js` : Lecture du texte d'une photo par Tesseract.js : moteurs (chargés au premier usage), recherche de la zone des coordonnées sur toute la photo, lectures…
   Exporte : workerCount, getWorker, PREP, setProgress, votes, firm, zoneViews, findZone, recognizeFull, readBox, widen, readFound, settle, initReader.
   Tests : ocr-vote.test.js, version.test.js.

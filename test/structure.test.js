@@ -25,6 +25,12 @@ test('un module de calcul (*-calc.js) n’importe pas son écran', () => {
   for (const f of calc) assert.ok(!imports(f).includes(f.replace('-calc.js', '.js')), f);
 });
 
+test('la chaîne de lecture d’une photo n’importe pas la photo affichée (photo/ocr.js)', () => {
+  // une photo d'un lot se lit sans être affichée (js/photo/CLAUDE.md)
+  for (const f of ['image', 'prep', 'reader', 'pipeline', 'shot'].map((n) => `photo/${n}.js`))
+    assert.ok(!imports(f).includes('photo/ocr.js'), f);
+});
+
 test('chaque module a un en-tête qui dit son rôle (repris par l’index, js/CLAUDE.md)', () => {
   for (const f of files) assert.match(readFileSync(new URL(f, root), 'utf8'), /^\/\* \S/, f);
 });

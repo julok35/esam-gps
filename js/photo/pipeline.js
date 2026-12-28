@@ -3,7 +3,8 @@
    Chaque étape prend la photo en entrée et rend son résultat : rien n'est gardé ici, rien n'est affiché ici.
    Chaque étape a deux textes : msg, en mots du terrain (ce qui a été fait, ce qu'il reste à faire), et det, les mesures
    techniques, montrées seulement sous « Détail ». */
-import * as ocr from './ocr.js';
+import * as image from './image.js';
+import * as prep from './prep.js';
 import * as reader from './reader.js';
 import { confidence } from '../core/trust.js';
 import { autoParams } from './enhance.js';
@@ -41,7 +42,7 @@ function tilt(a) {
   return Math.max(-TILT, Math.min(TILT, Math.round(a * 10) / 10));
 }
 function turned(base, angle) {
-  return angle ? ocr.rotateCanvas(base, angle) : base;
+  return angle ? image.rotateCanvas(base, angle) : base;
 }
 const never = () => false;
 const noop = () => {};
@@ -56,22 +57,22 @@ export function level(orig) {
   let base = orig,
     quad = null,
     st = 'ok';
-  const q = ocr.detectQuadIn(orig);
-  if (q && q.gain >= ocr.QUAD_GAIN && q.cover < 0.97 && q.tilt >= 0.4) {
-    const w = ocr.warpCanvas(orig, q.quad);
+  const q = image.detectQuadIn(orig);
+  if (q && q.gain >= image.QUAD_GAIN && q.cover < 0.97 && q.tilt >= 0.4) {
+    const w = image.warpCanvas(orig, q.quad);
     if (w) {
       base = w;
       quad = q.quad;
       parts.push(`perspective corrigée (bords nets, ${deg(q.tilt)})`);
     }
-  } else if (q && q.gain >= ocr.QUAD_GAIN) parts.push('écran déjà de face');
+  } else if (q && q.gain >= image.QUAD_GAIN) parts.push('écran déjà de face');
   else parts.push('pas de bord d’écran net : perspective laissée');
-  const r = ocr.leanIn(base, MIDDLE, TILT);
+  const r = image.leanIn(base, MIDDLE, TILT);
   let angle = 0;
-  if (r.gain >= ocr.AUTO_GAIN && Math.abs(r.deg) >= 0.3) {
+  if (r.gain >= image.AUTO_GAIN && Math.abs(r.deg) >= 0.3) {
     angle = tilt(-r.deg);
     parts.push(`inclinaison corrigée de ${deg(angle)}`);
-  } else if (r.gain >= ocr.AUTO_GAIN) parts.push('texte droit');
+  } else if (r.gain >= image.AUTO_GAIN) parts.push('texte droit');
   else {
     parts.push('inclinaison non mesurable (texte peu net)');
     st = 'info';
@@ -85,9 +86,9 @@ export function level(orig) {
 
 // Contraste et netteté appliqués à la lecture de img (réglages à la main compris) : { msg, det } de l'étape
 export function enhInfo(img) {
-  const G = ocr.grayOf(img, null, 800),
+  const G = image.grayOf(img, null, 800),
     p = autoParams(G.g, G.w, G.h),
-    e = ocr.getEnh(),
+    e = prep.getEnh(),
     x = (v) => String(v).replace('.', ','),
     hand = e.sharp !== null || e.contrast !== 1;
   let det = `niveaux de gris étirés (${p.lo}-${p.hi} → 0-255)`;
@@ -116,7 +117,7 @@ export async function zone(base, angle, img, o) {
   if (z === undefined) return undefined;
   if (!z) return { found: false, st: 'warn', msg: NO_ZONE, det: '' };
   const pad = (z.box.y1 - z.box.y0) * ZONE_PAD;
-  let box = ocr.fitBox({
+  let box = image.fitBox({
       x: (z.box.x0 - pad) / img.width,
       y: (z.box.y0 - pad) / img.height,
       w: (z.box.x1 - z.box.x0 + 2 * pad) / img.width,
@@ -125,14 +126,14 @@ export async function zone(base, angle, img, o) {
     more = '';
   // coordonnées mal lues à cette étape : souvent une seule des deux lignes a été cadrée, l'autre est juste à côté
   if (!z.clean) {
-    box = ocr.fitBox(reader.widen(box));
+    box = image.fitBox(reader.widen(box));
     more = ' · cadre élargi aux lignes voisines';
   }
-  const r = ocr.leanIn(img, box, 10),
+  const r = image.leanIn(img, box, 10),
     na = tilt(angle - r.deg);
-  if (r.gain >= ocr.AUTO_GAIN && Math.abs(r.deg) >= 0.4 && na !== angle) {
+  if (r.gain >= image.AUTO_GAIN && Math.abs(r.deg) >= 0.4 && na !== angle) {
     const img2 = turned(base, na);
-    box = ocr.fitBox(ocr.turnBox(box, img, img2, na - angle));
+    box = image.fitBox(image.turnBox(box, img, img2, na - angle));
     more += ` · inclinaison affinée de ${deg(na - angle)}`;
     img = img2;
     angle = na;
