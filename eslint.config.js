@@ -47,6 +47,11 @@ export default [
     files: ['favori/patrouille.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, map: 'readonly', L: 'readonly' } }
   },
+  // essai de lecture : ces deux modules s'exécutent dans la page
+  {
+    files: ['outils/essai-page.js', 'outils/essai-ecrans.js'],
+    languageOptions: { globals: globals.browser }
+  },
   { files: ['favori/build.js', 'outils/index.js'], rules: { 'no-console': 'off' } },
   // scénario de bout en bout : script Node qui rend compte dans la console, et code exécuté dans la page
   {

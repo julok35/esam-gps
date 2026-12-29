@@ -13,7 +13,8 @@ import {
   nextField,
   pickField,
   flipHemi,
-  editAgain
+  editAgain,
+  letterOf
 } from './saisie-calc.js';
 
 const WHO = { sec: 'Secouriste', ani: 'Animal', wall: 'Cap face à la paroi' },
@@ -75,15 +76,15 @@ function degMin(which, name) {
     m = `${which}M`,
     h = e.hemi[which];
   return (
-    `<div class="sit-f dm"><span class="sit-k">${name}</span>` +
-    `<button class="sit-h" type="button" data-hemi="${which}" aria-label="${name} : ${
-      { N: 'nord', S: 'sud', E: 'est', O: 'ouest' }[h]
-    }, toucher pour changer">${h}</button>${key(
+    `<div class="sit-f dm"><span class="sit-k">${name}</span>${key(
       d,
       'sit-v',
       `${name}, degrés : ${e.v[d] || 'vide'}`,
       `<span>${digits(d)}</span>°`
-    )}${key(m, 'sit-v', `${name}, minutes : ${shownDigits(m, e.v[m]) || 'vide'}`, `<span>${digits(m)}</span>'`)}</div>`
+    )}${key(m, 'sit-v', `${name}, minutes : ${shownDigits(m, e.v[m]) || 'vide'}`, `<span>${digits(m)}</span>'`)}` +
+    `<button class="sit-h" type="button" data-hemi="${which}" aria-label="${name} : ${
+      { N: 'nord', S: 'sud', E: 'est', O: 'ouest' }[h]
+    }, toucher pour changer">${letterOf(h)}</button></div>`
   );
 }
 function draw() {

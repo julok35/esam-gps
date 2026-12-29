@@ -298,6 +298,27 @@
             <button class="btn sec big wide" type="button" data-key="edit">Corriger</button>
           </div>
         </div>
+        <div class="sit-form" id="sitPh" role="group" aria-labelledby="sitPhT" hidden>
+          <div class="sit-head">
+            <h3 class="sit-t" id="sitPhT" tabindex="-1"></h3>
+            <button class="btn sec" type="button" data-ph="cancel" id="sitPhX">Annuler</button>
+          </div>
+          <div class="sit-form" id="sitPhB"></div>
+        </div>
+        <dialog class="live" id="sitLive" aria-labelledby="sitLiveT" aria-describedby="sitLiveM">
+          <div class="live-h">
+            <h3 class="sit-t" id="sitLiveT"></h3>
+            <button class="btn sec" type="button" data-live="close">Annuler</button>
+          </div>
+          <p class="live-m flush" id="sitLiveM" role="status"></p>
+          <div class="live-v"><video id="sitLiveV" playsinline muted aria-label="Vue de la caméra"></video></div>
+          <div class="live-b">
+            <button class="btn big" type="button" data-live="shoot" id="sitLiveGo" disabled><svg class="bi" aria-hidden="true"><use href="#i-cam"/></svg>Prendre</button>
+            <button class="btn sec" type="button" data-live="photo" id="sitLivePh">Appareil photo du téléphone</button>
+          </div>
+        </dialog>
+        <input id="sitCam" type="file" accept="image/*" capture="environment" hidden>
+        <input id="sitGal" type="file" accept="image/*" hidden>
       </div>
     </details>
     <details class="block tile" id="sitRes" open>
@@ -319,7 +340,9 @@
         <ol class="how-steps">
           <li>Placez le drone face à la paroi, décalé des cordistes, jamais à leur aplomb.</li>
           <li>Visez au télémètre le rocher à côté du secouriste, puis le rocher à côté de l'animal. Pour viser, tournez le drone, pas la nacelle seule.</li>
-          <li>Tapez les valeurs lues sur la vidéo, relisez-les, puis annoncez la phrase à la radio.</li>
+          <li>Après chaque visée, laissez la distance laser (RNG) à l'écran et touchez « Photo ». Cadrez tout l'écran vidéo, de près, le téléphone tourné comme la radiocommande, touchez « Prendre » et ne bougez plus pendant deux secondes : l'appli prend plusieurs images et garde les plus nettes. Comparez les valeurs lues, corrigez-les si besoin, puis annoncez la phrase à la radio.</li>
+          <li>Un reflet sur les chiffres : changez un peu d'angle avant de toucher « Prendre ». La caméra ne s'ouvre pas : « Appareil photo du téléphone ».</li>
+          <li>Photo impossible (pluie, reflets) : « Taper », et recopiez les valeurs lues sur la vidéo.</li>
           <li>La gauche et la droite s'entendent face à la paroi, comme le secouriste sur corde.</li>
           <li>Quand le secouriste avance, seule sa mesure est refaite.</li>
         </ol>

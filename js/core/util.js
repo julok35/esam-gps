@@ -1,6 +1,6 @@
 /* Petits outils partagés : DOM, échappement, formats, copie. */
 // Version affichée dans le bandeau ; doit suivre le cache V de sw.js (vérifié par les tests)
-export const VERSION = '1.61';
+export const VERSION = '1.64';
 
 export const $ = function (id) {
   return document.getElementById(id);
@@ -170,6 +170,15 @@ export function initTiles() {
     });
   });
 }
+// Icône d'un état, lecture d'une photo et relecture (tracé SVG 24 × 24, même trait que les icônes des tuiles)
+export const ST_ICON = {
+  wait: '<path d="M12 12h.01"/>',
+  run: '<path d="M7 12h.01M12 12h.01M17 12h.01"/>',
+  ok: '<path d="M5.5 12.5l4 4 9-9"/>',
+  warn: '<path d="M12 6.5v7M12 17.5h.01"/>',
+  fail: '<path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/>',
+  info: '<path d="M7 12h10"/>'
+};
 // Pictogramme d'un bouton : un symbole de la planche d'index.html (<symbol id="i-nom">), sans texte pour les
 // lecteurs d'écran (le libellé du bouton suffit)
 export function ico(name) {

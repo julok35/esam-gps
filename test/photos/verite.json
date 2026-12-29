@@ -1,0 +1,199 @@
+{
+  "video-1.webp": {
+    "ecran": "video",
+    "sens": 270,
+    "valeurs": {
+      "coordonnees": "45°13.243' N, 05°37.348' E",
+      "msl": "1354",
+      "rng": "74.1",
+      "cap": "159",
+      "plat": "34",
+      "hauteur": "656.5",
+      "asl": "1420.8",
+      "nacelle": "63"
+    }
+  },
+  "video-2.jpg": {
+    "ecran": "video",
+    "sens": 270,
+    "note": "reflets",
+    "valeurs": {
+      "coordonnees": "45°13.242' N, 05°37.348' E",
+      "msl": "1340",
+      "rng": "71.4",
+      "cap": "170",
+      "plat": "35",
+      "hauteur": "652.3",
+      "asl": "1402.2",
+      "nacelle": "61"
+    }
+  },
+  "video-3.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "pluie ; longitude illisible, début de l’ASL caché par une goutte",
+    "valeurs": {
+      "latitude": "45°28.149' N",
+      "msl": "1430",
+      "rng": "88.8",
+      "cap": "236",
+      "plat": "89",
+      "hauteur": "545.6",
+      "asl": "1431.9",
+      "nacelle": "1"
+    }
+  },
+  "video-4.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "pluie, moirage ; début de l’ASL caché. « RNG 3 m », sans décimale : le laser est arrêté tout près du drone, les coordonnées affichées sont donc celles du drone. Longitude en partie cachée par une goutte, confirmée par le calcul (place du drone tirée de video-5, à 3 m près)",
+    "valeurs": {
+      "coordonnees": "45°28.174' N, 05°55.984' E",
+      "msl": "1431",
+      "plat": "89",
+      "hauteur": "545.6",
+      "asl": "1431.9",
+      "nacelle": "1"
+    }
+  },
+  "video-5.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "pluie, penchée ; début de l’ASL caché",
+    "valeurs": {
+      "coordonnees": "45°28.149' N, 05°55.929' E",
+      "msl": "1430",
+      "rng": "88.5",
+      "cap": "236",
+      "plat": "89",
+      "hauteur": "545.6",
+      "asl": "1431.9",
+      "nacelle": "1"
+    }
+  },
+  "video-6.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "pluie, floue ; début de l’ASL caché. Distance à plat sous une goutte, confirmée par le calcul (place du drone tirée de video-5, coordonnées et cap de cette photo : 30,5 m)",
+    "valeurs": {
+      "msl": "1430",
+      "cap": "234",
+      "plat": "30",
+      "hauteur": "545.7",
+      "asl": "1432.0",
+      "nacelle": "3"
+    }
+  },
+  "video-7.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "très floue",
+    "valeurs": {
+      "rng": "85.3",
+      "hauteur": "545.6"
+    }
+  },
+  "video-8.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "pluie, floue ; début de l’ASL caché",
+    "valeurs": {
+      "msl": "1427",
+      "rng": "85.3",
+      "cap": "234",
+      "plat": "85",
+      "hauteur": "545.7",
+      "asl": "1432.0"
+    }
+  },
+  "video-9.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "valeurs": {
+      "coordonnees": "45°16.182' N, 05°56.031' E",
+      "msl": "471.1",
+      "rng": "154.3",
+      "cap": "170",
+      "plat": "29",
+      "hauteur": "183.3",
+      "asl": "622.7",
+      "nacelle": "79"
+    }
+  },
+  "video-10.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "note": "écran partagé, reflet",
+    "valeurs": {
+      "coordonnees": "45°18.095' N, 05°49.122' E",
+      "msl": "1281",
+      "rng": "346.1",
+      "cap": "41",
+      "plat": "165",
+      "hauteur": "340.0",
+      "asl": "1585.4",
+      "nacelle": "61"
+    }
+  },
+  "video-11.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "valeurs": {
+      "coordonnees": "45°18.092' N, 05°49.118' E",
+      "msl": "1294",
+      "rng": "330.7",
+      "cap": "41",
+      "plat": "158",
+      "hauteur": "339.9",
+      "asl": "1585.4",
+      "nacelle": "61"
+    }
+  },
+  "video-12.jpg": {
+    "ecran": "video",
+    "sens": 0,
+    "valeurs": {
+      "coordonnees": "45°18.095' N, 05°49.122' E",
+      "msl": "1282",
+      "rng": "344.9",
+      "cap": "41",
+      "plat": "164",
+      "hauteur": "340.0",
+      "asl": "1585.5",
+      "nacelle": "61"
+    }
+  },
+  "inactif-1.jpg": {
+    "ecran": "inactif"
+  },
+  "inactif-2.jpg": {
+    "ecran": "inactif"
+  },
+  "inactif-3.jpg": {
+    "ecran": "inactif"
+  },
+  "inactif-4.jpg": {
+    "ecran": "inactif"
+  },
+  "inactif-5.jpg": {
+    "ecran": "inactif"
+  },
+  "pinpoint-1.jpg": {
+    "ecran": "reperes",
+    "valeurs": {
+      "coordonnees": "45°8.4138923' N, 5°49.7383294' E"
+    }
+  },
+  "pinpoint-2.jpg": {
+    "ecran": "reperes",
+    "valeurs": {
+      "coordonnees": "45°16.2770000' N, 5°56.0520000' E"
+    }
+  },
+  "pinpoint-3.jpg": {
+    "ecran": "reperes"
+  },
+  "carte-1.jpg": {
+    "ecran": "carte"
+  }
+}

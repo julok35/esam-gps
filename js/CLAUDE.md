@@ -38,8 +38,10 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : confidence, trusted, carryDoubt.
   Tests : trust.test.js.
 - `core/util.js` : Petits outils partagés : DOM, échappement, formats, copie.
-  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ico, openTile.
+  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ST_ICON, ico, openTile.
   Tests : tiles.test.js, version.test.js.
+- `core/wheels.js` : Molettes : une valeur dont chaque chiffre se tourne, comme un cadenas à code.
+  Exporte : DIGITS, cell, initWheels.
 
 ## photo/ (écran Point, lecture d'une photo : photo affichée, chaîne de lecture, lot, traitement d'image)
 
@@ -55,6 +57,29 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Tests : exif.test.js.
 - `photo/gestures.js` : Doigts sur la photo affichée : cadre déplacé ou redimensionné, coins de perspective, photo zoomée glissée, zoom.
   Exporte : ZMAX, initGestures.
+- `photo/glyphs.js` : Lecture par comparaison de formes (sans DOM, testé sous Node).
+  Exporte : GH, CELL, TOP, parseFormat, toGlyph, withSums, match, readLine, SOUND, confirm, denied, findShape.
+  Tests : glyphs.test.js.
+- `photo/hud-find.js` : Écran vidéo de la radiocommande sur une photo, repérage : découpes de la photo, les deux nombres verts (sens, inclinaison, échelle), place de chaque…
+  Exporte : shrink, cut, pinBig, findFrames, scaled, tune, locate.
+- `photo/hud-font.js` : Écran vidéo de la radiocommande, formes des caractères : dessinées dans la police de l'appli DJI, au gré des tailles demandées, et gardées.
+  Exporte : loadFont, glyphOf, glyphs.
+- `photo/hud-forms.js` : Écran vidéo de la radiocommande, lecture d'une valeur par ses formes (sans DOM, testée sous Node) : préparations de l'image essayées, lecture de…
+  Exporte : WHITE, GREEN, prepsOf, view, SCALES, shapeKey, charsOf, readForms.
+  Tests : glyphs.test.js.
+- `photo/hud-next.js` : Écran vidéo de la radiocommande, images suivantes d'une même visée : la première (hud-read.js) a trouvé l'écran et la place de chaque valeur ; celles…
+  Exporte : readNext.
+- `photo/hud-pool.js` : Calculs de la lecture de l'écran vidéo partagés entre plusieurs fils (hud-worker.js) : les valeurs d'une photo se cherchent et se lisent en même…
+  Exporte : startPool, run.
+- `photo/hud-read.js` : Lecture de l'écran vidéo de la radiocommande sur une photo : étapes, refus, valeurs lues plusieurs fois.
+  Exporte : BLUR, FAILS, eyes, warm, readPlaces, readHud.
+- `photo/hud-spots.js` : Écran vidéo de la radiocommande, recherche d'un libellé ou d'une valeur dans une découpe de la photo (sans DOM, testée sous Node) : du calcul seul,…
+  Exporte : LH, MH, MARK_NOTE, FOUND, CLEAR, SEEK, bestMarks, OPS, shapesFor.
+  Tests : glyphs.test.js.
+- `photo/hud-worker.js` : Fil de calcul de la lecture de l'écran vidéo : cherche et lit une valeur dans une découpe (hud-spots.js, hud-forms.js) hors de la page, qui reste…
+- `photo/hud.js` : Écran vidéo de la radiocommande dans une photo, partie calcul (sans DOM, testée sous Node) : repères verts, sens et inclinaison, place de chaque…
+  Exporte : turnedSize, turnPoint, turnPlace, groups, frames, onDigits, SMALL, SMALL_SPAN, LINE, FIELDS, windowOf, refit, follow, valuesOf, looseValues.
+  Tests : hud.test.js.
 - `photo/image.js` : Image d'une photo, outils sans état : fichier devenu canevas, rotation, cadre retrouvé après rotation, niveaux de gris d'un cadre, inclinaison du…
   Exporte : AUTO_GAIN, QUAD_GAIN, MIN_SIDE, clamp, PHOTO_MAX, loadCanvas, rotDimsOf, rotateCanvas, turnBox, grayOf, leanIn, detectQuadIn, warpCanvas, fitBox.
   Tests : ocr-vote.test.js.
@@ -74,6 +99,9 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `photo/skew.js` : Inclinaison du texte dans une image (sans DOM, testé sous Node).
   Exporte : skewAngle.
   Tests : skew.test.js.
+- `photo/strokes.js` : Traits clairs d'une incrustation sur une image vidéo (sans DOM, testé sous Node) : couleurs, préparations de l'image avant lecture, taches d'une…
+  Exporte : CHANNELS, channel, centile, extreme, thin, prepare, blobs.
+  Tests : strokes.test.js.
 - `photo/warp.js` : Perspective (sans DOM, testé sous Node) : cadre de l'écran dans la photo, homographie, redressement.
   Exporte : homography, apply, invert, warp, rectFor, grow, tiltOf, area, findQuad.
   Tests : warp.test.js.
@@ -113,8 +141,18 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 
 ## situer/ (écran Situer : l'animal par rapport au secouriste sur corde (dénivelé, gauche ou droite), phrase radio)
 
+- `situer/direct.js` : Écran Situer, caméra en direct : la personne cadre l'écran vidéo de la radiocommande, touche « Prendre », et plusieurs images sont prises à la suite ;…
+  Exporte : canLive, closeLive, openLive, initLive.
+- `situer/rafale-calc.js` : Écran Situer, rafale d'images d'une même visée (sans DOM, testée sous Node) : images gardées, vote entre images.
+  Exporte : TAKEN, EVERY, KEPT, NEED, BUDGET, near, keepSharp, join, inTime, unsettled.
+  Tests : rafale.test.js.
+- `situer/relire-calc.js` : Écran Situer, relecture d'une visée lue sur photo (sans DOM, testée sous Node) : état de chaque valeur, ce qu'il reste à régler, chiffres des molettes…
+  Exporte : ROWS, textFor, reviewOf, reviewAgain, askedRows, confirmRow, setRow, skipRow, stateOf, pending, reviewedPoint, clashes, wheelCells, fromWheels, newTyping, extraKey, typedValue, typeKey, checkTyping, typedText, cropRect.
+  Tests : relire.test.js.
+- `situer/relire.js` : Écran Situer, photo d'une visée : photo ou rafale (direct.js) prise ou choisie, étapes de la lecture, relecture de chaque valeur à côté du morceau de…
+  Exporte : relireOpen, takePhoto, hasPhoto, forgetPhotos, closeRelire, openAgain, initRelire.
 - `situer/saisie-calc.js` : Écran Situer, saisie et fiche gardée (sans DOM, testées sous Node) : chiffres tapés au pavé vers valeurs, champ plein, minutes valides, relecture,…
-  Exporte : FIELDS, fieldError, shownDigits, newEntry, reviewEntry, pickField, flipHemi, nextField, typeDigit, eraseDigit, editAgain, textOf, reviewLines, degOf, presetDeg, newFiche, withHow, withPoint, withMoved, pointOf, applyEntry, NAMES, readStore.
+  Exporte : FIELDS, fieldError, shownDigits, newEntry, reviewEntry, pickField, flipHemi, nextField, typeDigit, eraseDigit, editAgain, textOf, letterOf, reviewLines, degOf, presetDeg, newFiche, withHow, withPoint, withPhotoCap, otherCap, withReview, withMoved, pointOf, applyEntry, NAMES, readStore.
   Tests : saisie.test.js.
 - `situer/saisie.js` : Écran Situer, saisie d'une mesure : champs, pavé numérique à l'écran (gants, plein soleil), relecture en grand.
   Exporte : saisieOpen, openSaisie, closeSaisie, initSaisie.
@@ -123,6 +161,11 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Tests : situer.test.js.
 - `situer/situer.js` : Écran Situer : l'animal par rapport au secouriste sur corde, à dire à la radio.
   Exporte : initSituer.
+- `situer/visee-calc.js` : Écran Situer, visées lues sur photo (sans DOM, testées sous Node) : valeurs lues, vote des lectures, recoupements et contrôles propres aux photos.
+  Exporte : within, value, vote, READ, judge, pointFrom, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
+  Tests : visee.test.js.
+- `situer/visee.js` : Écran Situer, lecture d'une visée sur une photo de l'écran vidéo, ou sur les images d'une rafale : la seule fonction d'entrée, readVisee.
+  Exporte : readVisee.
 
 ## map/ (écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole)
 
