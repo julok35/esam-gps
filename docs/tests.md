@@ -7,7 +7,7 @@ npm test               # une ligne de bilan, et le détail des seuls tests en é
 npm run test:detail    # le compte rendu complet de Node, test par test
 ```
 
-Les tests n'ont besoin d'aucune dépendance (sans `npm install`, seule la comparaison du favori réduit avec sa source est sautée). Ils tournent aussi à chaque push et à chaque pull request (GitHub Actions). Tout nouveau piège de lecture rencontré sur le terrain doit devenir un cas dans `test/parser.test.js`. Le barème du parser a été réglé sur ces cas : après toute modification d'un poids, relancer les tests.
+Les tests n'ont besoin d'aucune dépendance (sans `npm install`, seule la comparaison du favori réduit avec sa source est sautée). Ils tournent aussi à chaque push et à chaque pull request (GitHub Actions). Tout nouveau piège de lecture rencontré sur le terrain doit devenir un cas dans `test/parser.test.js`. L'écran Situer a les siens dans `test/situer.test.js` (calcul, porte vers la phrase radio), `test/saisie.test.js` (pavé, fiche gardée) et `test/visee.test.js` (valeurs lues sur photo, recoupements). Le barème du parser a été réglé sur ces cas : après toute modification d'un poids, relancer les tests.
 
 Ils ne chargent que les modules sans DOM (`js/core/`, les `*-calc.js`, le traitement d'image de `js/photo/`) : un calcul écrit dans un module d'écran n'est pas testable, il va dans le module sans DOM voisin. Trois tests tiennent le dépôt en ordre : `test/version.test.js` (version et liste des fichiers hors ligne de `sw.js`), `test/index.test.js` (index des modules à jour) et `test/structure.test.js` (sens des imports entre dossiers, aucun module de plus de 600 lignes).
 

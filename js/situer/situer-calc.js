@@ -3,10 +3,14 @@
    deux dans une fiche).
 
    Point : { alt (m, MSL), lat, lon (variante 'coord'), dist (m à plat depuis le drone), cap (degrés) (variante 'polar'),
-   t (heure de la mesure, ms), read (valeurs relues par la personne) }.
-   Fiche : { how: 'coord' | 'polar', sec, ani (Point ou null), wall (cap face à la paroi ou null), moved (polar : le drone
-   a-t-il bougé ? null : sans réponse), far (écart de plus de 300 m confirmé) }. */
+   t (heure de la mesure, ms), read (valeurs relues par la personne), photo (seulement pour un point lu sur photo : voir
+   visee-calc.js ; il porte alors lat, lon, dist et cap à la fois, dist et cap servant aux recoupements et au cap face à
+   la paroi) }.
+   Fiche : { how: 'coord' | 'polar', sec, ani (Point ou null), wall (cap face à la paroi ou null), moved (le drone a-t-il
+   bougé ? null : sans réponse ; demandé en 'polar', et en 'coord' quand deux photos ne donnent pas la même place du
+   drone), far (écart de plus de 300 m confirmé) }. */
 import { distM, bearing } from '../core/geo.js';
+import { photoChecks } from './visee-calc.js';
 
 export const LIMITS = {
   level: 2, // m : en dessous, l'écart ne se chiffre pas (« à ta hauteur », « dans ton axe »)
@@ -14,6 +18,8 @@ export const LIMITS = {
   far: 300, // m : au-delà entre les deux points, à confirmer
   old: 600000, // ms (10 minutes) : au-delà, alerte sur l'âge de la mesure
   range: 1200, // m : portée du télémètre
+  triangle: 2, // m : photo, écart admis entre la distance laser lue et celle refaite (distance à plat, ASL − MSL)
+  cross: 4, // m : photos, écart admis entre les deux places du drone, en plus de l'arrondi des caps
   altMin: 1, // m : altitudes admises ; 0 est une altitude inconnue, jamais une mesure
   altMax: 4999
 };
@@ -77,7 +83,7 @@ export function locate(fiche) {
 
 /**
  * Contrôles qui ne passent pas, [{ id, level: 'stop' | 'ask' | 'warn', who: 'sec' | 'ani' (ou absent), text }], les plus
- * graves d'abord. now : heure actuelle (ms).
+ * graves d'abord, ceux des points lus sur photo compris (photoChecks, visee-calc.js). now : heure actuelle (ms).
  */
 export function checks(fiche, now) {
   const out = [],
@@ -128,6 +134,7 @@ export function checks(fiche, now) {
         `Plus de ${LIMITS.far} m entre le secouriste et l'animal : vérifier les deux mesures, puis confirmer.`
       );
   }
+  out.push(...photoChecks(fiche));
   return out.sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
 }
 function badLatLon(p) {

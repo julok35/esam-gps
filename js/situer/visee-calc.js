@@ -1,0 +1,240 @@
+/* Écran Situer, visées lues sur photo (sans DOM, testées sous Node) : valeurs lues, vote des lectures, recoupements et
+   contrôles propres aux photos.
+
+   Une photo de l'écran vidéo de la radiocommande donne plus que ce qui sert au calcul : les valeurs en trop se
+   recoupent, et c'est ce qui permet de repérer une valeur mal lue.
+
+   Point lu sur photo : le Point de situer-calc.js (alt = MSL, lat, lon, dist = distance à plat, cap, t, read) qui porte
+   en plus photo: { rng, asl, tilt, doubt, seen } :
+   - rng (distance laser en ligne droite, m), asl (altitude du drone, m), tilt (nacelle, degrés, signe ignoré car il se
+     lit mal) : nombres, ou null si la valeur n'est pas lue ;
+   - doubt : champs dont la lecture n'est pas nette, parmi 'pos' (latitude et longitude), 'alt', 'cap' ;
+   - seen : mêmes noms, champs que la personne a comparés à la photo et confirmés ou corrigés.
+   Un point sans photo est un point tapé à la main : aucun contrôle d'ici ne le vise.
+
+   L'altitude d'un point photo n'est tenue pour confirmée que si deux recoupements passent : le triangle (triangle) et
+   le dénivelé contre la nacelle (drop). Sans nacelle lue, elle se compare à l'œil.
+
+   Les deux modules s'importent l'un l'autre (LIMITS d'un côté, photoChecks de l'autre) : ici, LIMITS ne se lit que
+   dans les fonctions, jamais au chargement du module. */
+import { LIMITS } from './situer-calc.js';
+import { distM } from '../core/geo.js';
+
+const RAD = Math.PI / 180,
+  M_DEG = 6371008.8 * RAD, // m par degré de latitude, sur la même sphère que distM
+  TILT_STEP = 0.0175, // un degré de nacelle, en radians
+  CAP_STEP = 0.0087, // arrondi du cap au degré (un demi-degré), en radians
+  DU = { sec: 'du secouriste', ani: "de l'animal" },
+  // champs à comparer à l'œil, dans l'ordre de la phrase
+  EYE = { alt: "l'altitude", pos: 'les coordonnées', cap: 'le cap' },
+  CHECK_FIRST = {
+    rng: 'la distance laser (RNG)',
+    dist: 'la distance à plat',
+    alt: 'les altitudes (point visé et drone)'
+  };
+
+const num = Number.isFinite;
+
+// ---------- Valeurs lues ----------
+/** Texte lu (virgule ou point) vers nombre ; null si le format ou la plage ne va pas. tilt : en valeur absolue. */
+export function value(field, text) {
+  const int = /^\d+$/,
+    tenth = /^\d+[.,]\d$/,
+    spec = {
+      alt: [int, LIMITS.altMin, LIMITS.altMax],
+      rng: [tenth, 3, LIMITS.range],
+      dist: [int, 0, LIMITS.range],
+      cap: [int, 0, 359],
+      asl: [tenth, 1, 9999],
+      tilt: [/^[-−]?\d+$/, -90, 90]
+    }[field],
+    s = String(text ?? '').trim();
+  if (!spec || !spec[0].test(s)) return null;
+  const n = Number(s.replace(',', '.').replace('−', '-'));
+  if (n < spec[1] || n > spec[2]) return null;
+  return field === 'tilt' ? Math.abs(n) : n;
+}
+
+/**
+ * Vote entre plusieurs lectures d'une même valeur. reads : [{ v (null : rien lu, ne compte pas), fam (famille de
+ * préparation de l'image) }]. Retour : { v (la plus lue, ou null), n (ses lectures), total, fams (familles qui la
+ * donnent), rival: { v, n } ou null, firm }. firm : au moins 3 lectures d'accord, de 2 familles au moins, et 2 de plus
+ * que la concurrente.
+ */
+export function vote(reads) {
+  const by = new Map();
+  let total = 0;
+  for (const { v, fam } of reads) {
+    if (v === null || v === undefined) continue;
+    total++;
+    const c = by.get(v) || { v, n: 0, fams: new Set() };
+    c.n++;
+    c.fams.add(fam);
+    by.set(v, c);
+  }
+  // à égalité de lectures : le plus de familles, puis la première lue (l'égalité n'est de toute façon pas ferme)
+  const [best, second] = [...by.values()].sort((a, b) => b.n - a.n || b.fams.size - a.fams.size),
+    n = best?.n ?? 0,
+    fams = best?.fams.size ?? 0,
+    rival = second ? { v: second.v, n: second.n } : null;
+  return { v: best ? best.v : null, n, total, fams, rival, firm: n >= 3 && fams >= 2 && n - (rival?.n ?? 0) >= 2 };
+}
+
+// ---------- Recoupement d'une visée : laser, distance à plat, dénivelé, nacelle ----------
+/**
+ * RNG contre distance à plat et ASL − MSL : { gap (m), ok } ; null s'il manque une des quatre valeurs.
+ * La nacelle n'y entre pas : plus la visée est proche de l'horizontale, moins une altitude fausse se voit.
+ */
+export function triangle(p) {
+  const { rng, asl } = p?.photo ?? {};
+  if (![rng, asl, p?.dist, p?.alt].every(num)) return null;
+  const gap = Math.abs(Math.hypot(p.dist, asl - p.alt) - rng);
+  return { gap, ok: gap <= LIMITS.triangle };
+}
+
+/**
+ * Dénivelé ASL − MSL contre RNG et nacelle (RNG × sin de l'inclinaison) : { gap (m), ok } ; null s'il manque une valeur.
+ * C'est ce contrôle qui tient l'altitude quand la visée est proche de l'horizontale, là où le triangle ne voit rien
+ * (à 80 m et nacelle à 0°, il laisse passer 18 m d'erreur). Tolérance : celle du triangle, plus un degré de nacelle.
+ */
+export function drop(p) {
+  const { rng, asl, tilt } = p?.photo ?? {};
+  if (![rng, asl, tilt, p?.alt].every(num)) return null;
+  const gap = Math.abs(Math.abs(asl - p.alt) - rng * Math.sin(Math.abs(tilt) * RAD));
+  return { gap, ok: gap <= LIMITS.triangle + rng * TILT_STEP };
+}
+
+/** Altitude du point visé confirmée par les autres valeurs de la photo : triangle et dénivelé passent tous les deux. */
+export function altSure(p) {
+  return !!triangle(p)?.ok && !!drop(p)?.ok;
+}
+
+/**
+ * Triangle qui ne passe pas : la valeur à mettre en cause, 'rng', 'dist' ou 'alt' (ASL − MSL), ou null si on ne peut
+ * pas trancher (ou sans nacelle). Chacune est écartée à son tour : les deux autres s'accordent-elles avec la nacelle ?
+ */
+export function suspect(p) {
+  const t = triangle(p),
+    tilt = p?.photo?.tilt;
+  if (!t || t.ok || !num(tilt)) return null;
+  const { rng, asl } = p.photo,
+    { dist } = p,
+    drop = Math.abs(asl - p.alt),
+    a = Math.abs(tilt) * RAD,
+    tol = LIMITS.triangle + rng * TILT_STEP,
+    fits = (x, y) => Math.abs(x - y) <= tol,
+    out = [
+      ['rng', fits(drop, dist * Math.tan(a))],
+      ['dist', fits(drop, rng * Math.sin(a))],
+      ['alt', fits(dist, rng * Math.cos(a))]
+    ].filter(([, ok]) => ok);
+  return out.length === 1 ? out[0][0] : null;
+}
+
+// ---------- Recoupement des deux visées : la place du drone ----------
+/**
+ * Place du drone d'après une visée, { lat, lon } ou null : à dist mètres du point visé, à l'opposé du cap. Calcul à
+ * plat, suffisant sous 1200 m.
+ */
+export function droneAt(p) {
+  if (![p?.lat, p?.lon, p?.dist, p?.cap].every(num)) return null;
+  const a = p.cap * RAD;
+  return {
+    lat: p.lat - (p.dist * Math.cos(a)) / M_DEG,
+    lon: p.lon - (p.dist * Math.sin(a)) / (M_DEG * Math.cos(p.lat * RAD))
+  };
+}
+
+/**
+ * Les deux visées donnent-elles la même place du drone ? { gap (m), ok } ou null s'il en manque une. ok : les
+ * coordonnées, les caps et les distances à plat se confirment, à la tolérance près.
+ */
+export function sameDrone(a, b) {
+  const x = droneAt(a),
+    y = droneAt(b);
+  if (!x || !y) return null;
+  const gap = distM(x, y);
+  return { gap, ok: gap <= LIMITS.cross + CAP_STEP * (a.dist + b.dist) };
+}
+
+// ---------- Contrôles ----------
+// « a », « a et b », « a, b et c »
+const list = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : l[0]);
+
+// Champs d'un point photo à comparer à la photo et pas encore vus. cross : recoupement des places du drone ;
+// undefined : sans objet (autre point pas encore mesuré, ou fiche en distance et cap)
+function toCompare(fiche, who, cross) {
+  const p = fiche[who],
+    { doubt = [], seen = [] } = p.photo,
+    unsure = cross !== undefined && !cross?.ok,
+    need = {
+      alt: !altSure(p),
+      pos: unsure,
+      // le cap du secouriste donne la gauche et la droite, faute de cap face à la paroi dans la fiche
+      cap: unsure && who === 'sec' && !num(fiche.wall) && num(p.cap)
+    };
+  return Object.keys(EYE).filter((f) => (need[f] || doubt.includes(f)) && !seen.includes(f));
+}
+
+/**
+ * Contrôles propres aux points lus sur photo, au format de checks() (situer-calc.js, qui les ajoute aux siens et les
+ * trie) ; celui qui demande une comparaison à l'œil ('eye') porte en plus fields: ['alt' | 'pos' | 'cap'].
+ * fiche.moved : réponse à « le drone a-t-il bougé ? ». Les places du drone ne se recoupent que dans une fiche en
+ * coordonnées ; ailleurs, seules les valeurs d'une visée et les lectures douteuses sont contrôlées.
+ */
+export function photoChecks(fiche) {
+  const out = [],
+    coord = fiche.how === 'coord',
+    { sec, ani } = fiche,
+    cross = coord && sec?.photo && ani?.photo ? sameDrone(sec, ani) : null;
+
+  if (cross && !cross.ok) {
+    if (fiche.moved === false)
+      out.push({
+        id: 'cross',
+        level: 'warn',
+        text: `Coordonnées et visée des deux photos ne se recoupent pas (${Math.round(cross.gap)} m d'écart sur la place du drone) : vérifier les coordonnées, les caps et les distances à plat.`
+      });
+    else if (fiche.moved !== true)
+      out.push({
+        id: 'moved',
+        level: 'ask',
+        text: 'Les deux photos ne donnent pas la même place du drone : a-t-il bougé entre les deux ?'
+      });
+  }
+
+  for (const who of ['sec', 'ani']) {
+    const p = fiche[who];
+    if (!p?.photo) continue;
+    const t = triangle(p),
+      d = drop(p);
+    if (t?.ok && d && !d.ok)
+      out.push({
+        id: 'triangle',
+        level: 'warn',
+        who,
+        text: `L'altitude lue sur la photo ${DU[who]} ne s'accorde pas avec l'inclinaison de la nacelle : ${Math.round(d.gap)} m d'écart. Regarder d'abord ${CHECK_FIRST.alt}.`
+      });
+    if (t && !t.ok) {
+      const bad = suspect(p),
+        first = bad ? ` Regarder d'abord ${CHECK_FIRST[bad]}.` : '';
+      out.push({
+        id: 'triangle',
+        level: 'warn',
+        who,
+        text: `Les valeurs lues sur la photo ${DU[who]} ne se recoupent pas : ${Math.round(t.gap)} m d'écart avec la distance laser.${first}`
+      });
+    }
+    const other = fiche[who === 'sec' ? 'ani' : 'sec'],
+      fields = toCompare(fiche, who, coord && other ? cross : undefined);
+    if (fields.length)
+      out.push({
+        id: 'eye',
+        level: 'ask',
+        who,
+        fields,
+        text: `Comparer à la photo ${list(fields.map((f) => EYE[f]))} ${DU[who]}.`
+      });
+  }
+  return out;
+}

@@ -123,6 +123,9 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Tests : situer.test.js.
 - `situer/situer.js` : Écran Situer : l'animal par rapport au secouriste sur corde, à dire à la radio.
   Exporte : initSituer.
+- `situer/visee-calc.js` : Écran Situer, visées lues sur photo (sans DOM, testées sous Node) : valeurs lues, vote des lectures, recoupements et contrôles propres aux photos.
+  Exporte : value, vote, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
+  Tests : visee.test.js.
 
 ## map/ (écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole)
 
