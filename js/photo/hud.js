@@ -245,6 +245,61 @@ export function refit(f, places, w, h) {
   };
 }
 
+// ---------- Images suivantes d'une même visée ----------
+// Au-delà, ce n'est plus la même prise de vue : rotation (degrés), changement de taille
+const TURN_MAX = 6,
+  ZOOM_MAX = 1.1;
+/**
+ * Cadre f et places d'une première image, ramenés sur une autre prise juste après, de même taille (w x h) : le téléphone
+ * a un peu bougé. pts : [{ from, to }], mêmes repères (nombres verts) dans l'une et l'autre, dans le repère droit de f ;
+ * un seul : déplacement sans rotation. Retour : { f, places }, dans le repère droit de la nouvelle image, ou null si le
+ * mouvement est trop grand, ou sans repère.
+ */
+export function follow(f, places, pts, w, h) {
+  if (!pts.length) return null;
+  const avg = (k, c) => pts.reduce((s, p) => s + p[k][c], 0) / pts.length,
+    [ax, ay, bx, by] = [avg('from', 'x'), avg('from', 'y'), avg('to', 'x'), avg('to', 'y')];
+  let re = 1,
+    im = 0;
+  if (pts.length > 1) {
+    let e = 0;
+    re = 0;
+    for (const { from, to } of pts) {
+      const [a, b, c, d] = [from.x - ax, from.y - ay, to.x - bx, to.y - by];
+      re += a * c + b * d;
+      im += a * d - b * c;
+      e += a * a + b * b;
+    }
+    re /= e;
+    im /= e;
+  }
+  const zoom = Math.hypot(re, im),
+    rot = Math.atan2(im, re) / RAD,
+    angle = f.angle - rot;
+  if (Math.abs(rot) > TURN_MAX || zoom > ZOOM_MAX || zoom < 1 / ZOOM_MAX) return null;
+  const move = (x, y) =>
+      turnPlace({ x: bx + re * (x - ax) - im * (y - ay), y: by + im * (x - ax) + re * (y - ay) }, w, h, f.angle, angle),
+    spot = (q) => q && { ...q, ...move(q.x, q.y), ...(q.w && { w: q.w * zoom }) },
+    line = (p) => {
+      if (!p) return null;
+      const m = move((p.x0 + p.x1) / 2, p.y),
+        r = ((p.x1 - p.x0) * zoom) / 2;
+      return { ...p, x0: m.x - r, x1: m.x + r, y: m.y, hs: p.hs * zoom };
+    };
+  return {
+    f: {
+      ...f,
+      angle,
+      h: f.h * zoom,
+      span: f.span * zoom,
+      mid: spot(f.mid),
+      speed: spot(f.speed),
+      height: spot(f.height)
+    },
+    places: Object.fromEntries(Object.entries(places).map(([k, p]) => [k, line(p)]))
+  };
+}
+
 // ---------- Texte lu ----------
 const DMM = (d, m, k, l) => `${d}°${m}.${k}'${l}`;
 /**

@@ -85,12 +85,55 @@ export function withSums({ a, w, h }) {
   }
   return { a, w, h, S, Q };
 }
+// Première passe de match, à gros grains : l'image en sommes de carrés de GRAIN pixels de côté, la forme en moyennes des
+// mêmes carrés, soit quatre fois moins de produits. Ce que ces carrés perdent est borné (inégalité de Cauchy-Schwarz) :
+// au plus rest(forme) x rest(image) ; la moitié de cette borne (PART) n'est jamais dépassée au-dessus de EXACT, sur
+// 1,5 million de places des photos de test. Quand la ressemblance ne peut donc pas atteindre EXACT, l'approchée suffit :
+// si bas, un caractère ne compte dans aucune décision. Sinon, tout est refait pixel par pixel. BROAD : pixels d'une
+// forme sous lesquels ses traits sont trop fins pour y gagner
+const GRAIN = 2,
+  EXACT = 0.35,
+  PART = 0.5,
+  BROAD = 400;
+// Image à gros grains : a, somme du carré posé en (x, y) ; q, somme cumulée de leurs énergies, de carré en carré
+function grains(im) {
+  if (im.B) return im.B;
+  const { w, h, S } = im,
+    W = w + 1,
+    a = new Float32Array(W * (h + 1)),
+    P = W + GRAIN,
+    q = new Float64Array(P * (h + 1 + GRAIN));
+  for (let y = 0; y < h; y++) {
+    const y1 = Math.min(h, y + GRAIN) * W;
+    for (let x = 0; x < w; x++) {
+      const x1 = Math.min(w, x + GRAIN),
+        v = (a[y * W + x] = S[y1 + x1] - S[y1 + x] - S[y * W + x1] + S[y * W + x]),
+        o = (y + GRAIN) * P + x + GRAIN;
+      q[o] = (v * v) / (GRAIN * GRAIN) + q[o - GRAIN] + q[o - GRAIN * P] - q[o - GRAIN * P - GRAIN];
+    }
+  }
+  return (im.B = { a, q, P });
+}
+function coarse(f) {
+  if (f.c) return f.c;
+  const w = Math.floor(f.w / GRAIN),
+    h = Math.floor(f.h / GRAIN),
+    a = new Float32Array(w * h);
+  let kept = 0;
+  for (let y = 0; y < h * GRAIN; y++)
+    for (let x = 0; x < w * GRAIN; x++)
+      a[Math.floor(y / GRAIN) * w + Math.floor(x / GRAIN)] += f.a[y * f.w + x] / (GRAIN * GRAIN);
+  for (const v of a) kept += v * v * GRAIN * GRAIN;
+  return (f.c = { a, w, h, rest: Math.sqrt(Math.max(0, 1 - kept)) });
+}
 /** Ressemblance de la forme f avec im (withSums) à chaque abscisse, haut de la forme en y0, ligne de pente slope, tous
- * les dx pixels. */
+ * les dx pixels ; approchée au-dessous de EXACT. */
 export function match(im, y0, slope, f, dx = 1) {
   const { a, w, h, S, Q } = im,
     W = w + 1,
     n = f.w * f.h,
+    c = n < BROAD ? null : coarse(f),
+    B = c && grains(im),
     out = new Float32Array(w + 1).fill(-1);
   for (let x = 0; x + f.w <= w; x += dx) {
     const y = slope ? Math.round(y0 + slope * (x + f.w / 2 - w / 2)) : y0;
@@ -100,12 +143,30 @@ export function match(im, y0, slope, f, dx = 1) {
       m = S[b + f.w] - S[b] - S[t + f.w] + S[t],
       e = Q[b + f.w] - Q[b] - Q[t + f.w] + Q[t] - (m * m) / n;
     if (e < FLAT * n) continue;
-    let p = 0;
-    for (let j = 0, k = 0; j < f.h; j++) {
-      const o = (y + j) * w + x;
-      for (let i = 0; i < f.w; i++, k++) p += a[o + i] * f.a[k];
+    const r = Math.sqrt(e);
+    let p = 0,
+      lost = Infinity;
+    if (c) {
+      const g = c.a,
+        A = B.a;
+      for (let j = 0, k = 0, o = t; j < c.h; j++, o += GRAIN * W)
+        for (let i = 0, q = o; i < c.w; i++, k++, q += GRAIN) p += A[q] * g[k];
+      // énergie de l'image que les carrés gardent, moyenne retirée comme dans e
+      const { q, P } = B,
+        u = y * P + x,
+        v = u + c.h * GRAIN * P,
+        z = c.w * GRAIN,
+        kept = q[v + z] - q[v] - q[u + z] + q[u] - (m * m) / n;
+      lost = PART * c.rest * Math.sqrt(Math.max(0, e - kept));
     }
-    out[x] = p / Math.sqrt(e);
+    if (p + lost > EXACT * r) {
+      p = 0;
+      for (let j = 0, k = 0; j < f.h; j++) {
+        const o = (y + j) * w + x;
+        for (let i = 0; i < f.w; i++, k++) p += a[o + i] * f.a[k];
+      }
+    }
+    out[x] = p / r;
   }
   return out;
 }

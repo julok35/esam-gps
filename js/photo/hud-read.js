@@ -1,33 +1,24 @@
 /* Lecture de l'écran vidéo de la radiocommande sur une photo : étapes, refus, valeurs lues plusieurs fois. Le repérage
    (sens, place des valeurs) est dans hud-find.js, les calculs dans hud.js, glyphs.js et strokes.js.
 
-   Rend des lectures brutes : chaque valeur est lue par ses formes sur plusieurs préparations de l'image, puis par
-   Tesseract sur les mêmes découpes. Le vote et la confiance sont dans situer/visee-calc.js, l'entrée dans
+   Rend des lectures brutes : chaque valeur est lue par ses formes sur plusieurs préparations de l'image (hud-forms.js,
+   dans des fils à part : hud-pool.js), et par Tesseract sur les mêmes découpes. Le vote et la confiance sont dans situer/visee-calc.js, l'entrée dans
    situer/visee.js. Chaque étape a deux textes, comme dans pipeline.js : msg (mots du terrain), det (mesures). */
 import { rotateCanvas, rotDimsOf, grayOf } from './image.js';
 import { sharpness } from './enhance.js';
 import { getWorker } from './reader.js';
 import { channel } from './strokes.js';
-import { GH, parseFormat, withSums, readLine, confirm, denied } from './glyphs.js';
-import { FIELDS, SMALL, valuesOf, looseValues } from './hud.js';
-import {
-  CLEAR,
-  FOUND,
-  MARK_NOTE,
-  WHITE,
-  GREEN,
-  loadFont,
-  glyphs,
-  view,
-  shrink,
-  cut,
-  findFrames,
-  scaled,
-  tune,
-  locate
-} from './hud-find.js';
+import { GH, denied } from './glyphs.js';
+import { SMALL, looseValues } from './hud.js';
+import { prepsOf, view } from './hud-forms.js';
+import { startPool, run } from './hud-pool.js';
+import { CLEAR, FOUND, MARK_NOTE } from './hud-spots.js';
+import { loadFont } from './hud-font.js';
+import { shrink, cut, findFrames, scaled, tune, locate } from './hud-find.js';
 const never = () => false,
   noop = () => {},
+  // laisse la page s'afficher entre deux calculs
+  breathe = () => new Promise((r) => setTimeout(r, 0)),
   n2 = (v) => v.toFixed(2).replace('.', ',');
 
 // ---------- Réglages ----------
@@ -64,86 +55,85 @@ function toCanvas(im) {
   return c;
 }
 
+// Places cherchées en même temps ; celle qu'une recherche ne retrouve pas reste où elle était
+async function seek(S, fields) {
+  const found = await Promise.all(fields.map((m) => locate(S, m)));
+  fields.forEach((m, i) => (S.places[m] = found[i] || S.places[m] || null));
+}
+/** Moteur Tesseract de cette lecture, ou null s'il ne vient pas à temps. */
+export const eyes = () =>
+  Promise.race([getWorker(ENGINE), new Promise((r) => setTimeout(r, ENGINE_WAIT, null))]).catch(() => null);
+
+/** Tout ce que la première lecture charge, chargé d'avance. */
+export function warm() {
+  eyes();
+  loadFont();
+  startPool();
+}
+
 // ---------- Lectures ----------
-// Une valeur, à la place p : lue par ses formes sur chaque préparation, puis par Tesseract. Retour : { champ : { reads :
-// [{ v : texte ou null (lecture qui ne vote pas), fam, by : 'formes' | 'tesseract', prep, seen : texte vu, et pour les
-// formes note, low, margin, force : ressemblance moyenne et pires chiffres }], box, px : hauteur sur la photo } }
-async function readAt(S, field, p, engine) {
-  const F = FIELDS[field],
-    states = parseFormat(F.format),
-    preps = F.green ? GREEN : WHITE,
-    pad = 1.3 * p.hs,
-    b = { x: p.x0 - pad, y: p.y - p.hs, w: p.x1 - p.x0 + 2 * pad, h: 2 * p.hs, deg: p.deg },
-    k = GH / p.hs,
+/**
+ * Valeurs lues, chacune à sa place, par ses formes puis par Tesseract. S : repérage (hud-find.js), sur l'image S.img.
+ * names : champs à lire (ceux de S.places). engine : moteur Tesseract, ou null. o : { stale(), drift : voir
+ * hud-forms.readForms, tess(champ) : lu aussi par Tesseract ? (tous par défaut) }.
+ * Retour : null si la photo a changé entre-temps ; sinon { champ : { reads : [{ v : texte ou null (lecture qui ne vote
+ * pas), fam, by : 'formes' | 'tesseract', prep, seen : texte vu, et pour les formes note, low, margin, force :
+ * ressemblance moyenne et pires chiffres }], box : cadre en fractions de la photo droite, px : hauteur sur la photo } }
+ */
+export async function readPlaces(S, names, engine, { stale = never, drift, tess = () => true } = {}) {
+  const size = rotDimsOf(S.img, S.f.angle),
     out = {},
-    slot = (name) => (out[name] = out[name] || { reads: [], forms: [], box: null, px: p.hs / S.k });
-  const c = cut(S.img, S.f.angle, b, k);
-  // place et taille ajustées sur les deux premières préparations ; les suivantes lisent là où c'était le plus net
-  let at = null;
-  for (const [i, prep] of preps.entries()) {
-    const im = withSums(view(c, prep, GH)),
-      base = channel(c.rgba, c.w, c.h, prep[0]),
-      wide =
-        i < 2
-          ? { scales: [0.96, 1, 1.04], y: [im.h / 2, 2] }
-          : { scales: [at?.scale ?? 1], y: [at?.cy ?? im.h / 2, 1] },
-      l = readLine(im, states, { glyphOf: glyphs(prep), base, ...wide });
-    if (l && i < 2 && (!at || l.note > at.note)) at = l;
-    for (const v of l ? valuesOf(field, l.chars) : []) {
-      const s = slot(v.field),
-        a = v.chars[0],
-        z = v.chars[v.chars.length - 1],
-        nums = v.chars.filter((x) => /\d/.test(x.c));
-      const read = {
-        v: null,
-        fam: prep[1],
-        by: 'formes',
-        prep: prep.join(' '),
-        seen: v.text,
-        note: v.chars.reduce((t, x) => t + x.n, 0) / v.chars.length,
-        low: Math.min(...nums.map((x) => x.n)),
-        margin: Math.min(...nums.map((x) => x.m)),
-        force: Math.min(...nums.map((x) => x.s))
-      };
-      s.reads.push(read);
-      // le signe de la nacelle, lu ou non, ne compte pas
-      s.forms.push({
-        text: v.text.replace('-', ''),
-        fam: read.fam,
-        chars: v.chars.filter((x) => x.c !== '-'),
-        rest: v.rest,
-        edge: l.edge,
-        read
+    todo = [];
+  let queue = engine ? engine.setParameters({ tessedit_pageseg_mode: '7' }) : null;
+  for (const field of names) {
+    const p = S.places[field];
+    if (!p) continue;
+    const pad = 1.3 * p.hs,
+      b = { x: p.x0 - pad, y: p.y - p.hs, w: p.x1 - p.x0 + 2 * pad, h: 2 * p.hs, deg: p.deg },
+      k = GH / p.hs,
+      px = p.hs / S.k,
+      seen = [], // lectures de Tesseract : [{ field, read }]
+      job = { field, p, b, k, px, seen, forms: run('forms', { field, c: cut(S.img, S.f.angle, b, k), px, drift }) };
+    // Tesseract lit une découpe à la fois, pendant que les formes se lisent à côté
+    if (engine && tess(field))
+      job.eyes = queue = queue.then(async () => {
+        const big = stale() ? null : cut(S.img, S.f.angle, b, TH / p.hs);
+        for (const prep of big ? prepsOf(field).slice(0, TESS) : []) {
+          const r = await engine.recognize(toCanvas(view(big, prep, TH)), {}, { text: true });
+          for (const v of looseValues(field, r.data.text || ''))
+            seen.push({
+              field: v.field,
+              read: { v: v.text, fam: 'tesseract', by: 'tesseract', seen: v.text, prep: prep.join(' ') }
+            });
+        }
       });
+    todo.push(job);
+    await breathe();
+    if (stale()) break;
+  }
+  await Promise.all([...todo.map((j) => j.forms), queue]);
+  if (stale()) return null;
+  for (const { p, b, k, px, seen, ...job } of todo) {
+    const read = await job.forms,
+      slot = (name) => (out[name] = out[name] || { reads: [], box: null, px });
+    for (const [name, { reads, at }] of Object.entries(read)) {
+      const v = slot(name);
+      v.reads.push(...reads);
       // cadre de la valeur : celui de la lecture la plus ressemblante
-      if (!s.top || read.note > s.top) {
-        s.top = read.note;
-        s.box = {
-          x: b.x + a.x / k - 0.3 * p.hs,
-          w: (z.x + z.w - a.x) / k + 0.6 * p.hs,
-          y: p.y - 0.95 * p.hs,
-          h: 1.9 * p.hs
+      if (at)
+        v.box = {
+          x: (b.x + at[0] / k - 0.3 * p.hs) / size.w,
+          y: (p.y - 0.95 * p.hs) / size.h,
+          w: ((at[1] - at[0]) / k + 0.6 * p.hs) / size.w,
+          h: (1.9 * p.hs) / size.h
         };
-      }
     }
+    for (const s of seen) slot(s.field).reads.push(s.read);
   }
-  for (const { forms } of Object.values(out)) {
-    const ok = confirm(forms, p.hs / S.k);
-    forms.forEach((f, i) => (f.read.v = ok[i] ? f.read.seen : null));
-  }
-  if (engine) {
-    const big = cut(S.img, S.f.angle, b, TH / p.hs);
-    await engine.setParameters({ tessedit_pageseg_mode: '7' });
-    for (const prep of preps.slice(0, TESS)) {
-      const r = await engine.recognize(toCanvas(view(big, prep, TH)), {}, { text: true });
-      for (const v of looseValues(field, r.data.text || ''))
-        slot(v.field).reads.push({ v: v.text, fam: 'tesseract', by: 'tesseract', seen: v.text, prep: prep.join(' ') });
-    }
-    // deux moyens indépendants qui se contredisent : pas de valeur sûre
-    for (const { reads } of Object.values(out)) {
-      const other = reads.filter((r) => r.by === 'tesseract').map((r) => r.seen);
-      for (const r of reads) if (r.by === 'formes' && denied(r.seen.replace('-', ''), other)) r.v = null;
-    }
+  // deux moyens indépendants qui se contredisent : pas de valeur sûre
+  for (const { reads } of Object.values(out)) {
+    const other = reads.filter((r) => r.by === 'tesseract').map((r) => r.seen);
+    for (const r of reads) if (r.by === 'formes' && denied(r.seen.replace('-', ''), other)) r.v = null;
   }
   return out;
 }
@@ -154,7 +144,7 @@ async function readAt(S, field, p, engine) {
  * Retour : null si la photo a changé entre-temps ; sinon { fail : null ou { id, msg, det }, turn : quart de tour
  * appliqué (0, 90, 180, 270), angle : rotation totale en degrés, img : la photo droite, values : { rng, alt, lat, lon,
  * asl, dist, tilt, cap, height : { reads : [{ v, fam, by, seen }], box : { x, y, w, h } en fractions de img, px } },
- * times (ms) }. Une valeur absente de values n'a pas été trouvée sur la photo.
+ * times (ms), S : repérage, pour lire d'autres images de la même visée (hud-next.js) }. Une valeur absente de values n'a pas été trouvée sur la photo.
  */
 export async function readHud(orig, o = {}) {
   const step = o.onStep || noop,
@@ -172,15 +162,12 @@ export async function readHud(orig, o = {}) {
       out.values = {};
       step(name, 'fail', out.fail.msg, det);
       return out;
-    },
-    // laisse la page s'afficher entre deux calculs
-    breathe = () => new Promise((r) => setTimeout(r, 0));
+    };
 
   step('level', 'run', 'recherche de l’écran sur la photo…');
-  const engine = Promise.race([getWorker(ENGINE), new Promise((r) => setTimeout(r, ENGINE_WAIT, null))]).catch(
-    () => null
-  );
+  const engine = eyes();
   if (!(await loadFont())) return fail('font', 'level', 'police Roboto Condensed non chargée');
+  startPool();
   await breathe();
   if (stale()) return null;
 
@@ -202,7 +189,7 @@ export async function readHud(orig, o = {}) {
     const k = Math.min(1, GH / ((SMALL * f0.h) / R.k)),
       f = scaled(f0, k / R.k),
       s = { img: shrink(orig, k), k, f, hs: SMALL * f.h, places: {} };
-    for (const m of ['alt', 'asl']) s.places[m] = locate(s, m);
+    await seek(s, ['alt', 'asl']);
     s.score = ['alt', 'asl'].reduce((n, m) => n + (s.places[m]?.note ?? 0), 0);
     if (!S || s.score > S.score) S = s;
     if (S.score > 2 * MARK_NOTE) break; // deux libellés à leur place : ce cadre est le bon
@@ -213,11 +200,13 @@ export async function readHud(orig, o = {}) {
   // confondu avec la ligne du dessous : recherché une fois sa hauteur connue à peu près
   const lone = !!S.f.loose;
   tune(S);
-  for (const m of ['alt', 'asl'])
-    if ((S.places[m]?.note ?? 0) < (lone ? FOUND : m === 'alt' ? CLEAR : MARK_NOTE))
-      S.places[m] = locate(S, m) || S.places[m];
+  await seek(
+    S,
+    ['alt', 'asl'].filter((m) => (S.places[m]?.note ?? 0) < (lone ? FOUND : m === 'alt' ? CLEAR : MARK_NOTE))
+  );
   tune(S);
-  if (S.score || !lone) S.places.rng = locate(S, 'rng');
+  if (S.score || !lone) await seek(S, ['rng']);
+  if (stale()) return null;
   const { f, places } = S,
     det = `${lone ? 'un seul nombre vert' : 'deux nombres verts'} (ressemblance ${n2(f.note)}) · chiffres de ${Math.round(f.h / S.k)} pixels`;
   lap('marks');
@@ -261,22 +250,15 @@ export async function readHud(orig, o = {}) {
   );
 
   step('read', 'run', 'lecture des valeurs…');
-  for (const m of ['pos', 'dist', 'tilt', 'cap', 'height']) places[m] = locate(S, m);
+  await seek(S, ['pos', 'dist', 'tilt', 'cap', 'height']);
   lap('places');
   const worker = await engine;
   lap('engine');
   if (stale()) return null;
-  for (const [name, p] of Object.entries(places)) {
-    if (p) Object.assign(out.values, await readAt(S, name, p, worker));
-    if (stale()) return null;
-    await breathe();
-  }
-  const size = rotDimsOf(S.img, f.angle);
-  for (const v of Object.values(out.values)) {
-    delete v.top;
-    delete v.forms;
-    if (v.box) v.box = { x: v.box.x / size.w, y: v.box.y / size.h, w: v.box.w / size.w, h: v.box.h / size.h };
-  }
+  const values = await readPlaces(S, Object.keys(places), worker, { stale });
+  if (!values) return null;
+  out.values = values;
+  out.S = S;
   lap('read');
   out.engine = !!worker;
   return out;

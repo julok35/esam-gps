@@ -1,13 +1,15 @@
-/* Écran Situer, photo d'une visée : photo prise ou choisie, étapes de la lecture, relecture de chaque valeur à côté du
-   morceau de photo où elle se lit, correction aux molettes, saisie de ce qui n'est pas lu. Les règles sont dans
-   relire-calc.js ; ce module dessine et passe les touches. Les morceaux de photo restent en mémoire, jamais dans le
-   stockage du téléphone : ils servent aux comparaisons demandées plus tard, tant que la page n'est pas rechargée. */
+/* Écran Situer, photo d'une visée : photo ou rafale (direct.js) prise ou choisie, étapes de la lecture, relecture de
+   chaque valeur à côté du morceau de photo où elle se lit, correction aux molettes, saisie de ce qui n'est pas lu. Les
+   règles sont dans relire-calc.js ; ce module dessine et passe les touches. Les morceaux de photo restent en mémoire,
+   jamais dans le stockage du téléphone : ils servent aux comparaisons demandées plus tard, tant que la page n'est pas
+   rechargée. */
 import { $, esc, openTile, say, ST_ICON } from '../core/util.js';
 import { cell, initWheels } from '../core/wheels.js';
 import { screen } from '../core/nav.js';
 import { loadCanvas } from '../photo/image.js';
 import { dateOf } from '../photo/shot.js';
-import { readVisee } from './visee.js';
+import { readVisee, warm } from './visee.js';
+import { canLive, openLive, initLive } from './direct.js';
 import {
   ROWS,
   textFor,
@@ -65,9 +67,9 @@ let view = '', // '' : fermé ; 'read' : lecture ; 'fail' : photo refusée ; 'ch
   field = '', // valeur en cours de correction ou de saisie
   x = null, // frappe au pavé
   wh = null, // molettes
-  img = null, // photo droite, tant que sa relecture est ouverte
-  crops = {}, // morceaux de la photo en relecture, par champ : { cv : canevas, at : son milieu, en
-  // fractions de la photo }
+  held = [], // photos entières en mémoire, tant que la relecture est ouverte
+  crops = {}, // morceaux de photo en relecture, par champ : { cv : canevas, img : photo droite d'où il vient, at : son
+  // milieu, en fractions de cette photo }
   thumb = null,
   whole = false,
   guard = 0,
@@ -81,8 +83,17 @@ const kept = { sec: null, ani: null }; // morceaux des photos des points de la f
 export function relireOpen() {
   return !!view;
 }
-/** Appareil photo (src 'cam') ou galerie (src 'gal') pour le point w. Rien ne change tant qu'une photo n'est pas prise. */
+/**
+ * Caméra en direct (src 'cam' ; l'appareil photo du téléphone si elle ne peut pas servir) ou galerie (src 'gal') pour le
+ * point w. Rien ne change tant qu'une photo n'est pas prise.
+ */
 export function takePhoto(w, src) {
+  if (src === 'cam' && canLive()) {
+    openLive(w);
+    warm();
+  } else pickFile(w, src);
+}
+function pickFile(w, src) {
   const i = $(src === 'gal' ? 'sitGal' : 'sitCam');
   asked = w;
   i.value = ''; // la même photo peut être choisie deux fois
@@ -110,9 +121,11 @@ function cut(src, b, width) {
 }
 const all = (c) => ({ x: 0, y: 0, w: c.width, h: c.height });
 // Les canevas sont lourds : rendus tout de suite, sans attendre le ramasse-miettes du navigateur
+const drop = (list) => list.forEach((c) => (c.width = c.height = 0));
 function free() {
-  if (img) img.width = img.height = 0;
-  img = thumb = null;
+  drop(held);
+  held = [];
+  thumb = null;
 }
 
 // ---------- Ouverture ----------
@@ -148,22 +161,28 @@ function step(k, st, msg) {
   if (view === 'read') drawSteps();
 }
 /** Photo (fichier) du point w : lue, puis relue. */
-export async function openFile(w, file) {
+const openFile = (w, file) =>
+  open(w, async () => {
+    const [orig, { t }] = await Promise.all([loadCanvas(file), dateOf(file)]);
+    return { shots: [orig], t };
+  });
+// Images du point w, données par load : { shots : canevas, la plus nette d'abord, t : heure de la mesure }
+async function open(w, load) {
   const my = ++job,
     stale = () => job !== my;
   who = w;
   free();
   steps = Object.fromEntries(STEPS.map(([k]) => [k, { st: 'wait', msg: '' }]));
   show('read');
-  let orig, t;
+  let shots, t;
   try {
-    [orig, { t }] = await Promise.all([loadCanvas(file), dateOf(file)]);
+    ({ shots, t } = await load());
   } catch (e) {
     if (!stale()) refuse(LOST);
     return;
   }
   if (stale()) return;
-  thumb = cut(orig, all(orig), 480);
+  thumb = cut(shots[0], all(shots[0]), 480);
   draw();
   t = Math.min(t, Date.now());
   // premier usage : le moteur de lecture se télécharge
@@ -172,35 +191,35 @@ export async function openFile(w, file) {
   }, LONG);
   let res;
   try {
-    res = await readVisee(orig, { stale, onStep: step, t });
+    res = await readVisee(shots, { stale, onStep: step, t });
   } catch (e) {
     console.error('Lecture de la visée :', e);
     if (!stale()) refuse(BROKEN);
-    return;
   }
-  if (!res || stale()) return;
-  if (res.img !== orig) orig.width = orig.height = 0;
-  openReading(w, res, t);
+  if (res && !stale()) openReading(w, res, t);
+  // ne restent en mémoire que les photos droites que montre la relecture
+  drop(shots.filter((c) => !held.includes(c)));
 }
 function refuse(msg) {
   refusal = msg;
   show('fail');
   say(msg);
 }
-/** Relecture d'un résultat de readVisee, d'où qu'il vienne. t : heure de la mesure. */
-export function openReading(w, res, t) {
-  who = w;
+// Relecture d'un résultat de readVisee. t : heure de la mesure
+function openReading(w, res, t) {
   if (res.fail) {
-    thumb = thumb || cut(res.img, all(res.img), 480);
     refuse(res.fail.msg);
     return;
   }
-  img = res.img;
+  held = res.shots.map((s) => s.img).filter(Boolean);
+  // chaque valeur est montrée sur l'image où elle est lue
   crops = {};
   for (const f of Object.keys(ROWS)) {
-    const b = cropRect(f, res.values, img.width, img.height);
+    const { img, values } = res.shots[res.values[f].at],
+      b = cropRect(f, values, img.width, img.height);
     crops[f] = {
       cv: cut(img, b || all(img), CROP_W),
+      img,
       at: b ? { x: (b.x + b.w / 2) / img.width, y: (b.y + b.h / 2) / img.height } : { x: 0.5, y: 0.7 }
     };
   }
@@ -280,7 +299,7 @@ function oneHtml(body) {
     where = [R.mark, R.where].filter(Boolean).join(', '),
     c = crops[field];
   return `<div class="rl-one"><p class="rl-k flush">${R.name}${where ? ` <small>${where}</small>` : ''}</p>${
-    img && c ? btn('whole', whole ? 'Le détail' : 'Toute la photo', ' sec') : ''
+    c?.img ? btn('whole', whole ? 'Le détail' : 'Toute la photo', ' sec') : ''
   }</div><div class="rl-c one${whole ? ' whole' : ''}" data-crop="${whole ? 'whole' : field}"${
     whole ? ' tabindex="0" role="group" aria-label="Photo entière, à faire glisser"' : ''
   }></div>${body}`;
@@ -343,7 +362,7 @@ function mount() {
     .querySelectorAll('[data-crop]')
     .forEach((el) => {
       const k = el.dataset.crop,
-        cv = k === 'thumb' ? thumb : k === 'whole' ? img : crops[k]?.cv;
+        cv = k === 'thumb' ? thumb : k === 'whole' ? crops[field].img : crops[k]?.cv;
       el.hidden = !cv;
       if (!cv) return;
       cv.setAttribute('role', 'img');
@@ -449,6 +468,8 @@ const ACT = {
     const p = reviewedPoint(r),
       { again } = r;
     if (!p) return;
+    // les photos entières ne sont pas gardées, seulement leurs morceaux
+    for (const c of Object.values(crops)) c.img = null;
     if (!again) kept[who] = { t: p.t, crops };
     closeRelire({ who, p, again });
   }
@@ -475,6 +496,7 @@ export function initRelire(o) {
   onOpen = o.open;
   onClose = o.close;
   degrees = o.deg;
+  initLive({ shots: (w, shots, t) => open(w, async () => ({ shots, t })), photo: (w) => pickFile(w, 'cam') });
   $('sitPh').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b || !view) return;

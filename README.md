@@ -9,7 +9,7 @@ Convertisseur de coordonnées GPS de l'Équipe de Secours Animalier en Montagne 
 - **Point** : photo de l'écran du GPS (Garmin, téléphone), lot de photos, texte collé ou lien Google Maps ; l'appli trouve les coordonnées, les lit, note sa confiance. Un point douteux n'est jamais transmis tant qu'il n'est pas corrigé ou confirmé.
 - **Envoyer** : partage, WhatsApp, QR code, fichier GPX, ouverture dans Cartes IGN, Google Maps ou une autre appli GPS ; autres formats (DD, DMM, DMS, UTM).
 - **Drone** : saisie DJI Pilot 2 (RC Plus du M30T), dans l'ordre de l'écran « Modifier les repères ».
-- **Situer** (à l'essai) : l'animal par rapport au secouriste sur corde (plus haut ou plus bas, à gauche ou à droite), d'après deux visées au télémètre du drone, photographiées sur l'écran de la radiocommande ou tapées, et la phrase à dire à la radio.
+- **Situer** (à l'essai) : l'animal par rapport au secouriste sur corde (plus haut ou plus bas, à gauche ou à droite), d'après deux visées au télémètre du drone, prises en photo ou avec la caméra de l'appli sur l'écran de la radiocommande, ou tapées, et la phrase à dire à la radio.
 - **Carte** : fonds IGN, relief LiDAR, 3D, repères, mesure entre deux points, vue directe du drone depuis un décollage, boussole vers le point.
 - **Suivi** : signalements successifs d'un même animal, distances, cap, vitesse, relief, lien ou GPX pour le poursuivre ailleurs.
 - **Aide** : les écrans, l'installation, le hors-ligne, le favori Pat'rouille.

@@ -1,5 +1,5 @@
 /* Service worker GPS ESAM : appli en cache, moteur de lecture gardé une fois téléchargé, tuiles de carte gardées une fois vues. */
-const V = 'esam-gps-v1.63';
+const V = 'esam-gps-v1.64';
 const TILES = 'esam-tiles';
 const LIBS = 'esam-libs';
 const SHELL = [
@@ -24,6 +24,8 @@ const SHELL = [
   'js/core/util.js',
   'js/core/wheels.js',
   'js/drone/pilot.js',
+  'js/situer/direct.js',
+  'js/situer/rafale-calc.js',
   'js/situer/relire-calc.js',
   'js/situer/relire.js',
   'js/situer/saisie-calc.js',
@@ -55,7 +57,13 @@ const SHELL = [
   'js/photo/gestures.js',
   'js/photo/glyphs.js',
   'js/photo/hud-find.js',
+  'js/photo/hud-font.js',
+  'js/photo/hud-forms.js',
+  'js/photo/hud-next.js',
+  'js/photo/hud-pool.js',
   'js/photo/hud-read.js',
+  'js/photo/hud-spots.js',
+  'js/photo/hud-worker.js',
   'js/photo/hud.js',
   'js/photo/image.js',
   'js/photo/ocr.js',

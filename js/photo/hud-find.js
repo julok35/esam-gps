@@ -1,89 +1,26 @@
-/* Écran vidéo de la radiocommande sur une photo, repérage : formes dessinées dans la police de l'appli, découpes de la
-   photo, les deux nombres verts (sens, inclinaison, échelle), place de chaque valeur. Se sert du canevas ; les calculs
-   sont dans hud.js (repères, places, formats), glyphs.js (comparaison de formes) et strokes.js (préparations de
-   l'image). La lecture des valeurs trouvées est dans hud-read.js.
+/* Écran vidéo de la radiocommande sur une photo, repérage : découpes de la photo, les deux nombres verts
+   (sens, inclinaison, échelle), place de chaque valeur. Se sert du canevas ; les calculs sont dans hud.js (repères,
+   places, formats) et hud-spots.js (recherche dans une découpe, dans des fils à part : hud-pool.js). La lecture des
+   valeurs trouvées est dans hud-read.js.
 
    S, l'état de la recherche sur une photo : { img : photo réduite, k : son échelle, f : cadre (hud.js), hs : hauteur des
    petits chiffres dans img, places : { champ : place (placed) ou null } }. */
 import { rotDimsOf } from './image.js';
-import { channel, prepare, blobs, centile } from './strokes.js';
-import { GH, CELL, TOP, parseFormat, toGlyph, withSums, readLine, findShape } from './glyphs.js';
+import { channel, blobs, centile } from './strokes.js';
+import { GREEN, view } from './hud-forms.js';
+import { LH, MH, MARK_NOTE, FOUND, SEEK, bestMarks } from './hud-spots.js';
+import { run } from './hud-pool.js';
+import { glyphOf } from './hud-font.js';
+import { GH, parseFormat, withSums, readLine } from './glyphs.js';
 import { FIELDS, LINE, SMALL_SPAN, frames, onDigits, refit, turnPlace, windowOf } from './hud.js';
 
 // ---------- Réglages ----------
 const FIND_SIDE = 1500, // grand côté de l'image où les repères verts sont cherchés
-  LH = GH / 2, // hauteur des petits chiffres dans l'image où les libellés sont cherchés
-  MH = 28, // et relus de plus près
   PAIR_NOTE = 0.6, // ressemblance moyenne des deux nombres verts, ou du seul visible
   LONE_NOTE = 0.65,
-  MARKS = 4, // places de libellé essayées
   LABEL_NOTE = 0.5; // ressemblance du libellé seul
-export const MARK_NOTE = 0.55, // ressemblance d'une valeur avec son libellé, au-dessous de laquelle il n'est pas reconnu
-  FOUND = 0.62, // valeur trouvée avec son libellé : les autres places ne sont plus essayées
-  CLEAR = 0.75; // place assez nette pour s'en tenir à la première préparation de l'image
 // tailles essayées pour un nombre vert, par rapport à sa tache : le halo et l'unité (ALT m) la grandissent
 const BIG = [0.7, 0.76, 0.82, 0.88, 0.94, 1, 1.06];
-// Préparations lues : [couleur, famille (strokes.prepare)]
-export const WHITE = [
-    ['gray', 'thin'],
-    ['gray', 'flat'],
-    ['g', 'raw'],
-    ['white', 'thin'],
-    ['white', 'flat'],
-    ['white', 'raw'],
-    ['gray', 'lined'],
-    ['white', 'lined']
-  ],
-  GREEN = [
-    ['lime', 'raw'],
-    ['g', 'flat'],
-    ['lime', 'thin'],
-    ['g', 'thin'],
-    ['lime', 'flat'],
-    ['g', 'raw']
-  ];
-
-// ---------- Police et formes ----------
-const FONT = "'Roboto Condensed'",
-  CAP = 0.711, // hauteur d'un chiffre ou d'une capitale, en corps de police
-  shapes = new Map();
-/** Police des formes chargée ? Sans elle, le navigateur dessinerait dans une autre, sans le dire. */
-export async function loadFont() {
-  try {
-    const faces = await document.fonts.load(`700 40px ${FONT}`, '0123456789');
-    return faces.length > 0 && faces.every((f) => f.status === 'loaded');
-  } catch (e) {
-    return false;
-  }
-}
-// Forme d'un caractère ou d'un libellé entier, chiffres de px pixels de haut ; lined : cerné de noir sur fond clair, comme
-// l'incrustation paraît sur de la neige ou une image infrarouge claire
-function glyphOf(text, px, lined) {
-  const key = `${text}|${px.toFixed(2)}|${lined ? 1 : 0}`;
-  if (shapes.has(key)) return shapes.get(key);
-  const c = document.createElement('canvas'),
-    g = c.getContext('2d', { willReadFrequently: true }),
-    font = `700 ${px / CAP}px ${FONT}`;
-  g.font = font;
-  c.width = Math.max(3, Math.round(g.measureText(text).width));
-  c.height = Math.round(px * CELL);
-  g.font = font;
-  if (lined) {
-    g.fillStyle = '#aaa';
-    g.fillRect(0, 0, c.width, c.height);
-    g.lineWidth = 0.22 * px;
-    g.lineJoin = 'round';
-    g.strokeText(text, 0, px * (1 + TOP));
-    g.fillStyle = '#fff';
-  }
-  g.fillText(text, 0, px * (1 + TOP));
-  const d = g.getImageData(0, 0, c.width, c.height).data,
-    a = new Float32Array(c.width * c.height);
-  for (let i = 0; i < a.length; i++) a[i] = lined ? d[i * 4] : d[i * 4 + 3];
-  const f = toGlyph(a, c.width, c.height, Math.round(px / 11));
-  shapes.set(key, f);
-  return f;
-}
 
 // ---------- Découpes ----------
 // Copie réduite par moitiés : pas de pixels sautés, quel que soit le navigateur
@@ -120,8 +57,7 @@ export function cut(img, angle, b, k) {
   g.drawImage(img, -img.width / 2, -img.height / 2);
   return { rgba: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
 }
-export const glyphs = ([, kind]) => (kind === 'lined' ? (t, px) => glyphOf(t, px, true) : glyphOf);
-export const view = (cutout, [color, kind], hd) => prepare(channel(cutout.rgba, cutout.w, cutout.h, color), kind, hd);
+
 // ---------- Repères verts : sens, inclinaison, échelle ----------
 // Nombre vert du cadre f (field : 'speed' ou 'height') : { x, w : place des chiffres lus, sans l'unité que le halo leur
 // colle parfois, note } ou null. Lu petit, dans un cadre un peu plus large que lui
@@ -137,6 +73,28 @@ function readBig(img, f, field) {
       slopes: f.speed && f.height ? [0] : [-0.05, 0, 0.05]
     });
   return l && { x: b.x + (l.x0 + l.x1) / 2 / k, w: (l.x1 - l.x0) / k, note: l.note };
+}
+/**
+ * Milieu d'un nombre vert (field : 'speed' ou 'height') du cadre f dans img, au pixel près : { x, y }, ou null. L'image
+ * peut être une autre que celle où f a été mesuré, prise juste après : le nombre est cherché un peu plus loin autour.
+ */
+export function pinBig(img, f, field) {
+  const g = f[field],
+    states = parseFormat(FIELDS[field].format),
+    read = (x, y, w, h, hd, o) => {
+      const k = hd / f.h,
+        b = { x: x - w / 2, y: y - h / 2, w, h },
+        l = readLine(withSums(view(cut(img, f.angle, b, k), GREEN[0], hd)), states, { glyphOf, hd, ...o(k, h) });
+      return l && l.note >= PAIR_NOTE && { x: b.x + (l.x0 + l.x1) / 2 / k, y: b.y + l.cy / k, scale: l.scale };
+    },
+    far = g && read(g.x, g.y, g.w + 4 * f.h, 4 * f.h, LH * 1.2, () => ({ scales: BIG, step: 2 }));
+  return (
+    far &&
+    read(far.x, far.y, g.w + 1.4 * f.h, 1.9 * f.h, GH * 1.2, (k, h) => ({
+      scales: [far.scale],
+      y: [(h * k) / 2, 4]
+    }))
+  );
 }
 /**
  * Repères verts de la photo, dans ses quatre sens. Retour : { pairs, singles } (hud.frames), réduits aux cadres dont les
@@ -179,33 +137,7 @@ export function scaled(f, k) {
 }
 
 // ---------- Place de chaque valeur ----------
-// Places possibles d'un libellé dans la fenêtre b : [{ x, y : milieu de la ligne, w, hs : hauteur des chiffres, n }]
-function findMark(S, field, b, hd = LH) {
-  const F = FIELDS[field],
-    k = hd / S.hs,
-    c = cut(S.img, S.f.angle, b, k),
-    out = [];
-  for (const prep of [WHITE[0], WHITE[4], WHITE[6]]) {
-    const im = withSums(view(c, prep, hd));
-    for (const s of [0.86, 0.93, 1, 1.07]) {
-      const f = glyphs(prep)(F.mark, hd * s);
-      for (const p of findShape(im, f, 3))
-        out.push({
-          n: p.n,
-          x: b.x + p.x / k,
-          y: b.y + (p.y + hd * s * (TOP + 0.5)) / k,
-          w: f.w / k,
-          hs: S.hs * s,
-          prep
-        });
-    }
-  }
-  const best = [];
-  for (const p of out.sort((p, q) => q.n - p.n))
-    if (best.every((q) => Math.abs(q.x - p.x) > S.hs || Math.abs(q.y - p.y) > S.hs / 2)) best.push(p);
-  return best.slice(0, MARKS);
-}
-// Lecture l d'une découpe b (échelle k) ramenée au repère droit : { x0, x1, y : milieu de la ligne à mi-longueur, slope,
+// Ligne l d'une découpe b (échelle k) ramenée au repère droit : { x0, x1, y : milieu de la ligne à mi-longueur, slope,
 // deg : pente, hs : hauteur des chiffres, note }
 function placed(l, b, k, hs) {
   const mx = (l.x0 + l.x1) / 2;
@@ -219,54 +151,39 @@ function placed(l, b, k, hs) {
     note: l.note
   };
 }
+// Places possibles d'un libellé dans la fenêtre b : [{ x, y : milieu de la ligne, w, hs : hauteur des chiffres, prep }]
+async function findMark(S, field, b, hd) {
+  const k = hd / S.hs,
+    c = cut(S.img, S.f.angle, b, k),
+    list = await Promise.all(SEEK.map((prep) => run('marks', { field, hd, prep, c })));
+  return bestMarks(list.flat(), hd).map((m) => ({
+    x: b.x + m.x / k,
+    y: b.y + m.y / k,
+    w: m.w / k,
+    hs: S.hs * m.s,
+    prep: m.prep
+  }));
+}
 // Libellé m (findMark) relu de près : sa hauteur, sa ligne et sa pente exactes, sans quoi la suite de la ligne échappe
-function settle(S, text, m) {
+async function settle(S, field, m) {
   const b = { x: m.x - 0.7 * m.hs, y: m.y - 1.2 * m.hs, w: m.w + 1.4 * m.hs, h: 2.4 * m.hs },
     k = MH / m.hs,
-    im = withSums(view(cut(S.img, S.f.angle, b, k), m.prep, MH)),
-    o = { glyphOf: glyphs(m.prep), hd: MH, bare: true },
-    states = parseFormat(text),
-    far = readLine(im, states, { ...o, scales: [0.93, 1, 1.07], slopes: [-0.08, -0.04, 0, 0.04, 0.08], step: 2 }),
-    l =
-      far &&
-      readLine(im, states, {
-        ...o,
-        y: [far.cy, 1],
-        scales: [far.scale - 0.03, far.scale, far.scale + 0.03],
-        slopes: [far.slope - 0.02, far.slope, far.slope + 0.02]
-      });
+    l = await run('settle', { field, prep: m.prep, c: cut(S.img, S.f.angle, b, k) });
   return l && placed(l, b, k, m.hs);
 }
-// Valeur cherchée dans b, à grands pas puis de près : sa place (placed), ou null. o : { scales, slopes : tailles et
-// pentes essayées à grands pas, fine : [écarts de pente] ensuite, y : hauteur de la ligne déjà connue }
-function spot(S, field, b, hs, o) {
+// Valeur cherchée dans b, à grands pas puis de près : sa place (placed), ou null. o : voir hud-spots.js, y dans le
+// repère droit
+async function spot(S, field, b, hs, o) {
   const hd = o.y === undefined ? LH : MH,
     k = hd / hs,
-    c = cut(S.img, S.f.angle, b, k),
-    states = parseFormat(FIELDS[field].format),
-    fine = o.fine || 0.02;
-  let best = null;
-  const preps = FIELDS[field].green ? [GREEN[0], GREEN[1]] : [WHITE[0], WHITE[4], WHITE[6]];
-  // celle qui a montré le libellé d'abord
-  for (const prep of o.prep ? [o.prep, ...preps.filter((p) => p !== o.prep)] : preps) {
-    const im = withSums(view(c, prep, hd)),
-      base = { glyphOf: glyphs(prep), hd },
-      far =
-        o.y === undefined
-          ? readLine(im, states, { ...base, scales: o.scales, slopes: o.slopes, step: 2 })
-          : { cy: (o.y - b.y) * k, scale: 1, slope: o.slopes[0] },
-      l =
-        far &&
-        readLine(im, states, {
-          ...base,
-          y: [far.cy, 1],
-          scales: [0.96, 1, 1.04].map((m) => m * far.scale),
-          slopes: [far.slope - fine, far.slope, far.slope + fine]
-        });
-    if (l && (!best || l.note > best.note)) best = l;
-    if (best && best.note >= (o.prep ? FOUND : CLEAR)) break;
-  }
-  return best && best.note >= MARK_NOTE ? placed(best, b, k, hs) : null;
+    l = await run('spot', {
+      ...o,
+      field,
+      hd,
+      ...(o.y !== undefined && { y: (o.y - b.y) * k }),
+      c: cut(S.img, S.f.angle, b, k)
+    });
+  return l && l.note >= MARK_NOTE ? placed(l, b, k, hs) : null;
 }
 // Place p trouvée quand la photo était tournée de old degrés, dans le repère droit d'aujourd'hui
 function replace(S, p, old) {
@@ -282,7 +199,8 @@ export function tune(S) {
   if (S.f.fixed) S.hs = SMALL_SPAN * S.f.span;
   for (const m of ['alt', 'asl']) if (S.places[m]) S.places[m] = replace(S, S.places[m], angle);
 }
-export function locate(S, field) {
+/** Place du champ field dans l'image de S, ou null. quick : aux places habituelles seulement. */
+export async function locate(S, field, quick) {
   const F = FIELDS[field],
     hs = S.hs;
   if (!F.win) {
@@ -307,23 +225,29 @@ export function locate(S, field) {
   }
   if (!F.mark) return spot(S, field, windowOf(field, S.f, S.f.loose), hs, { scales: [0.92, 1.02, 1.13], slopes: [0] });
   // aux places habituelles d'abord (cherché de plus près), puis dans toute la fenêtre
-  const wide = field !== 'rng' || !S.f.fixed || S.places.alt ? [null] : []; // sans MSL, le télémètre est éteint
+  const wide = quick && F.usual ? [] : field !== 'rng' || !S.f.fixed || S.places.alt ? [null] : []; // sans MSL, le télémètre est éteint
   for (const win of [...((S.f.fixed && F.usual) || []), ...wide]) {
+    const list = await findMark(S, field, windowOf(field, S.f, S.f.loose, win), win ? 1.5 * LH : LH),
+      // libellé, puis la valeur à côté de lui
+      follow = async (m) => {
+        const p = await settle(S, field, m);
+        if (!p || p.note < LABEL_NOTE) return null;
+        const b = {
+            x: p.x0 - F.reach[0] * p.hs,
+            y: p.y - 1.5 * p.hs,
+            w: p.x1 - p.x0 + (F.reach[0] + F.reach[1]) * p.hs,
+            h: 3 * p.hs
+          },
+          mid = p.y + p.slope * (b.x + b.w / 2 - (p.x0 + p.x1) / 2);
+        return spot(S, field, b, p.hs, { y: mid, slopes: [p.slope], prep: m.prep });
+      };
     let best = null;
-    for (const m of findMark(S, field, windowOf(field, S.f, S.f.loose, win), win ? 1.5 * LH : LH)) {
-      const p = settle(S, F.mark, m);
-      if (!p || p.note < LABEL_NOTE) continue;
-      const b = {
-          x: p.x0 - F.reach[0] * p.hs,
-          y: p.y - 1.5 * p.hs,
-          w: p.x1 - p.x0 + (F.reach[0] + F.reach[1]) * p.hs,
-          h: 3 * p.hs
-        },
-        mid = p.y + p.slope * (b.x + b.w / 2 - (p.x0 + p.x1) / 2),
-        l = spot(S, field, b, p.hs, { y: mid, slopes: [p.slope], prep: m.prep });
-      if (l && (!best || l.note > best.note)) best = l;
-      if (best && best.note >= FOUND) break;
-    }
+    // la première place est presque toujours la bonne ; sinon, les autres en même temps
+    for (const some of [list.slice(0, 1), list.slice(1)])
+      for (const l of best?.note >= FOUND ? [] : await Promise.all(some.map(follow))) {
+        if (best && best.note >= FOUND) break;
+        if (l && (!best || l.note > best.note)) best = l;
+      }
     if (best) return best;
   }
   return null;

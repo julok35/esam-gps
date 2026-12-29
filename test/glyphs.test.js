@@ -11,8 +11,11 @@ import {
   readLine,
   findShape,
   confirm,
-  denied
+  denied,
+  match
 } from '../js/photo/glyphs.js';
+import { readForms, shapeKey } from '../js/photo/hud-forms.js';
+import { OPS, SEEK, LH, bestMarks, shapesFor } from '../js/photo/hud-spots.js';
 
 // ---------- Une police de 5 x 7 points, à la place de celle de l'écran (il faut un canevas pour la dessiner) ----------
 const FONT = {
@@ -190,4 +193,88 @@ test('démenti : deux lectures contraires de plus que d’accords', () => {
   assert.equal(denied('1354', ['1854']), false);
   assert.equal(denied('1354', ['1854', '1354', '1854']), false);
   assert.equal(denied('1354', ['1854', '1854']), true);
+});
+
+test('ressemblance : exacte dès qu’elle peut compter, sinon approchée et trop basse pour compter', () => {
+  // produit entier, sans première passe à gros grains
+  const full = (im, y0, f, x) => {
+    let s = 0,
+      q = 0,
+      p = 0;
+    for (let j = 0; j < f.h; j++)
+      for (let i = 0; i < f.w; i++) {
+        const v = im.a[(y0 + j) * im.w + x + i];
+        s += v;
+        q += v * v;
+        p += v * f.a[j * f.w + i];
+      }
+    return p / Math.sqrt(q - (s * s) / (f.w * f.h));
+  };
+  let seen = 0;
+  const im = withSums(written('354 1 8', 180, 60));
+  // du bruit, toujours le même
+  for (let i = 0; i < im.a.length; i++) im.a[i] += ((i * 7919) % 61) - 30;
+  const noisy = withSums(im);
+  for (const c of '0123456789')
+    for (const y of [10, 12, 15]) {
+      const f = glyphOf(c, GH),
+        o = match(noisy, y, 0, f);
+      for (let x = 0; x + f.w <= noisy.w; x++) {
+        if (o[x] === -1) continue; // fond uni
+        const n = full(noisy, y, f, x);
+        if (n >= 0.35) {
+          seen++;
+          assert.ok(Math.abs(o[x] - n) < 1e-4, `${c} en ${x} : ${o[x]} au lieu de ${n}`);
+        } else assert.ok(o[x] < 0.36, `${c} en ${x} : ${o[x]} au lieu de ${n}`);
+      }
+    }
+  assert.ok(seen > 100);
+});
+
+// Découpe d'une photo où text est écrit : { rgba, w, h }
+const cutOf = (text) => {
+    const { a, w, h } = written(text),
+      rgba = new Uint8ClampedArray(w * h * 4);
+    a.forEach((v, i) => rgba.fill(v, i * 4, i * 4 + 4));
+    return { rgba, w, h };
+  },
+  // formes demandées pendant un calcul
+  spying = (asked) => (prep) => (t, px) => {
+    asked.add(shapeKey(t, px, prep[1] === 'lined'));
+    return glyphOf(t, px);
+  };
+
+test('une valeur lue par ses formes : chaque préparation vote, la place des chiffres suit', () => {
+  const c = cutOf('164 m'),
+    { dist } = readForms({ field: 'dist', c, px: 20, drift: 8 }, () => glyphOf),
+    votes = dist.reads.filter((r) => r.v !== null);
+  assert.ok(votes.length >= 3, `${votes.length} votes`);
+  assert.ok(votes.every((r) => r.v === '164'));
+  assert.ok(new Set(votes.map((r) => r.fam)).size >= 2);
+  assert.ok(Math.abs(dist.at[0] - 40) < 8 && dist.at[1] < c.w - 40, dist.at.join());
+});
+
+test('calculs confiés à un fil : toutes les formes qu’ils demandent sont dans la liste envoyée d’avance', () => {
+  const c = cutOf('164 m'),
+    prep = SEEK[0];
+  for (const [op, job] of [
+    ['forms', { field: 'dist', c, px: 20 }],
+    ['spot', { field: 'dist', c, hd: LH, scales: [0.92, 1.02, 1.13], slopes: [0] }],
+    ['spot', { field: 'dist', c, hd: GH, y: 30, slopes: [0], prep }]
+  ]) {
+    const asked = new Set(),
+      sent = new Set(shapesFor(op, job).map((s) => shapeKey(...s)));
+    OPS[op](job, spying(asked));
+    assert.ok(asked.size > 10, op);
+    for (const k of asked) assert.ok(sent.has(k), `${op} : ${k}`);
+  }
+});
+
+test('places d’un libellé : les meilleures d’abord, deux places voisines n’en font qu’une', () => {
+  const at = (n, x, y = 50) => ({ n, x, y }),
+    l = bestMarks([at(0.5, 10), at(0.9, 100), at(0.8, 104), at(0.6, 100, 80), at(0.4, 200), at(0.3, 300)], 14);
+  assert.deepEqual(
+    l.map((p) => p.n),
+    [0.9, 0.6, 0.5, 0.4]
+  );
 });

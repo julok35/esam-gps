@@ -5,7 +5,9 @@ import * as image from '../js/photo/image.js';
 import * as pipeline from '../js/photo/pipeline.js';
 import * as reader from '../js/photo/reader.js';
 import { readVisee } from '../js/situer/visee.js';
-import { dessine } from './essai-ecrans.js';
+import { keepSharp, KEPT } from '../js/situer/rafale-calc.js';
+import { sharpness } from '../js/photo/enhance.js';
+import { dessine, hasard } from './essai-ecrans.js';
 
 // Photo abîmée à la main ; « grande » : à la taille d'une photo de téléphone
 function abime(img, quoi) {
@@ -31,12 +33,13 @@ function abime(img, quoi) {
 
 // Lecture de l'appli, moteur chargé d'avance (son premier chargement ne compte pas). images : garde la photo droite et
 // le morceau de chaque valeur, comme l'écran les montrera
-async function lis(img, images) {
+async function lis(shots, images) {
   await reader.getWorker(3);
   const etapes = [],
     t0 = performance.now(),
-    r = await readVisee(img, { onStep: (e, etat, msg, det) => etapes.push({ e, etat, msg, det }) }),
+    r = await readVisee(shots, { onStep: (e, etat, msg, det) => etapes.push({ e, etat, msg, det }) }),
     ms = performance.now() - t0,
+    [img] = shots,
     vues = {};
   if (images) {
     vues.photo = img.toDataURL('image/png');
@@ -53,8 +56,8 @@ async function lis(img, images) {
       vues[nom] = c.toDataURL('image/png');
     }
   }
-  // la photo droite (un canevas) reste dans la page
-  return { ...r, img: null, taille: [img.width, img.height], etapes, ms, vues };
+  // les photos droites (des canevas) restent dans la page
+  return { ...r, img: null, shots: null, taille: [img.width, img.height], etapes, ms, vues };
 }
 
 // Pour mémoire : la chaîne de l'écran Point (pipeline.readPhoto) sur la photo droite
@@ -80,12 +83,60 @@ async function lisChaine(droite) {
 export async function lisPhoto(url, o) {
   let img = await image.loadCanvas(await (await fetch(url)).blob());
   if (o.abime) img = abime(img, o.abime);
-  const r = await lis(img, o.images);
+  const r = await lis([img], o.images);
   if (o.sens !== null) r.chaine = await lisChaine(o.sens ? image.rotateCanvas(img, o.sens) : img);
   return r;
+}
+
+// ---------- Rafale simulée ----------
+// Une image de la rafale : la photo un peu déplacée, tournée, floue, comme par une main qui tremble. reflets : en plus,
+// des taches de lumière à d'autres endroits sur chaque image, qui cachent ce qu'elles couvrent
+function tremble(img, r, fort, reflets) {
+  const c = document.createElement('canvas'),
+    { width: w, height: h } = img;
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d'),
+    u = Math.max(w, h);
+  g.fillStyle = '#444';
+  g.fillRect(0, 0, w, h);
+  g.filter = `blur(${(fort * r.de(0.2, 1)).toFixed(2)}px)`;
+  g.translate(w / 2 + fort * r.de(-0.012, 0.012) * u, h / 2 + fort * r.de(-0.012, 0.012) * u);
+  g.rotate((fort * r.de(-1, 1) * Math.PI) / 180);
+  g.scale(...Array(2).fill(1 + fort * r.de(-0.01, 0.01)));
+  g.drawImage(img, -w / 2, -h / 2);
+  g.resetTransform();
+  g.filter = 'none';
+  for (let i = 0; i < reflets; i++) {
+    const [x, y, t] = [r.de(0, w), r.de(0, h), r.de(0.05, 0.1) * u],
+      d = g.createRadialGradient(x, y, 0, x, y, t);
+    d.addColorStop(0, 'rgba(255,255,255,0.9)');
+    d.addColorStop(0.6, 'rgba(255,255,255,0.7)');
+    d.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = d;
+    g.fillRect(x - t, y - t, 2 * t, 2 * t);
+  }
+  return c;
+}
+/** Une rafale simulée d'après une photo. o : { graine, reflets : taches par image, n : images, cote : grand côté des
+ * images (celui de la photo par défaut) }. Retour : { seule : lecture de l'image la plus nette, rafale : lecture de
+ * toutes, nettes : nettetés }. Sans reflet, la première image est la photo telle quelle. */
+export async function lisRafale(url, o) {
+  let img = await image.loadCanvas(await (await fetch(url)).blob());
+  if (o.cote) img = image.rotateCanvas(img, 0, o.cote / Math.max(img.width, img.height));
+  const r = hasard(o.graine);
+  let list = [];
+  for (let i = 0; i < (o.n || KEPT); i++) {
+    const shot = tremble(img, r, i || o.reflets ? 1 : 0, o.reflets),
+      g = image.grayOf(shot, null, 800);
+    ({ list } = keepSharp(list, { shot, sharp: sharpness(g.g, g.w, g.h) }, o.n || KEPT));
+  }
+  const shots = list.map((x) => x.shot),
+    seule = await lis([shots[0]]);
+  return { seule, rafale: await lis(shots), nettes: list.map((x) => x.sharp) };
 }
 /** Un écran dessiné : { ...lecture, vrai : ce qui a été dessiné }. */
 export async function lisDessin(graine, images) {
   const d = await dessine(graine);
-  return { ...(await lis(d.img, images)), vrai: d.vrai };
+  return { ...(await lis([d.img], images)), vrai: d.vrai };
 }

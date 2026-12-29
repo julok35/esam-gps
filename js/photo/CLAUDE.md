@@ -18,4 +18,7 @@ Règles propres à ce dossier ; le détail de la chaîne est dans `docs/architec
 - Le traitement d'image (`enhance.js`, `skew.js`, `warp.js`, `zone.js`, `exif.js`) est sans DOM.
 - Tesseract est dans `vendor/tesseract/` : dossier du moteur (`core-7`) nommé dans `reader.js` et `sw.js`, vérifié par
   `test/version.test.js`.
+- Écran vidéo de la radiocommande (écran Situer) : `hud*.js`, `glyphs.js`, `strokes.js`. `hud-forms.js` et `hud-spots.js`
+  tournent aussi dans un fil : sans DOM, et toute forme demandée à `glyphOf` doit être annoncée par `shapesFor`. Aucun
+  seuil ne change sans `npm run essai` avant et après.
 - Après une modification ici : `npm run e2e:parcours -- --only lot`, `--only sécurité`, `--only correction`.

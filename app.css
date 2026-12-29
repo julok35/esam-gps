@@ -3764,6 +3764,119 @@ body.map-full {
   min-width: 0;
   padding-inline: 6px;
 }
+/* caméra en direct (js/situer/direct.js) : tout l'écran, consigne noire sur jaune (plein soleil), gros bouton sous le
+   pouce ; pendant la prise, le tour de l'image devient jaune */
+.live {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  border: 0;
+  overflow: auto;
+  background: var(--noir);
+  color: var(--surface);
+}
+.live[open] {
+  display: grid;
+  grid-template: 'h' auto 'm' auto 'v' minmax(0, 1fr) 'b' auto / minmax(0, 1fr);
+  gap: 8px;
+}
+.live::backdrop {
+  background: var(--noir);
+}
+.live-h {
+  grid-area: h;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.live-m {
+  grid-area: m;
+  padding: 8px 12px;
+  border-radius: var(--r-s);
+  background: var(--jaune);
+  color: var(--noir);
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+}
+.live-m b {
+  display: block;
+  font-size: var(--fs-xl);
+}
+.live-v {
+  grid-area: v;
+  min-height: 0;
+  border: var(--b-fort) solid var(--noir);
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.live-v video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.live[data-st='hold'] .live-v {
+  border-color: var(--jaune);
+}
+.live-b {
+  grid-area: b;
+  display: grid;
+  gap: 8px;
+}
+.live-b .btn.big {
+  min-height: 84px;
+  font-size: var(--fs-2xl);
+}
+.live-b .btn.big .bi {
+  width: 32px;
+  height: 32px;
+}
+.live[data-st='fail'] .live-v,
+.live[data-st='fail'] .btn.big {
+  display: none;
+}
+.live[data-st='fail'] #sitLivePh {
+  min-height: 84px;
+  background: var(--jaune);
+  border-color: var(--noir);
+  color: var(--noir);
+  font-size: var(--fs-xl);
+}
+.live[data-st='fail'][open] {
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+}
+/* téléphone couché, comme la radiocommande : l'image prend toute la hauteur, le reste passe à droite, sous le pouce */
+@media (orientation: landscape) and (max-height: 600px) {
+  .live[open] {
+    grid-template: 'v h' auto 'v m' minmax(0, 1fr) 'v b' auto / minmax(0, 1fr) 196px;
+  }
+  .live-h {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .live-m {
+    align-self: start;
+    font-size: var(--fs-sm);
+  }
+  .live-m b {
+    font-size: var(--fs-md);
+  }
+  .live-turn {
+    display: none;
+  }
+  .live[data-st='fail'][open] {
+    grid-template: 'h' auto 'm' auto 'b' auto / minmax(0, 1fr);
+  }
+}
 /* relecture d'une photo : une ligne par valeur, le morceau de photo à côté du texte lu ; ce qui reste à régler est
    encadré, en grand, la photo juste au-dessus de la valeur pour comparer chiffre à chiffre */
 .rl-sum {

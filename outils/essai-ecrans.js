@@ -5,7 +5,7 @@
 import { rotateCanvas, warpCanvas } from '../js/photo/image.js';
 
 // Hasard rejouable (mulberry32)
-function hasard(graine) {
+export function hasard(graine) {
   let a = graine * 7919 + 13;
   const r = () => {
     a = (a + 0x6d2b79f5) | 0;

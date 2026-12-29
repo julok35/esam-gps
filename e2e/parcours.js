@@ -235,8 +235,13 @@ const pave = async (page, keys) => {
 // Écran Situer, photo : vraie photo de test/photos/ prise par le bouton sel, datée de maintenant ; attend la relecture
 // (ou le refus)
 const VISEE = (n) => join(ROOT, 'test/photos', n),
+  // sans caméra simulée (filmer), la vue en direct dit qu'il n'y en a pas : l'appareil photo du téléphone, un bouton plus
+  // loin la première fois
   prendre = async (page, sel, name) => {
-    const [c] = await Promise.all([page.waitForEvent('filechooser'), page.click(sel)]);
+    const file = page.waitForEvent('filechooser');
+    await page.click(sel);
+    if (await page.isVisible('#sitLive')) await page.click('#sitLivePh');
+    const c = await file;
     await c.setFiles({ name, mimeType: 'image/jpeg', buffer: await readFile(VISEE(name)) });
   },
   lireVisee = async (page, sel, name) => {
@@ -244,6 +249,40 @@ const VISEE = (n) => join(ROOT, 'test/photos', n),
     await page.waitForSelector('#sitPhB .st-list li');
     await page.waitForFunction(() => document.querySelector('#sitPhB .rl, #sitPhB .hold'), null, { timeout: 90000 });
   },
+  // caméra simulée : la photo name filmée par une main qui tremble, à la définition d'une vidéo ordinaire. Les pistes sont
+  // gardées dans window.pistes, pour voir si la caméra est arrêtée
+  filmer = (page, name) =>
+    page.evaluate(async (src) => {
+      const img = await createImageBitmap(await (await fetch(src)).blob()),
+        c = document.createElement('canvas'),
+        g = c.getContext('2d'),
+        k = 1920 / Math.max(img.width, img.height);
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      let n = 0;
+      const draw = () => {
+        n++;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = '#444';
+        g.fillRect(0, 0, c.width, c.height);
+        g.translate(c.width / 2 + 9 * Math.sin(n / 3), c.height / 2 + 7 * Math.cos(n / 4));
+        g.rotate(0.006 * Math.sin(n / 5));
+        g.scale(k, k);
+        g.drawImage(img, -img.width / 2, -img.height / 2);
+      };
+      draw();
+      clearInterval(window.film);
+      window.film = setInterval(draw, 100);
+      window.pistes = window.pistes || [];
+      navigator.mediaDevices.getUserMedia = async (o) => {
+        window.demande = o;
+        const s = c.captureStream(10);
+        window.pistes.push(...s.getTracks());
+        return s;
+      };
+    }, `/test/photos/${name}`),
+  // états des caméras ouvertes depuis le début : « live » ou « ended »
+  pistes = (page) => page.evaluate(() => window.pistes.map((t) => t.readyState)),
   // relecture : { champ : [état, valeur écrite] }
   relu = (page) =>
     page.$$eval('#sitPhB .rl', (l) =>
@@ -261,13 +300,25 @@ const VISEE = (n) => join(ROOT, 'test/photos', n),
     for (const k of keys) await page.click(`#sitPhB [data-key="${k}"]`);
     await page.click('#sitPhB [data-ph="typed"]');
   },
+  // valeur mal lue, refaite aux molettes : chiffres avant et après la virgule de chaque champ
+  corriger = async (page, f, juste) => {
+    const [i, d] = { alt: [4, 1], rng: [4, 1], asl: [4, 1], dist: [4, 0], cap: [3, 0], tilt: [2, 0] }[f] || [0, 0],
+      [a, b = ''] = juste.split(',');
+    await agir(page, f, 'fix');
+    await page.locator('#sitPhW .wh').first().focus();
+    await page.keyboard.type(a.padStart(i, '0') + b.padEnd(d, '0'));
+    await page.click('#sitPhB [data-ph="set"]');
+  },
   // tout ce qui reste à régler, réglé avec les valeurs justes ; puis validé
   valider = async (page, juste) => {
     for (;;) {
-      const [f, [st]] = Object.entries(await relu(page)).find(([, [s]]) => /^À/.test(s)) || ['', ['']];
+      const [f, [st, lue]] = Object.entries(await relu(page)).find(([, [s]]) => /^À/.test(s)) || ['', ['', '']];
       if (!f) break;
-      if (st === 'À comparer') await agir(page, f, 'yes');
-      else await taper(page, f, juste[f]);
+      // comparée avec l'image : corrigée si la valeur juste est connue et diffère, confirmée sinon
+      const n = (s) => Number(s.replace(/\D/g, ''));
+      if (st === 'À taper') await taper(page, f, juste[f]);
+      else if (!juste[f] || n(lue) === n(juste[f])) await agir(page, f, 'yes');
+      else await corriger(page, f, juste[f]);
     }
     await page.waitForSelector('#sitPhOk:enabled');
     await page.click('#sitPhOk');
@@ -1799,6 +1850,187 @@ await scene(
   }
 );
 
+await scene('situer, caméra en direct : plusieurs images, relecture, puis la phrase radio', async (op) => {
+  const page = await op();
+  await goTab(page, 'situer');
+  await filmer(page, 'video-12.jpg');
+  const lue = async (sel) => {
+    await page.click(sel);
+    await page.waitForSelector('#sitLiveGo:enabled');
+    const t = Date.now();
+    await page.click('#sitLiveGo');
+    await page.waitForFunction(() => document.getElementById('sitLiveM').textContent.includes('Image 2 sur'));
+    await shot(page, 'situer-direct-rafale');
+    await page.waitForSelector('#sitPhB .st-list li');
+    // prise finie : la caméra est arrêtée, avant même la lecture
+    assert.ok(await page.isHidden('#sitLive'));
+    assert.ok((await pistes(page)).every((x) => x === 'ended'));
+    await shot(page, 'situer-direct-lecture');
+    await page.waitForFunction(() => document.querySelector('#sitPhB .rl, #sitPhB .hold'), null, { timeout: 90000 });
+    return t;
+  };
+  await page.click('#sitPts [data-v="sec:cam"]');
+  await page.waitForSelector('#sitLiveGo:enabled');
+  assert.equal(await page.textContent('#sitLiveT'), 'Secouriste');
+  // caméra arrière, la plus haute définition possible, sans le son
+  assert.deepEqual(await page.evaluate(() => [window.demande.audio, window.demande.video.facingMode]), [
+    false,
+    { ideal: 'environment' }
+  ]);
+  await shot(page, 'situer-direct');
+  // téléphone couché : l'image prend la hauteur, tous les boutons restent à l'écran
+  const debout = page.viewportSize();
+  await page.setViewportSize({ width: 740, height: 340 });
+  await shot(page, 'situer-direct-couche');
+  const vue = await page.$$eval('#sitLive .btn, #sitLive .live-v, #sitLive .live-m', (l) =>
+    l.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.left, r.bottom, r.right, r.height])
+  );
+  for (const [t, l, b, r, h] of vue) assert.ok(t >= 0 && l >= 0 && b <= 340 && r <= 740 && h >= 48, vue.join(' | '));
+  const [haut, bas] = await page
+    .evaluate(() => ['sitLiveGo', 'sitLiveM'].map((id) => document.getElementById(id).getBoundingClientRect()))
+    .then(([b, m]) => [b.top, m.bottom]);
+  assert.ok(bas <= haut, `consigne sous le bouton : ${bas} > ${haut}`);
+  await page.setViewportSize(debout);
+  // « Annuler » : rien ne change
+  await page.click('#sitLive [data-live="close"]');
+  assert.deepEqual([await page.isHidden('#sitLive'), await page.isHidden('#sitPh')], [true, true]);
+  assert.deepEqual(await pistes(page), ['ended']);
+
+  const t = await lue('#sitPts [data-v="sec:cam"]');
+  let v = await relu(page);
+  // ce qui est dit « Lue » est juste ; le reste (la vidéo est moins fine que la photo) se compare ou se tape
+  const vrai = { lat: "45°18.095' N", lon: "05°49.122' E", alt: '1282 m', cap: '041°', dist: '164 m', rng: '344,9 m' };
+  for (const [k, x] of Object.entries(vrai)) if (v[k][0] === 'Lue') assert.equal(v[k][1], x, k);
+  assert.ok(Object.values(v).filter(([st]) => st === 'Lue').length >= 4, JSON.stringify(v));
+  assert.equal(await page.$$eval('#sitPhB .rl .rl-c canvas', (l) => l.filter((c) => c.width > 100).length), 8);
+  await shot(page, 'situer-direct-relecture');
+  await valider(page, JUSTE['video-12.jpg']);
+  let f = await gardee(page);
+  // heure de la mesure : celle de la prise, pas celle de la fin de lecture
+  assert.ok(Math.abs(f.sec.t - t) < 1500, `${f.sec.t - t} ms`);
+  assert.equal(f.sec.alt, 1282);
+
+  // l'animal
+  await filmer(page, 'video-11.jpg');
+  await lue('#sitPts [data-v="ani:cam"]');
+  v = await relu(page);
+  if (v.alt[0] === 'Lue') assert.equal(v.alt[1], '1294 m');
+  await valider(page, JUSTE['video-11.jpg']);
+  f = await gardee(page);
+  assert.equal(f.ani.alt, 1294);
+  const r = await dit(page);
+  assert.deepEqual(r.big, ['12 m plus haut', 'Dans ton axe'], r.hold);
+  assert.equal(r.phrase, 'Corde 1 de Drone. Animal plus haut, environ 12 mètres. Dans ton axe. Répète.');
+});
+
+await scene('situer, caméra refusée ou absente : l’appareil photo du téléphone prend le relais', async (op) => {
+  const page = await op();
+  await goTab(page, 'situer');
+  await page.evaluate(() => {
+    window.demandes = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.demandes++;
+      throw new DOMException('refusé', window.refus || 'NotAllowedError');
+    };
+  });
+  const panne = async (nom, re) => {
+    await page.evaluate((n) => (window.refus = n), nom);
+    await page.click('#sitPts [data-v="sec:cam"]');
+    await page.waitForSelector('#sitLive[data-st="fail"]');
+    assert.match(await page.textContent('#sitLiveM'), re);
+    assert.ok(await page.isHidden('#sitLiveGo'));
+  };
+  // caméra prise par une autre appli : dit, puis réessayée la fois suivante
+  await panne('NotReadableError', /prise par une autre appli.*appareil photo du téléphone/);
+  await page.click('#sitLive [data-live="close"]');
+  // refusée : dit une fois, avec le bouton qui ouvre l'appareil photo
+  await panne('NotAllowedError', /non autorisée.*appareil photo du téléphone/);
+  await shot(page, 'situer-direct-refusee');
+  await page.setViewportSize({ width: 740, height: 340 });
+  await shot(page, 'situer-direct-refusee-couche');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const file = page.waitForEvent('filechooser');
+  await page.click('#sitLivePh');
+  assert.ok(await page.isHidden('#sitLive'));
+  await (await file).setFiles(VISEE('video-12.jpg'));
+  await page.waitForSelector('#sitPhB .rl', { timeout: 90000 });
+  assert.deepEqual((await relu(page)).rng, ['Lue', '344,9 m']);
+  // ensuite, « Reprendre la photo » ouvre l'appareil photo sans détour, et la caméra n'est plus redemandée
+  await Promise.all([page.waitForEvent('filechooser'), page.click('#sitPhB [data-ph="cam"]')]);
+  assert.ok(await page.isHidden('#sitLive'));
+  assert.equal(await page.evaluate(() => window.demandes), 2);
+  await page.click('#sitPhX');
+
+  // navigateur sans caméra en direct : l'appareil photo tout de suite, comme avant
+  await page.reload();
+  await page.waitForSelector('#ver:not(:empty)');
+  await goTab(page, 'situer');
+  await page.evaluate(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined }));
+  await Promise.all([page.waitForEvent('filechooser'), page.click('#sitPts [data-v="sec:cam"]')]);
+  assert.ok(await page.isHidden('#sitLive'));
+});
+
+await scene('situer, caméra en direct : arrêtée dès qu’on quitte la vue, l’écran ou l’appli', async (op) => {
+  const page = await op();
+  await goTab(page, 'situer');
+  await filmer(page, 'video-12.jpg');
+  const ouvre = async () => {
+      await page.click('#sitPts [data-v="sec:cam"]');
+      await page.waitForSelector('#sitLiveGo:enabled');
+      assert.equal((await pistes(page)).at(-1), 'live');
+    },
+    arretee = async (quoi) => {
+      await page
+        .waitForFunction(() => window.pistes.every((t) => t.readyState === 'ended'), null, { timeout: 5000 })
+        .catch(() => assert.fail(`${quoi} : caméra encore allumée`));
+      assert.ok(await page.isHidden('#sitLive'), quoi);
+      assert.equal(await page.$eval('#sitLiveV', (v) => v.srcObject), null, quoi);
+    };
+  // touche retour du téléphone, ou Échap
+  await ouvre();
+  await page.keyboard.press('Escape');
+  await arretee('retour');
+  // de soi-même vers l'appareil photo du téléphone
+  await ouvre();
+  await Promise.all([page.waitForEvent('filechooser'), page.click('#sitLivePh')]);
+  await arretee('appareil photo');
+  // autre écran
+  await ouvre();
+  await tap(page, '#tabs .tab[data-nav="map"]');
+  await arretee('écran quitté');
+  await goTab(page, 'situer');
+  // appli passée derrière
+  await ouvre();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  });
+  await arretee('appli derrière');
+  // quittée pendant la prise : aucune lecture ne s'ouvre ensuite
+  await ouvre();
+  await page.click('#sitLiveGo');
+  await page.keyboard.press('Escape');
+  await arretee('prise en cours');
+  await pause(page, 2500);
+  assert.ok(await page.isHidden('#sitPh'));
+  // caméra accordée après coup, vue déjà refermée : rendue aussitôt
+  await page.evaluate(() => {
+    const vite = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = async (o) => {
+      await new Promise((ok) => (window.accorde = ok));
+      return vite(o);
+    };
+  });
+  await page.click('#sitPts [data-v="sec:cam"]');
+  await page.waitForSelector('#sitLive[data-st="ask"]');
+  await page.click('#sitLive [data-live="close"]');
+  await page.evaluate(() => window.accorde());
+  await pause(page, 300);
+  await arretee('accordée trop tard');
+  assert.equal(await page.evaluate(() => localStorage.getItem('esam-gps-situer')), null, 'rien n’est gardé');
+});
+
 await scene('situer, photo refusée : reprendre ou taper ; lecture abandonnée : rien ne change', async (op) => {
   const page = await op();
   await goTab(page, 'situer');
@@ -2060,7 +2292,15 @@ await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 3
         await page.click('#sitOk');
         await mesure(page, 'ani', '1339>1324537339');
       },
-      'photo relue': () => lireVisee(page, '#sitPts [data-v="ani:cam"]', 'video-11.jpg'),
+      'caméra en direct': async () => {
+        await filmer(page, 'video-11.jpg');
+        await page.click('#sitPts [data-v="ani:cam"]');
+        await page.waitForSelector('#sitLiveGo:enabled');
+      },
+      'photo relue': async () => {
+        await page.click('#sitLive [data-live="close"]');
+        await lireVisee(page, '#sitPts [data-v="ani:cam"]', 'video-11.jpg');
+      },
       'photo, pavé': () => agir(page, 'rng', 'type'),
       'photo, molettes': async () => {
         await page.click('#sitPhX');

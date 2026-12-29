@@ -9,6 +9,7 @@ import {
   onDigits,
   windowOf,
   refit,
+  follow,
   valuesOf,
   looseValues
 } from '../js/photo/hud.js';
@@ -149,4 +150,43 @@ test('chaque champ cherché a un format, et une fenêtre sauf les deux nombres v
     assert.equal(!F.win, ['speed', 'height'].includes(name), name);
     if (F.near) assert.ok(F.near[0] >= F.win[0] && F.near[1] <= F.win[1], `${name} : fenêtre juste plus large`);
   }
+});
+
+test('image suivante : cadre et places suivent le téléphone qui a bougé, tourné, avancé un peu', () => {
+  const deg = (a) => (a * Math.PI) / 180,
+    f = {
+      turn: 0,
+      angle: 2,
+      h: 42,
+      span: 420,
+      mid: { x: 700, y: 600 },
+      speed: { x: 490, y: 600, w: 90 },
+      height: { x: 910, y: 600, w: 120 }
+    },
+    places = { alt: { x0: 100, x1: 220, y: 420, hs: 18, deg: 0.5, note: 0.8 }, rng: null },
+    // mouvement : tour de 1,5° autour d'un point, agrandi de 2 %, déplacé
+    go = (p) => ({
+      x: 40 + 1.02 * (p.x * Math.cos(deg(1.5)) - p.y * Math.sin(deg(1.5))),
+      y: -25 + 1.02 * (p.x * Math.sin(deg(1.5)) + p.y * Math.cos(deg(1.5)))
+    }),
+    pts = [f.speed, f.height].map((p) => ({ from: p, to: go(p) })),
+    m = follow(f, places, pts, W, H);
+  assert.ok(Math.abs(m.f.angle - 0.5) < 1e-6, 'la photo se redresse d’autant moins');
+  assert.ok(Math.abs(m.f.span - 420 * 1.02) < 1e-6);
+  assert.ok(Math.abs(m.places.alt.hs - 18 * 1.02) < 1e-6);
+  assert.equal(m.places.rng, null);
+  // même point de la nouvelle image, retrouvé dans l'ancien repère
+  const old = turnPlace({ x: (m.places.alt.x0 + m.places.alt.x1) / 2, y: m.places.alt.y }, W, H, m.f.angle, f.angle),
+    want = go({ x: 160, y: 420 });
+  assert.ok(Math.hypot(old.x - want.x, old.y - want.y) < 1e-6);
+  assert.ok(Math.abs(m.f.speed.y - m.f.height.y) < 1e-6, 'les deux nombres verts restent sur une ligne');
+
+  // un seul repère : déplacement simple ; aucun, ou un trop grand mouvement : image écartée
+  const one = follow(f, places, [{ from: f.speed, to: { x: 500, y: 590 } }], W, H);
+  assert.deepEqual([one.f.angle, one.places.alt.x0, one.places.alt.y], [2, 110, 410]);
+  assert.equal(follow(f, places, [], W, H), null);
+  assert.equal(
+    follow(f, places, [pts[0], { from: f.height, to: { x: pts[0].to.x + 420, y: pts[0].to.y + 90 } }], W, H),
+    null
+  );
 });

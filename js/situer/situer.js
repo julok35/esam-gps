@@ -23,6 +23,7 @@ import {
 } from './saisie-calc.js';
 import { initSaisie, openSaisie, closeSaisie, saisieOpen } from './saisie.js';
 import { askedRows } from './relire-calc.js';
+import { closeLive } from './direct.js';
 import { initRelire, openAgain, closeRelire, relireOpen, takePhoto, hasPhoto, forgetPhotos } from './relire.js';
 
 const KEY = 'esam-gps-situer',
@@ -334,8 +335,14 @@ export function initSituer() {
   };
   setInterval(again, EVERY);
   document.addEventListener('visibilitychange', again);
+  // l'écran voisin, bord à bord, compte pour « visible » : c'est la part montrée qui dit si l'écran est quitté
+  const SHOWN = 0.02;
   if ('IntersectionObserver' in window)
-    new IntersectionObserver((es) => {
-      if (es[es.length - 1].isIntersecting) draw();
-    }).observe($('scr-situer'));
+    new IntersectionObserver(
+      (es) => {
+        if (es[es.length - 1].intersectionRatio >= SHOWN) draw();
+        else closeLive(); // écran quitté : la caméra s'arrête
+      },
+      { threshold: SHOWN }
+    ).observe($('scr-situer'));
 }

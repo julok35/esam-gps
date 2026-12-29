@@ -7,7 +7,10 @@
    façons, dont floue2, floue3...), --dessines <n> (n écrans dessinés, essai-ecrans.js, au lieu des photos ; --graine <g> :
    le premier numéro), --detail (toutes les lectures), --chaine (pour mémoire, la
    lecture de l'écran Point sur la photo droite : 10 s par photo), --images <dossier> (garde la photo droite et le morceau de chaque
-   valeur). Valeurs justes : verite.json du dossier, lu ici seulement, jamais transmis à la page.
+   valeur), --rafale (chaque photo vidéo lue seule, puis en rafale SIMULÉE : images dérivées de la photo, voir
+   essai-page.lisRafale ; --rafale <n> : n tirages par photo ; --cote <pixels> : grand côté des images, 1920 pour une
+   vidéo ordinaire ; --images-lues <n> : images de la rafale ; --reflets <n> : reflets par image). Sans option, les
+   photos puis cette comparaison. Valeurs justes : verite.json du dossier, lu ici seulement, jamais transmis à la page.
    Playwright n'est pas une dépendance du dépôt (voir e2e/parcours.js). */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -35,6 +38,9 @@ const arg = (nom) => {
   DETAIL = process.argv.includes('--detail'),
   DESSINES = parseInt(arg('--dessines'), 10) || 0,
   GRAINE = parseInt(arg('--graine'), 10) || 1,
+  RAFALE = process.argv.includes('--rafale'),
+  TOUT = process.argv.length === 2, // sans option : les photos, puis la comparaison des rafales
+  TIRAGES = parseInt(arg('--rafale'), 10) || 1,
   FACONS = ['floue', 'reflet', 'penchee', 'reduite', 'grande'],
   VARIANTES = process.argv.includes('--abimer') ? (arg('--abimer') ? [arg('--abimer')] : ['', ...FACONS]) : [''];
 
@@ -226,6 +232,90 @@ async function photos() {
       if (IMAGES) await garde(nom.replace(/\.\w+/, '').replace(/[ ()]+/g, '-'), r.vues);
     }
 }
+// Image seule contre rafale simulée. Deux sortes : la photo et ses voisines tremblées ; puis des images qui ont chacune
+// leurs reflets, à d'autres endroits. L'image seule est la plus nette, celle que la rafale prend pour référence
+async function rafales() {
+  const verite = JSON.parse(await readFile(join(DOSSIER, 'verite.json'), 'utf8').catch(() => '{}')),
+    liste = (await readdir(DOSSIER)).filter((f) => verite[f]?.ecran === 'video' && f.includes(arg('--seule'))).sort(),
+    fausses = [],
+    vide = () => ({ fermes: 0, douteuses: 0, absentes: 0, fausses: 0 }),
+    // valeurs d'une lecture : justes et fermes, à comparer, non lues, fausses et fermes
+    juge = (r, vrai, ou) => {
+      const n = vide(),
+        fermes = [];
+      for (const f of Object.keys(NOMS)) {
+        const v = r.values[f];
+        if (!v || v.v === null) n.absentes++;
+        else if (!v.firm) n.douteuses++;
+        else if (vrai[f] === undefined)
+          fausses.push(`? ${ou}, ${NOMS[f][0]} : ${v.text}, illisible à l’œil et pourtant ferme`);
+        else if (pareil(v.v, vrai[f])) {
+          n.fermes++;
+          fermes.push(f);
+        } else {
+          n.fausses++;
+          fausses.push(`! ${ou}, ${NOMS[f][0]} : ${v.text} au lieu de ${vrai[f]}`);
+        }
+      }
+      return { n, fermes };
+    };
+  console.log(
+    '\nRafales SIMULÉES : images dérivées d’une seule photo (déplacement, pente, flou, reflets), pas de vraies rafales.'
+  );
+  for (const [sorte, reflets] of [
+    ['tremblée', 0],
+    ['reflets', parseInt(arg('--reflets'), 10) || 3]
+  ]) {
+    const total = { seule: vide(), rafale: vide() },
+      durees = { seule: [], rafale: [] },
+      L = [['photo', 'image seule', 'rafale', 'durées', 'images lues', 'en plus', 'en moins']];
+    let moins = 0;
+    for (const f of liste)
+      for (let g = 1; g <= TIRAGES; g++) {
+        const r = await dans('lisRafale', `/photos-essai/${encodeURIComponent(f)}`, {
+            graine: g * 100 + liste.indexOf(f),
+            reflets,
+            n: parseInt(arg('--images-lues'), 10) || 0,
+            cote: parseInt(arg('--cote'), 10) || 0
+          }),
+          vrai = justes(verite[f].valeurs),
+          a = juge(r.seule, vrai, `${f} (${sorte} ${g}), image seule`),
+          b = juge(r.rafale, vrai, `${f} (${sorte} ${g}), rafale`),
+          perdu = a.fermes.filter((x) => !b.fermes.includes(x)),
+          mots = (n, x) => (x.fail ? `refusée (${x.fail.id})` : `${n.fermes} fermes, ${n.douteuses} à comparer`);
+        for (const [k, x] of [
+          ['seule', a],
+          ['rafale', b]
+        ]) {
+          for (const c of Object.keys(total[k])) total[k][c] += x.n[c];
+          durees[k].push(r[k].ms);
+        }
+        moins += perdu.length;
+        L.push([
+          TIRAGES > 1 ? `${f} ${g}` : f,
+          mots(a.n, r.seule),
+          mots(b.n, r.rafale),
+          `${s1(r.seule.ms)} / ${s1(r.rafale.ms)}`,
+          String(r.rafale.read || 0),
+          b.fermes.filter((x) => !a.fermes.includes(x)).join(' ') || '-',
+          perdu.join(' ') || '-'
+        ]);
+        if (DETAIL)
+          for (const [k, v] of Object.entries(r.rafale.values))
+            if (v.clash) console.log(`  ${f} ${g} ${k} : désaccord, ${v.text}`);
+      }
+    const larg = L[0].map((_, i) => Math.max(...L.map((l) => l[i].length))),
+      med = (l) => s1(l.sort((p, q) => p - q)[l.length >> 1]);
+    console.log(`\nSorte « ${sorte} »`);
+    for (const l of L) console.log(`  ${l.map((c, i) => c.padEnd(larg[i])).join('  ')}`.trimEnd());
+    for (const [k, t] of Object.entries(total))
+      console.log(
+        `  ${k === 'seule' ? 'image seule' : 'rafale     '} : ${t.fermes} justes et fermes, ${t.douteuses} à comparer, ${t.absentes} non lues, ${t.fausses} FAUSSES ET FERMES ; ${med(durees[k])} en médiane, ${s1(Math.max(...durees[k]))} au plus`
+      );
+    console.log(`  valeurs fermes perdues par la rafale : ${moins}`);
+  }
+  for (const f of fausses) console.log(`  ${f}`);
+}
 async function dessins() {
   for (let g = GRAINE; g < GRAINE + DESSINES; g++) {
     const r = await dans('lisDessin', g, !!IMAGES),
@@ -242,8 +332,8 @@ async function dessins() {
   );
 }
 
-try {
-  await (DESSINES ? dessins() : photos());
+// Bilan des valeurs lues, une photo à la fois
+function total() {
   issues();
   const n = compte.fausses.length;
   console.log(
@@ -252,6 +342,14 @@ try {
   for (const f of compte.fausses) console.log(`  ! ${f}`);
   if (compte.inconnues.length) console.log('Illisibles à l’œil et pourtant fermes :');
   for (const f of compte.inconnues) console.log(`  ? ${f}`);
+}
+
+try {
+  if (!RAFALE) {
+    await (DESSINES ? dessins() : photos());
+    total();
+  }
+  if (RAFALE || TOUT) await rafales();
 } finally {
   await browser.close();
   server.close();
