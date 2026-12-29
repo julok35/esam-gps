@@ -7,6 +7,7 @@ import { fmtAlt, fmtDelta } from './place.js';
 import { in3d } from './map3d.js';
 import { demUrl } from './map3d-calc.js';
 import { hookTakeoff, points } from './measure.js';
+import { around } from './measure-calc.js';
 import { mapSay, lookAt } from './map.js';
 import { setZone, setBlock, setSight, offerSight } from './map-overlays.js';
 import {
@@ -252,7 +253,7 @@ async function check(a, c, loud, frame) {
     if (me !== turn) return;
     last = { a, c, r, g, coarse, s: survey(g, a, c, r) };
     show(loud);
-    if (frame) lookAt([a, c].map((p) => [p.lat, p.lon]).concat(edge(c, r)));
+    if (frame) lookAt([a, c].map((p) => [p.lat, p.lon]).concat(around(c, r)));
   } catch (e) {
     if (me !== turn) return;
     const m = 'Relief non reçu : vue directe non vérifiée. Il faut du réseau, ou un secteur déjà vérifié ou vu en 3D.';
@@ -260,14 +261,6 @@ async function check(a, c, loud, frame) {
     if (loud) mapSay(m, 8000);
   }
 }
-const edge = (c, r) => {
-  const dy = r / 111320,
-    dx = dy / Math.cos((c.lat * Math.PI) / 180);
-  return [
-    [c.lat - dy, c.lon - dx],
-    [c.lat + dy, c.lon + dx]
-  ];
-};
 // Listes remises à jour ; vérification refaite si le décollage ou la zone a changé (10 m pour le téléphone, qui bouge
 // sans cesse). loud : demandée à l'instant, dite sur la carte et cadrée
 function refresh(loud) {

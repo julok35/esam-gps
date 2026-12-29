@@ -19,8 +19,11 @@ let handPts = [],
   handLayer = null,
   measLine = null,
   measPts = null;
-export function setMarks(marks) {
-  handPts = marks.map(handPin);
+/** move : repère que l'on déplace ({ id, to }, voir mark-move.js) : pâli à sa place, montré en plus à l'endroit proposé. */
+export function setMarks(marks, move) {
+  const m = move && marks.find((x) => x.id === move.id);
+  handPts = marks.map((x) => handPin(x, x === m ? 'going' : ''));
+  if (m && move.to) handPts.push(handPin({ ...m, ...move.to }, 'coming'));
   if (!map) return;
   if (handLayer) handLayer.remove();
   handLayer = L.layerGroup(

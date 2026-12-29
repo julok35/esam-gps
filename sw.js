@@ -40,6 +40,7 @@ const SHELL = [
   'js/map/map.js',
   'js/map/map3d-calc.js',
   'js/map/map3d.js',
+  'js/map/mark-move.js',
   'js/map/measure-calc.js',
   'js/map/measure.js',
   'js/map/place.js',
