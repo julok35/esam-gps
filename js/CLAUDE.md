@@ -55,6 +55,16 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Tests : exif.test.js.
 - `photo/gestures.js` : Doigts sur la photo affichée : cadre déplacé ou redimensionné, coins de perspective, photo zoomée glissée, zoom.
   Exporte : ZMAX, initGestures.
+- `photo/glyphs.js` : Lecture par comparaison de formes (sans DOM, testé sous Node).
+  Exporte : GH, CELL, TOP, parseFormat, toGlyph, withSums, match, readLine, SOUND, confirm, denied, findShape.
+  Tests : glyphs.test.js.
+- `photo/hud-find.js` : Écran vidéo de la radiocommande sur une photo, repérage : formes dessinées dans la police de l'appli, découpes de la photo, les deux nombres verts…
+  Exporte : MARK_NOTE, FOUND, CLEAR, WHITE, GREEN, loadFont, shrink, cut, glyphs, view, findFrames, scaled, tune, locate.
+- `photo/hud-read.js` : Lecture de l'écran vidéo de la radiocommande sur une photo : étapes, refus, valeurs lues plusieurs fois.
+  Exporte : BLUR, FAILS, readHud.
+- `photo/hud.js` : Écran vidéo de la radiocommande dans une photo, partie calcul (sans DOM, testée sous Node) : repères verts, sens et inclinaison, place de chaque…
+  Exporte : turnedSize, turnPoint, turnPlace, groups, frames, onDigits, SMALL, SMALL_SPAN, LINE, FIELDS, windowOf, refit, valuesOf, looseValues.
+  Tests : hud.test.js.
 - `photo/image.js` : Image d'une photo, outils sans état : fichier devenu canevas, rotation, cadre retrouvé après rotation, niveaux de gris d'un cadre, inclinaison du…
   Exporte : AUTO_GAIN, QUAD_GAIN, MIN_SIDE, clamp, PHOTO_MAX, loadCanvas, rotDimsOf, rotateCanvas, turnBox, grayOf, leanIn, detectQuadIn, warpCanvas, fitBox.
   Tests : ocr-vote.test.js.
@@ -74,6 +84,9 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `photo/skew.js` : Inclinaison du texte dans une image (sans DOM, testé sous Node).
   Exporte : skewAngle.
   Tests : skew.test.js.
+- `photo/strokes.js` : Traits clairs d'une incrustation sur une image vidéo (sans DOM, testé sous Node) : couleurs, préparations de l'image avant lecture, taches d'une…
+  Exporte : CHANNELS, channel, centile, extreme, thin, prepare, blobs.
+  Tests : strokes.test.js.
 - `photo/warp.js` : Perspective (sans DOM, testé sous Node) : cadre de l'écran dans la photo, homographie, redressement.
   Exporte : homography, apply, invert, warp, rectFor, grow, tiltOf, area, findQuad.
   Tests : warp.test.js.
@@ -124,8 +137,10 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `situer/situer.js` : Écran Situer : l'animal par rapport au secouriste sur corde, à dire à la radio.
   Exporte : initSituer.
 - `situer/visee-calc.js` : Écran Situer, visées lues sur photo (sans DOM, testées sous Node) : valeurs lues, vote des lectures, recoupements et contrôles propres aux photos.
-  Exporte : value, vote, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
+  Exporte : value, vote, READ, judge, pointFrom, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
   Tests : visee.test.js.
+- `situer/visee.js` : Écran Situer, lecture d'une visée sur une photo de l'écran vidéo : la seule fonction d'entrée, readVisee.
+  Exporte : readVisee.
 
 ## map/ (écran Carte : carte à plat et en 3D, mesure, vue directe du drone, lieu, boussole)
 

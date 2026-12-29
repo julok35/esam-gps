@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   value,
   vote,
+  judge,
+  pointFrom,
+  READ,
   triangle,
   drop,
   altSure,
@@ -55,7 +58,11 @@ test('valeur lue : format et bornes de chaque champ', () => {
     ['4999', 4999],
     ['0', null],
     ['5000', null],
-    ['1354.0', null],
+    // l'altitude du point visé porte parfois une décimale
+    ['652.6', 652.6],
+    ['652,6', 652.6],
+    ['652.61', null],
+    ['652.', null],
     ['-12', null]
   ]);
   ok('rng', [
@@ -84,6 +91,8 @@ test('valeur lue : format et bornes de chaque champ', () => {
   ok('asl', [
     ['1420,8', 1420.8],
     ['1.0', 1],
+    // zéros de tête, comme à l'écran
+    ['0683.4', 683.4],
     ['9999.0', 9999],
     ['0.9', null],
     ['1420', null]
@@ -96,6 +105,22 @@ test('valeur lue : format et bornes de chaque champ', () => {
     ['-90', 90],
     ['91', null],
     ['-6.3', null]
+  ]);
+  ok('height', [
+    ['-50.5', -50.5],
+    ['0317.7', 317.7],
+    ['317', null]
+  ]);
+  ok('lat', [
+    ["45°13.243'N", dm(45, 13.243)],
+    ["45°60.000'N", null],
+    ["45°13.243'E", null],
+    ["5°37.348'N", null]
+  ]);
+  ok('lon', [
+    ["5°37.348'E", dm(5, 37.348)],
+    ["05°37.348'E", dm(5, 37.348)],
+    ["45°13.243'N", null]
   ]);
   for (const text of ['', 'abc', '1 354', null, undefined]) assert.equal(value('alt', text), null, String(text));
   assert.equal(value('inconnu', '12'), null);
@@ -282,7 +307,88 @@ test('fiche en distance et cap : lectures douteuses et triangle contrôlés, pas
   assert.deepEqual(ids({ ...f, moved: true }), ['moved:stop']);
 });
 
+// Vraie photo (test/photos/video-4.jpg, sous la pluie) : « RNG 3 m », le laser arrêté par une goutte ; les coordonnées
+// affichées sont alors celles du drone, à 89 m du point visé
+test('laser arrêté tout près du drone : rien n’est annoncé', () => {
+  const drop3 = with_(
+      ANI,
+      { alt: 1431, lat: dm(45, 28.174), lon: dm(5, 55.984), cap: 236, dist: 89 },
+      { rng: 3, asl: 1431.9, tilt: 1 }
+    ),
+    f = fiche({ how: 'polar', ani: drop3 }),
+    c = checks(f, NOW).find((x) => x.id === 'near');
+  assert.equal(c.level, 'stop');
+  assert.equal(c.who, 'ani');
+  assert.match(c.text, /3 m sur la photo de l'animal/);
+  assert.equal(announce(f, NOW).ok, false);
+  // juste au-dessus du seuil, ou sans distance laser lue : pas ce contrôle
+  for (const rng of [LIMITS.near, 86.5, null])
+    assert.ok(!ids(fiche({ ani: with_(ANI, {}, { rng }) })).some((x) => x.startsWith('near')));
+});
+
 test('points tapés à la main : aucun contrôle de photo', () => {
   for (const moved of [null, false, true])
     assert.deepEqual(photoChecks(fiche({ sec: typed(SEC), ani: typed(AWAY), moved })), []);
+});
+
+// ---------- Lectures d'une photo vers point ----------
+// Lectures : texte vu par trois préparations de deux familles ; weak : une seule lecture
+const TEXTS = {
+    rng: '74.1',
+    alt: '1354',
+    lat: "45°13.243'N",
+    lon: "5°37.348'E",
+    asl: '1420.8',
+    dist: '34',
+    tilt: '-63',
+    cap: '159',
+    height: '-50.5'
+  },
+  shot = (over = {}, weak = []) =>
+    Object.fromEntries(
+      Object.entries({ ...TEXTS, ...over })
+        .filter(([, v]) => v !== null)
+        .map(([f, v]) => [
+          f,
+          {
+            reads: (weak.includes(f) ? ['thin'] : ['thin', 'flat', 'thin']).map((fam) => ({ v, fam })),
+            box: { x: 0, y: 0, w: 1, h: 1 },
+            px: 20
+          }
+        ])
+    );
+
+test('photo bien lue : le point de la fiche, sans doute, nacelle sans signe', () => {
+  const v = judge(shot()),
+    { point, missing } = pointFrom(v, NOW);
+  assert.ok(READ.every((f) => v[f].firm));
+  assert.equal(v.lat.text, "45°13.243'N");
+  assert.deepEqual(missing, []);
+  assert.deepEqual(point, {
+    ...SEC,
+    read: false,
+    photo: { rng: 74.1, asl: 1420.8, tilt: 63, doubt: [], seen: [] }
+  });
+});
+
+test('photo : valeur pas ferme en doute, valeur absente à taper, rien de deviné', () => {
+  const { point, missing } = pointFrom(judge(shot({ cap: null }, ['alt', 'lon', 'rng', 'dist'])), NOW);
+  assert.deepEqual(point.photo.doubt, ['pos', 'alt', 'cap']);
+  assert.equal(point.alt, 1354, 'montrée, à comparer');
+  assert.equal(point.cap, null);
+  assert.equal(point.photo.rng, null, 'ce que l’appli ne montre pas doit être sûr');
+  assert.deepEqual(missing, ['cap', 'dist']);
+});
+
+test('photo : une coordonnée sans l’autre ne fait pas une position', () => {
+  const { point, missing } = pointFrom(judge(shot({ lon: null })), NOW);
+  assert.deepEqual([point.lat, point.lon], [null, null]);
+  assert.ok(missing.includes('pos') && point.photo.doubt.includes('pos'));
+});
+
+test('photo : lectures qui ne votent pas (null), ou hors du format', () => {
+  const v = judge({ cap: { reads: ['a', 'b', 'c'].map((fam) => ({ v: null, fam })), box: null, px: 9 } });
+  assert.equal(v.cap.v, null);
+  assert.equal(v.cap.firm, false);
+  assert.equal(judge(shot({ rng: '741' })).rng.v, null);
 });

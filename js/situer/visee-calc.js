@@ -18,7 +18,7 @@
    Les deux modules s'importent l'un l'autre (LIMITS d'un côté, photoChecks de l'autre) : ici, LIMITS ne se lit que
    dans les fonctions, jamais au chargement du module. */
 import { LIMITS } from './situer-calc.js';
-import { distM } from '../core/geo.js';
+import { distM, inRegion } from '../core/geo.js';
 
 const RAD = Math.PI / 180,
   M_DEG = 6371008.8 * RAD, // m par degré de latitude, sur la même sphère que distM
@@ -36,17 +36,31 @@ const RAD = Math.PI / 180,
 const num = Number.isFinite;
 
 // ---------- Valeurs lues ----------
-/** Texte lu (virgule ou point) vers nombre ; null si le format ou la plage ne va pas. tilt : en valeur absolue. */
+// Degrés et minutes d'un axe, écrits par la lecture (photo/hud.js) : « 45°13.243'N », « 5°37.348'E »
+const AXIS = { lat: [/^(\d{2})°(\d{2}\.\d{3})'(N)$/, 5], lon: [/^(\d{1,2})°(\d{2}\.\d{3})'([EW])$/, 45] };
+/**
+ * Texte lu (virgule ou point) vers nombre ; null si le format ou la plage ne va pas. tilt : en valeur absolue.
+ * L'altitude du point visé s'affiche entière ou avec une décimale, selon les cas.
+ * lat, lon : degrés et minutes vers degrés décimaux, null hors de la zone d'intervention.
+ */
 export function value(field, text) {
+  if (AXIS[field]) {
+    const m = AXIS[field][0].exec(String(text ?? '').trim());
+    if (!m || Number(m[2]) >= 60) return null;
+    const d = (m[3] === 'W' ? -1 : 1) * (Number(m[1]) + Number(m[2]) / 60);
+    // chaque axe seul : l'autre est pris dans la zone (AXIS)
+    return (field === 'lat' ? inRegion(d, AXIS.lat[1]) : inRegion(AXIS.lon[1], d)) ? d : null;
+  }
   const int = /^\d+$/,
     tenth = /^\d+[.,]\d$/,
     spec = {
-      alt: [int, LIMITS.altMin, LIMITS.altMax],
+      alt: [/^\d+([.,]\d)?$/, LIMITS.altMin, LIMITS.altMax],
       rng: [tenth, 3, LIMITS.range],
       dist: [int, 0, LIMITS.range],
       cap: [int, 0, 359],
       asl: [tenth, 1, 9999],
-      tilt: [/^[-−]?\d+$/, -90, 90]
+      tilt: [/^[-−]?\d+$/, -90, 90],
+      height: [/^[-−]?\d+[.,]\d$/, -999, 9999] // repère, hors du calcul
     }[field],
     s = String(text ?? '').trim();
   if (!spec || !spec[0].test(s)) return null;
@@ -78,6 +92,73 @@ export function vote(reads) {
     fams = best?.fams.size ?? 0,
     rival = second ? { v: second.v, n: second.n } : null;
   return { v: best ? best.v : null, n, total, fams, rival, firm: n >= 3 && fams >= 2 && n - (rival?.n ?? 0) >= 2 };
+}
+
+/**
+ * Lectures brutes d'une photo (photo/hud-read.js : { champ : { reads : [{ v : texte ou null, fam }], ... } }) vers
+ * valeurs votées : pour chaque champ de READ, { v (nombre ou null), text (tel que lu, ou ''), vote (voir vote), firm,
+ * reads, box, px }. Un texte hors format ou hors bornes ne vote pas. height et speed, qui ne servent pas au calcul, ne
+ * sont pas convertis au-delà du nombre.
+ */
+export const READ = ['lat', 'lon', 'alt', 'rng', 'cap', 'dist', 'asl', 'tilt', 'height'];
+export function judge(values) {
+  const out = {};
+  for (const field of READ) {
+    const r = values?.[field] ?? { reads: [], box: null, px: 0 },
+      seen = r.reads.map((x) => ({ ...x, v: x.v === null ? null : value(field, x.v) })),
+      w = vote(seen),
+      i = seen.findIndex((x) => x.v !== null && x.v === w.v);
+    out[field] = {
+      v: w.v,
+      text: i < 0 ? '' : r.reads[i].v,
+      vote: w,
+      firm: w.firm,
+      reads: r.reads,
+      box: r.box,
+      px: r.px
+    };
+  }
+  return out;
+}
+
+/**
+ * Point de situer-calc.js d'après les valeurs votées (judge), prises à l'heure t : { point, missing }. Une valeur non
+ * ferme est gardée mais marquée douteuse (photo.doubt) ; absente, elle est null et douteuse aussi. missing : champs du
+ * calcul à taper, parmi 'pos', 'alt', 'cap', 'dist'. Les valeurs des recoupements (RNG, ASL, nacelle) et la distance à
+ * plat n'entrent que fermes : une lecture incertaine n'y confirmerait rien, son absence fait comparer à l'œil.
+ */
+export function pointFrom(values, t) {
+  const sure = (f) => (values[f].firm ? values[f].v : null),
+    { lat, lon, alt, cap } = values,
+    pos = lat.v !== null && lon.v !== null,
+    doubt = [
+      ['pos', pos && lat.firm && lon.firm],
+      ['alt', alt.firm],
+      ['cap', cap.firm]
+    ]
+      .filter(([, ok]) => !ok)
+      .map(([f]) => f),
+    point = {
+      alt: alt.v,
+      lat: pos ? lat.v : null,
+      lon: pos ? lon.v : null,
+      dist: sure('dist'),
+      cap: cap.v,
+      t,
+      read: false,
+      photo: { rng: sure('rng'), asl: sure('asl'), tilt: sure('tilt'), doubt, seen: [] }
+    };
+  return {
+    point,
+    missing: [
+      ['pos', pos],
+      ['alt', point.alt !== null],
+      ['cap', point.cap !== null],
+      ['dist', point.dist !== null]
+    ]
+      .filter(([, ok]) => !ok)
+      .map(([f]) => f)
+  };
 }
 
 // ---------- Recoupement d'une visée : laser, distance à plat, dénivelé, nacelle ----------
@@ -208,6 +289,13 @@ export function photoChecks(fiche) {
     if (!p?.photo) continue;
     const t = triangle(p),
       d = drop(p);
+    if (num(p.photo.rng) && p.photo.rng < LIMITS.near)
+      out.push({
+        id: 'near',
+        level: 'stop',
+        who,
+        text: `Distance laser de ${String(p.photo.rng).replace('.', ',')} m sur la photo ${DU[who]} : le laser a touché quelque chose tout près du drone (goutte, branche). Visez à nouveau, puis reprenez la photo.`
+      });
     if (t?.ok && d && !d.ok)
       out.push({
         id: 'triangle',

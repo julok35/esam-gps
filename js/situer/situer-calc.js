@@ -18,6 +18,7 @@ export const LIMITS = {
   far: 300, // m : au-delà entre les deux points, à confirmer
   old: 600000, // ms (10 minutes) : au-delà, alerte sur l'âge de la mesure
   range: 1200, // m : portée du télémètre
+  near: 10, // m : photo, en dessous le laser a touché autre chose que le point visé (goutte, branche)
   triangle: 2, // m : photo, écart admis entre la distance laser lue et celle refaite (distance à plat, ASL − MSL)
   cross: 4, // m : photos, écart admis entre les deux places du drone, en plus de l'arrondi des caps
   altMin: 1, // m : altitudes admises ; 0 est une altitude inconnue, jamais une mesure
