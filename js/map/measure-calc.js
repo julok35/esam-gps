@@ -1,5 +1,6 @@
 /* Mesure entre deux points, partie calcul (sans DOM, testée sous Node) : tronçons de la ligne, distance dans la pente,
-   dénivelé, passages raides, temps à pied, lettres des repères, texte de la mesure. L'écran est dans measure.js. */
+   dénivelé, passages raides, temps à pied, lettres et déplacement des repères, texte de la mesure. Les écrans sont dans
+   measure.js et mark-move.js. */
 import { distM, bearing } from '../core/geo.js';
 import { fmtDist, CARD } from '../core/util.js';
 import { fmtAlt, fmtDelta } from './place.js';
@@ -61,6 +62,20 @@ export function walk(m) {
 /** Première lettre libre ; '' si toutes sont prises. */
 export function nextLetter(marks) {
   return [...LETTERS].find((l) => !marks.some((m) => m.id === l)) || '';
+}
+/** Déplacement d'un repère, de a à b : « 120 m (SE) » ; sans direction sous un mètre. */
+export function moveLine(a, b) {
+  const d = distM(a, b);
+  return glue(`${fmtDist(d)}${d < 1 ? '' : ` (${CARD[Math.round(bearing(a, b) / 22.5) % 16]})`}`);
+}
+/** Coins [[lat, lon], [lat, lon]] d'un cadre à r mètres autour du point p. */
+export function around(p, r) {
+  const dy = r / 111320,
+    dx = dy / Math.cos((p.lat * Math.PI) / 180);
+  return [
+    [p.lat - dy, p.lon - dx],
+    [p.lat + dy, p.lon + dx]
+  ];
 }
 /** Repères gardés sur le téléphone, relus : ce qui n'en est pas est écarté. */
 export function cleanMarks(v) {

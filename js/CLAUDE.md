@@ -18,7 +18,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Tests : parser.test.js.
 - `core/geo.js` : Géométrie sur le globe (sans DOM, testée sous Node) : distance et cap entre deux points, zone d'intervention (Alpes, France métropolitaine).
   Exporte : ALPES, FRANCE, inBox, inRegion, distM, bearing.
-  Tests : map.test.js, parser.test.js.
+  Tests : map.test.js, measure.test.js.
 - `core/gmaps.js` : Liens Google Maps dans un texte (sans DOM, testés sous Node) : position du repère d'un lien complet, liens courts sans position, lieu désigné par son…
   Exporte : mapsPin, shortLinks, mapsPlace, mapsLinks.
   Tests : geocode.test.js, shortlink.test.js.
@@ -142,19 +142,21 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `map/map-overlays.js` : Ce qui se pose sur la carte en plus du point et du suivi : repères posés à la main, trait de la mesure, zone de recherche vue du décollage, obstacles…
   Exporte : initOverlays, setMarks, setMeasure, setZone, setBlock, setSight, cancelSide, sideView, offerSight, lines3d, overlays.
 - `map/map-pins.js` : Repères de la carte, leur dessin : pastille, étiquette, bulle et nom d'un point du suivi ou d'un repère posé à la main, les mêmes à plat et en 3D.
-  Exporte : named, POP, handPin, near, pinInfo.
+  Exporte : named, POP, moveButton, handPin, near, pinInfo.
 - `map/map-tags.js` : Étiquettes à côté des points de la carte (type, étiquette, date), à plat et en 3D : affichées ou masquées, chacune placée où elle ne couvre rien…
   Exporte : initTags, toggleTags, layTags.
 - `map/map.js` : Carte Leaflet, le cœur : fonds (IGN, topo, photo aérienne, OSM) et relief LiDAR, barre sous la carte, pose d'un repère, passage en 3D (dessin :…
-  Exporte : initMap, hookMap, mapSay, lookAt, updateMap, setTrack, probe, fitTrack, focusPoints, startGeo.
+  Exporte : initMap, hookMap, setPlacing, mapSay, lookAt, updateMap, setTrack, probe, fitTrack, focusPoints, startGeo.
 - `map/map3d-calc.js` : Carte en 3D, partie calcul (sans DOM, testée sous Node) : adresse des tuiles d'altitude de l'IGN, trous comblés, codage du relief pour MapLibre, fond…
   Exporte : DEM_PX, DEM_MAX, VOID, demUrl, fillVoids, terrarium, blend, ring, strip.
   Tests : map.test.js.
 - `map/map3d.js` : Carte en 3D : le fond choisi (plan, topo, photo...) drapé sur le relief, à l'échelle (hauteurs non exagérées).
   Exporte : in3d, open3d, close3d, setFond3d, draw3d, me3d, zone3d, sight3d, block3d, probe3d, px3d, look3d, side3d, zoom3d, north3d.
   Tests : version.test.js.
+- `map/mark-move.js` : Repère posé à la main que l'on déplace : « Déplacer » (dans sa bulle ou sous la carte), un toucher au nouvel endroit, refait autant de fois qu'il…
+  Exporte : moveNow, stopMove, moveDone, moveTo, initMove.
 - `map/measure-calc.js` : Mesure entre deux points, partie calcul (sans DOM, testée sous Node) : tronçons de la ligne, distance dans la pente, dénivelé, passages raides, temps…
-  Exporte : LETTERS, sampleLine, measure, walk, nextLetter, cleanMarks, glue, n1, measureLines.
+  Exporte : LETTERS, sampleLine, measure, walk, nextLetter, moveLine, around, cleanMarks, glue, n1, measureLines.
   Tests : measure.test.js.
 - `map/measure.js` : Repères posés à la main sur la carte (piste, parking, point d'écoute...) et mesure entre deux points, l'écran : repères gardés sur le téléphone, choix…
   Exporte : hookTakeoff, points, markOf, initMeasure.

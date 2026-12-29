@@ -1,6 +1,6 @@
 /* Repères de la carte, leur dessin : pastille, étiquette, bulle et nom d'un point du suivi ou d'un repère posé à la
    main, les mêmes à plat et en 3D. Les couches sont posées par map.js et map-overlays.js. */
-import { f6, esc, fmtDist, fmtWhen } from '../core/util.js';
+import { f6, esc, fmtDist, fmtWhen, ico } from '../core/util.js';
 import { distM } from '../core/geo.js';
 import { knownAlt, fmtAlt } from './place.js';
 import { kindName, kindPin, kindCls, useButtons } from '../core/kinds.js';
@@ -20,15 +20,25 @@ const popPlace = (p) => {
   return `<button class="pop-c" type="button" data-copy="${t}" aria-label="Copier ${t}">${t}</button>`;
 };
 export const POP = { maxHeight: 230, minWidth: 210, maxWidth: 230 }; // plusieurs points dans une bulle : elle défile
-// Repère posé à la main : sa lettre ou son pictogramme, son nom
-export const handPin = (m) => {
+/** Bouton « Déplacer » d'un repère posé à la main (écouté par mark-move.js). */
+export const moveButton = (id) =>
+  `<div class="use"><button class="use-b" type="button" data-move="${id}">${ico('move')}Déplacer</button></div>`;
+// Repère posé à la main : sa lettre ou son pictogramme, son nom. step : pendant son déplacement, 'going' à sa place
+// actuelle, 'coming' à l'endroit proposé, qui n'offre rien tant qu'il n'est pas confirmé
+export const handPin = (m, step) => {
   const what = [kindName(m.kind), m.name].filter(Boolean),
     tag = m.name || kindName(m.kind);
   return {
     at: m,
-    html: `<div class="pin-l${kindCls(m.kind)}">${kindPin(m.kind, m.id) || m.id}${tag ? `<i>${esc(tag)}</i>` : ''}</div>`,
-    pop: `<b>${[`Repère ${m.id}`, ...what].map(esc).join(' · ')}</b>${popPlace(m)}${useButtons(`m${m.id}`)}`,
-    label: `${[`Repère ${m.id}`, ...what].join(', ')} : afficher ses coordonnées`
+    html: `<div class="pin-l${kindCls(m.kind)}${step ? ` ${step}` : ''}">${kindPin(m.kind, m.id) || m.id}${tag ? `<i>${esc(tag)}</i>` : ''}</div>`,
+    pop: `<b>${[`Repère ${m.id}`, ...what].map(esc).join(' · ')}</b>${
+      step === 'coming'
+        ? '<br>Nouvel endroit, à confirmer'
+        : `${popPlace(m)}${useButtons(`m${m.id}`)}${moveButton(m.id)}`
+    }`,
+    label: `${[`Repère ${m.id}`, ...what].join(', ')} : ${
+      step === 'coming' ? 'nouvel endroit, à confirmer' : 'afficher ses coordonnées'
+    }`
   };
 };
 /** Deux positions à moins de 3 m : le même point. */

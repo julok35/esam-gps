@@ -215,27 +215,40 @@ function init3d() {
   name3d();
 }
 // Pose d'un repère ou du décollage : menu « Outils », puis un toucher sur la carte ; un seul à la fois, un toucher par mégarde ne pose rien
-let placing = '', // '', 'mark' (repère) ou 'takeoff' (décollage)
-  hook = { placed() {}, takeoff() {}, touched() {}, changed() {}, open3d() {} };
+let placing = '', // '', 'mark' (repère), 'takeoff' (décollage) ou 'move' (repère que l'on déplace)
+  hook = { placed() {}, takeoff() {}, moving() {}, unmoved() {}, touched() {}, changed() {}, open3d() {} };
 /**
  * Ce que la carte annonce à js/map/measure.js : placed({ lat, lon }) repère posé, takeoff({ lat, lon }) décollage posé,
+ * moving({ lat, lon }) nouvel endroit touché pour un repère, unmoved() fin de ce déplacement,
  * touched({ lat, lon }) carte touchée sans rien poser, changed(points du suivi), open3d() vue 3D prête.
  */
 export function hookMap(h) {
   hook = h;
 }
-function setPlacing(what) {
+/** Ce que pose le prochain toucher (voir placing) ; un déplacement dit lui-même quoi faire (mark-move.js). Faux sans carte. */
+export function setPlacing(what) {
+  if (!say) return false;
+  const was = placing;
   placing = what;
   $('mapAdd').setAttribute('aria-pressed', String(what === 'mark'));
   $('mapDeco').setAttribute('aria-pressed', String(what === 'takeoff'));
   $('map').classList.toggle('placing', !!what);
-  tell(what ? `Touchez la carte à l’endroit du ${what === 'mark' ? 'repère' : 'décollage'}` : '');
+  $('map').classList.toggle('moving', what === 'move');
+  tell(
+    { mark: 'Touchez la carte à l’endroit du repère', takeoff: 'Touchez la carte à l’endroit du décollage' }[what] || ''
+  );
+  if (was === 'move' && what !== 'move') hook.unmoved();
+  return true;
 }
 function tapped(p) {
   if (menu()) return; // le toucher a refermé le menu
   const what = placing;
   if (!what) {
     hook.touched(p);
+    return;
+  }
+  if (what === 'move') {
+    hook.moving(p); // à confirmer : un autre toucher l'ajuste
     return;
   }
   setPlacing('');

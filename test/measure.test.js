@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleLine, measure, walk, measureLines, nextLetter, cleanMarks } from '../js/map/measure-calc.js';
+import {
+  sampleLine,
+  measure,
+  walk,
+  measureLines,
+  nextLetter,
+  cleanMarks,
+  moveLine,
+  around
+} from '../js/map/measure-calc.js';
+import { distM } from '../js/core/geo.js';
 
 // Piste 4×4 → Vanda, 25/12/2026 : 193 m à plat, de 900 à 1 009 m
 const PISTE = { lat: 45.224253, lon: 5.623412 },
@@ -76,4 +86,15 @@ test('repères : lettre libre, relecture du téléphone sans entrée abîmée', 
     ok
   ]);
   assert.deepEqual(cleanMarks('x'), []);
+});
+
+test('repère déplacé : distance et direction dites avant de confirmer ; cadre autour de lui', () => {
+  const a = { lat: 45, lon: 5 },
+    said = (b) => moveLine(a, b).replace(/\s/g, ' ');
+  assert.equal(said({ lat: 45 - 120 / 111195, lon: 5 }), '120 m (S)');
+  assert.equal(said({ lat: 45, lon: 5.02 }), '1,57 km (E)');
+  assert.equal(said(a), '0 m', 'même endroit : pas de direction');
+  const [sw, ne] = around(a, 200).map(([lat, lon]) => ({ lat, lon }));
+  assert.ok(Math.abs(distM(sw, { lat: sw.lat, lon: ne.lon }) - 400) < 2);
+  assert.ok(Math.abs(distM(sw, { lat: ne.lat, lon: sw.lon }) - 400) < 2);
 });
