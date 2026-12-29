@@ -2767,6 +2767,11 @@ small {
 .placing .maplibregl-canvas-container.maplibregl-interactive {
   cursor: crosshair;
 }
+/* repère que l'on déplace : les points de la carte laissent passer le toucher, le nouvel endroit peut être tout près */
+.moving .leaflet-marker-icon.leaflet-interactive,
+.moving .m3d-mk.hit {
+  pointer-events: none;
+}
 /* repères posés à la main : lettre, puis nom ; violet, comme le trait de la mesure */
 .pin-l {
   position: relative;
@@ -3524,6 +3529,27 @@ body.map-full {
 .no-tags .map-tags-box .off {
   display: inline;
 }
+/* déplacement : pâli à sa place, cerné de jaune et de noir à l'endroit proposé */
+.pin-l.going {
+  opacity: 0.5;
+}
+.pin-l.coming {
+  box-shadow:
+    0 0 0 4px var(--jaune),
+    0 0 0 6px #111111;
+}
+/* téléphone à l'horizontale : la question et ses boutons sur une ligne, la carte garde sa hauteur */
+@media (orientation: landscape) and (max-height: 500px) {
+  #moveBox {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    max-width: none;
+  }
+  #moveTxt {
+    grid-column: auto;
+    font-size: var(--fs-md);
+  }
+}
 /* reprendre un point : sous le point dans les listes, dans sa bulle sur la carte */
 .use {
   display: flex;
@@ -3549,6 +3575,10 @@ body.map-full {
 .use-b .bi {
   width: 20px;
   height: 20px;
+}
+.leaflet-popup .use + .use,
+.m3d .use + .use {
+  margin-top: 6px;
 }
 .leaflet-popup .use-b,
 .m3d .use-b {

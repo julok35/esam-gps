@@ -7,8 +7,10 @@ import { altitudes, fmtDelta } from './place.js';
 import { profileSvg } from './profile.js';
 import { hookMap, mapSay, probe } from './map.js';
 import { setMarks, setMeasure } from './map-overlays.js';
+import { moveButton } from './map-pins.js';
+import { initMove, moveDone, moveNow, moveTo, stopMove } from './mark-move.js';
 import { cleanKind, kindName, kindPin, kindCls, kindSelect, useButtons } from '../core/kinds.js';
-import { cleanMarks, sampleLine, measure, glue, n1, measureLines, nextLetter } from './measure-calc.js';
+import { cleanMarks, sampleLine, measure, glue, n1, measureLines, nextLetter, moveLine } from './measure-calc.js';
 
 // ---------- Repères ----------
 const KEY = 'esam-gps-marks',
@@ -40,11 +42,12 @@ function drawMarks() {
           m.id
         }" value="${esc(m.name)}" maxlength="30" placeholder="Nom (ex. piste 4×4)" aria-label="Nom du repère ${
           m.id
-        }">${kindSelect(m.kind, `data-mkind="${m.id}"`, `du repère ${m.id}`)}${useButtons(`m${m.id}`)}</li>`
+        }">${kindSelect(m.kind, `data-mkind="${m.id}"`, `du repère ${m.id}`)}${useButtons(`m${m.id}`)}${moveButton(m.id)}</li>`
     )
     .join('');
-  setMarks(marks);
+  pins();
 }
+const pins = () => setMarks(marks, moveNow());
 
 // ---------- Mesure ----------
 // Points mesurables ; k : clé gardée quand la liste change
@@ -181,8 +184,27 @@ function touchProfile(e) {
   probe(last.s.reduce((u, v) => (far(v) < far(u) ? v : u)));
 }
 
-export function initMeasure() {
+// Déplacement confirmé (mark-move.js). follow : voir initMeasure
+function moved(m, p, follow) {
+  const was = at(m),
+    line = moveLine(m, p);
+  Object.assign(m, at(p));
+  save();
+  drawMarks();
+  refresh();
+  const shown = follow(m.id, was);
+  mapSay(`Repère ${m.id} déplacé de ${line}.${shown ? ' Le point affiché suit.' : ''}`, 8000);
+  // vue directe à vérifier depuis le nouvel endroit, comme après « Décollage drone »
+  if (m.name === DECO) deco.placed(`m${m.id}`);
+}
+
+/**
+ * follow(lettre, { lat, lon }) : le repère vient de quitter cet endroit ; le point affiché, s'il en était repris, le
+ * suit (retour : vrai). Sans cela, l'ancien endroit partirait au drone ou au partage sous le nom du repère.
+ */
+export function initMeasure(follow) {
   load();
+  initMove({ find: markOf, draw: pins, moved: (id, p) => moved(markOf(id), p, follow) });
   hookMap({
     // carte touchée après « Poser un repère » : repère posé, mesuré jusqu'au point affiché (ou à l'autre point choisi)
     placed(p) {
@@ -200,6 +222,8 @@ export function initMeasure() {
       drawMarks();
       refresh();
     },
+    moving: moveTo,
+    unmoved: moveDone,
     touched: (p) => deco.touched(p),
     open3d: () => deco.measured(last && [last.a, last.b], true),
     // « Décollage drone » : un seul décollage, déplacé s'il est déjà posé ; js/map/los.js vérifie la vue directe
@@ -229,6 +253,7 @@ export function initMeasure() {
   $('markList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mdel]');
     if (!b) return;
+    if (moveNow() && moveNow().id === b.dataset.mdel) stopMove();
     marks = marks.filter((m) => m.id !== b.dataset.mdel);
     save();
     drawMarks();
@@ -249,7 +274,7 @@ export function initMeasure() {
     if (!m) return;
     m.name = e.target.value.trim().slice(0, 30);
     save();
-    setMarks(marks);
+    pins();
     refresh();
   });
   $('measA').addEventListener('change', (e) => {

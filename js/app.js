@@ -124,12 +124,27 @@ function render() {
  * France ou inversé, AirOps et Itinéraire restent fermés. ref : voir useButtons (js/core/kinds.js) ; scr : écran où aller.
  */
 function usePoint(ref, scr) {
+  if (!takePoint(ref)) return;
+  if (scr === 'map') openTile('map');
+  else openTile(scr === 'drone' ? 'pilotCard' : 'shareCard');
+  leaveFull((now) => goScreen(scr, { top: true, now }));
+}
+// Repère déplacé (js/map/measure.js) : le point affiché, s'il en est repris, le suit, sans changer d'écran ni de cadrage
+function followMark(id, was) {
+  const f = lastParse && lastParse.from;
+  if (!f || f.mark !== id || f.lat !== was.lat || f.lon !== was.lon) return false;
+  keepMap = true;
+  const done = takePoint(`m${id}`);
+  keepMap = false;
+  return done;
+}
+function takePoint(ref) {
   const id = ref.slice(1),
     p = ref[0] === 'm' ? markOf(id) : loadTrack()[+id];
-  if (!p) return;
+  if (!p) return false;
   const t = `${f6(p.lat)}, ${f6(p.lon)}`,
     r = parse(t);
-  if (!r.ok) return;
+  if (!r.ok) return false;
   // les coordonnées du point telles quelles : l'analyse d'un texte peut remettre latitude et longitude dans l'ordre
   Object.assign(r.best, { lat: p.lat, lon: p.lon, seg: t, notes: [] });
   r.alts = [];
@@ -146,9 +161,7 @@ function usePoint(ref, scr) {
   chosen = 0;
   lastParse = r;
   render();
-  if (scr === 'map') openTile('map');
-  else openTile(scr === 'drone' ? 'pilotCard' : 'shareCard');
-  leaveFull((now) => goScreen(scr, { top: true, now }));
+  return true;
 }
 // verified : texte vérifié à la main (molettes validées) : transmissible même avec un avertissement
 function update(verified) {
@@ -389,7 +402,7 @@ function unverify() {
 initLookup({ typed, render, update, place: () => (lastParse && lastParse.place) || '' });
 initTiles();
 initMap();
-initMeasure();
+initMeasure(followMark);
 initLos();
 initShare(useCurrent);
 initAuto(showShot, clearPoint);

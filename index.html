@@ -35,6 +35,7 @@
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 20v-7a4 4 0 0 1 4-4h8"/><path d="M14 5l4 4-4 4"/></symbol>
   <symbol id="i-air" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13L21 3"/></symbol>
   <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
   <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-k-garmin" viewBox="0 0 24 24"><path d="M12 21.5S5 15 5 9.8a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5z"/><path d="M8.8 9.8l2.3 2.3 4.2-4.4"/></symbol>
@@ -335,6 +336,11 @@
       <h2 class="sr-only">Carte et guidage</h2>
       <div class="mapwrap">
         <div id="map" role="region" aria-label="Carte"></div>
+        <div class="mapmenu" id="moveBox" role="group" aria-label="Déplacer un repère" hidden>
+          <p class="wide flush" id="moveTxt" role="status"></p>
+          <button class="btn sec" type="button" id="moveNo">Annuler</button>
+          <button class="btn" type="button" id="moveOk" disabled>Déplacer ici</button>
+        </div>
         <div class="mapmenu" id="ctrMenu" role="group" aria-label="Centrer la carte sur" hidden>
           <button class="mm" type="button" id="fitBoth">Point et moi</button>
           <button class="mm" type="button" id="goTarget">Point</button>
@@ -386,7 +392,7 @@
     <details class="block tile" id="measCard" open>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18L15 6z"/><path d="M3 19l12-13"/></svg><h2 class="tt">Repères et mesures</h2></summary>
       <div class="tile-b">
-        <p class="hint flush">Pour poser un repère (piste, parking, point d'écoute...) : « Outils » sous la carte, « Poser un repère », puis touchez l'endroit.</p>
+        <p class="hint flush">Pour poser un repère (piste, parking, point d'écoute...) : « Outils » sous la carte, « Poser un repère », puis touchez l'endroit. « Déplacer » le change de place, après confirmation.</p>
         <ul class="tlist" id="markList" aria-label="Repères posés"></ul>
         <p class="hint flush" id="measNone">Il faut deux points pour mesurer : le point affiché, votre position, un repère ou un point du suivi.</p>
         <div class="meas-pick" id="measPick" hidden>

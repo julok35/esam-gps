@@ -1634,6 +1634,112 @@ await scene('situer : deux mesures tapées au pavé, relues, puis la phrase radi
   assert.deepEqual([s.fiche.sec, s.fiche.ani, s.fiche.wall, s.names.animal], [null, null, null, null]);
 });
 
+await scene('repère déplacé : rien ne bouge avant « Déplacer ici », à plat et en 3D', async (op) => {
+  const page = await op();
+  // IGN simulé : fond d'un pixel, terrain plat
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  await page.route('https://data.geopf.fr/**', (r) => {
+    const path = new URL(r.request().url()).pathname,
+      headers = { 'access-control-allow-origin': '*' };
+    if (path === '/wms-r')
+      return r.fulfill({ headers, body: Buffer.from(new Float32Array(128 * 128).fill(900).buffer) });
+    return path === '/wmts' ? r.fulfill({ headers, contentType: 'image/png', body: png }) : r.abort();
+  });
+  await page.fill('#src', '45.222517, 5.623517');
+  await page.dispatchEvent('#src', 'change');
+  await goTab(page, 'map');
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('esam-gps-marks'))[0]),
+    put = (m) => `${m.lat.toFixed(6)}, ${m.lon.toFixed(6)}`,
+    txt = () => page.$eval('#moveTxt', (e) => e.textContent.replace(/\s/g, ' ')),
+    say = () => page.textContent('.m3d-say'),
+    touch = async (fx, fy) => {
+      const b = await page.locator('#map').boundingBox();
+      await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+      await pause(page, 600);
+    };
+  await tool(page, '#mapAdd');
+  await touch(0.4, 0.4);
+  const first = await kept();
+  // depuis sa bulle : proposé tout près de lui, ajusté, puis abandonné
+  await touch(0.4, 0.4);
+  await page.click('.leaflet-popup [data-move="A"]');
+  assert.equal(await txt(), 'Repère A : touchez son nouvel endroit sur la carte.');
+  assert.ok(await page.isDisabled('#moveOk'), 'rien à confirmer encore');
+  await pause(page); // la bulle s'efface en fondu
+  assert.equal(await page.locator('.leaflet-popup').count(), 0);
+  const c = await page.locator('#map .pin-l.going').boundingBox(),
+    m = await page.locator('#map').boundingBox();
+  await touch((c.x + c.width / 2 + 12 - m.x) / m.width, (c.y + c.height / 2 - m.y) / m.height);
+  assert.match(await txt(), /^Repère A : le déplacer de \d+ m \(E\) \? Touchez ailleurs pour ajuster\.$/);
+  await touch(0.6, 0.3);
+  assert.equal(await page.locator('#map .pin-l').count(), 2, 'sa place, et l’endroit proposé');
+  await shot(page, 'repere-deplace');
+  assert.deepEqual(await kept(), first, 'pas encore confirmé');
+  await page.click('#moveNo');
+  assert.deepEqual(await kept(), first, 'abandonné');
+  assert.equal(await page.locator('#map .pin-l').count(), 1);
+  // un autre outil choisi : déplacement abandonné, l'outil sert
+  await tap(page, '#markList [data-move="A"]');
+  await tool(page, '#mapAdd');
+  assert.ok(await page.isHidden('#moveBox'));
+  await touch(0.7, 0.6);
+  assert.equal(await page.locator('#markList li').count(), 2);
+  await tap(page, '[data-mdel="B"]');
+  // point affiché repris du repère : il le suit, une fois confirmé
+  await tap(page, '#markList [data-use="send"]');
+  await settled(page, 'send');
+  await goTab(page, 'map');
+  await tap(page, '#markList [data-move="A"]');
+  await pause(page);
+  await touch(0.6, 0.3);
+  const shown = () => page.$eval('#src', (e) => e.value);
+  assert.equal(await shown(), put(first));
+  await page.click('#moveOk');
+  const second = await kept();
+  assert.notEqual(put(second), put(first));
+  assert.equal(await shown(), put(second));
+  assert.match(await say(), /^Repère A déplacé de .* Le point affiché suit\.$/);
+  assert.equal(await page.textContent('#markList .tp-c'), put(second));
+  // texte saisi depuis : le point affiché n'est plus celui du repère, il ne bouge pas
+  await page.fill('#src', '45.222517, 5.623517');
+  await page.dispatchEvent('#src', 'change');
+  // en 3D
+  await page.click('#map3d');
+  await page.waitForSelector('.m3d[data-ready]', { state: 'attached', timeout: 20000 });
+  await tap(page, '#markList [data-move="A"]');
+  await pause(page, 900);
+  await touch(0.6, 0.45);
+  assert.equal(await page.locator('.m3d .pin-l.coming').count(), 1);
+  await shot(page, 'repere-deplace-3d');
+  assert.deepEqual(await kept(), second);
+  await page.click('#moveOk');
+  assert.notEqual(put(await kept()), put(second));
+  assert.equal(await page.locator('.m3d .pin-l').count(), 1);
+  assert.equal(await shown(), '45.222517, 5.623517');
+  // retiré pendant son déplacement
+  await tap(page, '#markList [data-move="A"]');
+  await tap(page, '[data-mdel="A"]');
+  assert.ok(await page.isHidden('#moveBox'));
+  // décollage du drone déplacé : la vue directe est vérifiée depuis le nouvel endroit
+  await tool(page, '#mapDeco');
+  await touch(0.4, 0.4);
+  const seen = () => page.waitForSelector('#losOut .los-h', { timeout: 10000 }),
+    from = () => page.textContent('#losOut .los-h ~ .hint:last-child');
+  await seen();
+  const before = await from();
+  await tap(page, '#markList [data-move="A"]');
+  await pause(page, 900);
+  await touch(0.7, 0.3);
+  assert.equal(await from(), before, 'pas encore confirmé');
+  await page.click('#moveOk');
+  await pause(page, 900);
+  await seen();
+  assert.notEqual(await from(), before);
+});
+
 await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 390 et 360 de large', async (op) => {
   const page = await op();
   await page.fill('#src', '45.18756, 5.73412');
