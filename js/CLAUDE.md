@@ -38,8 +38,10 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : confidence, trusted, carryDoubt.
   Tests : trust.test.js.
 - `core/util.js` : Petits outils partagés : DOM, échappement, formats, copie.
-  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ico, openTile.
+  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ST_ICON, ico, openTile.
   Tests : tiles.test.js, version.test.js.
+- `core/wheels.js` : Molettes : une valeur dont chaque chiffre se tourne, comme un cadenas à code.
+  Exporte : DIGITS, cell, initWheels.
 
 ## photo/ (écran Point, lecture d'une photo : photo affichée, chaîne de lecture, lot, traitement d'image)
 
@@ -126,8 +128,13 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 
 ## situer/ (écran Situer : l'animal par rapport au secouriste sur corde (dénivelé, gauche ou droite), phrase radio)
 
+- `situer/relire-calc.js` : Écran Situer, relecture d'une visée lue sur photo (sans DOM, testée sous Node) : état de chaque valeur, ce qu'il reste à régler, chiffres des molettes…
+  Exporte : ROWS, textFor, reviewOf, reviewAgain, askedRows, confirmRow, setRow, skipRow, stateOf, pending, reviewedPoint, clashes, wheelCells, fromWheels, newTyping, extraKey, typedValue, typeKey, checkTyping, typedText, cropRect.
+  Tests : relire.test.js.
+- `situer/relire.js` : Écran Situer, photo d'une visée : photo prise ou choisie, étapes de la lecture, relecture de chaque valeur à côté du morceau de photo où elle se lit,…
+  Exporte : relireOpen, takePhoto, hasPhoto, forgetPhotos, closeRelire, openFile, openReading, openAgain, initRelire.
 - `situer/saisie-calc.js` : Écran Situer, saisie et fiche gardée (sans DOM, testées sous Node) : chiffres tapés au pavé vers valeurs, champ plein, minutes valides, relecture,…
-  Exporte : FIELDS, fieldError, shownDigits, newEntry, reviewEntry, pickField, flipHemi, nextField, typeDigit, eraseDigit, editAgain, textOf, reviewLines, degOf, presetDeg, newFiche, withHow, withPoint, withMoved, pointOf, applyEntry, NAMES, readStore.
+  Exporte : FIELDS, fieldError, shownDigits, newEntry, reviewEntry, pickField, flipHemi, nextField, typeDigit, eraseDigit, editAgain, textOf, letterOf, reviewLines, degOf, presetDeg, newFiche, withHow, withPoint, withPhotoCap, otherCap, withReview, withMoved, pointOf, applyEntry, NAMES, readStore.
   Tests : saisie.test.js.
 - `situer/saisie.js` : Écran Situer, saisie d'une mesure : champs, pavé numérique à l'écran (gants, plein soleil), relecture en grand.
   Exporte : saisieOpen, openSaisie, closeSaisie, initSaisie.
@@ -137,7 +144,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
 - `situer/situer.js` : Écran Situer : l'animal par rapport au secouriste sur corde, à dire à la radio.
   Exporte : initSituer.
 - `situer/visee-calc.js` : Écran Situer, visées lues sur photo (sans DOM, testées sous Node) : valeurs lues, vote des lectures, recoupements et contrôles propres aux photos.
-  Exporte : value, vote, READ, judge, pointFrom, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
+  Exporte : within, value, vote, READ, judge, pointFrom, triangle, drop, altSure, suspect, droneAt, sameDrone, photoChecks.
   Tests : visee.test.js.
 - `situer/visee.js` : Écran Situer, lecture d'une visée sur une photo de l'écran vidéo : la seule fonction d'entrée, readVisee.
   Exporte : readVisee.

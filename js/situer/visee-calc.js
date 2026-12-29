@@ -38,6 +38,22 @@ const num = Number.isFinite;
 // ---------- Valeurs lues ----------
 // Degrés et minutes d'un axe, écrits par la lecture (photo/hud.js) : « 45°13.243'N », « 5°37.348'E »
 const AXIS = { lat: [/^(\d{2})°(\d{2}\.\d{3})'(N)$/, 5], lon: [/^(\d{1,2})°(\d{2}\.\d{3})'([EW])$/, 45] };
+// Plus petite et plus grande valeur admises (tilt : signe compris)
+const boundsOf = (field) =>
+  ({
+    alt: [LIMITS.altMin, LIMITS.altMax],
+    rng: [3, LIMITS.range],
+    dist: [0, LIMITS.range],
+    cap: [0, 359],
+    asl: [1, 9999],
+    tilt: [-90, 90],
+    height: [-999, 9999] // repère, hors du calcul
+  })[field];
+/** Nombre n possible pour ce champ d'une photo (hors latitude et longitude). */
+export function within(field, n) {
+  const b = boundsOf(field);
+  return !!b && num(n) && n >= b[0] && n <= b[1];
+}
 /**
  * Texte lu (virgule ou point) vers nombre ; null si le format ou la plage ne va pas. tilt : en valeur absolue.
  * L'altitude du point visé s'affiche entière ou avec une décimale, selon les cas.
@@ -53,19 +69,19 @@ export function value(field, text) {
   }
   const int = /^\d+$/,
     tenth = /^\d+[.,]\d$/,
-    spec = {
-      alt: [/^\d+([.,]\d)?$/, LIMITS.altMin, LIMITS.altMax],
-      rng: [tenth, 3, LIMITS.range],
-      dist: [int, 0, LIMITS.range],
-      cap: [int, 0, 359],
-      asl: [tenth, 1, 9999],
-      tilt: [/^[-−]?\d+$/, -90, 90],
-      height: [/^[-−]?\d+[.,]\d$/, -999, 9999] // repère, hors du calcul
+    form = {
+      alt: /^\d+([.,]\d)?$/,
+      rng: tenth,
+      dist: int,
+      cap: int,
+      asl: tenth,
+      tilt: /^[-−]?\d+$/,
+      height: /^[-−]?\d+[.,]\d$/
     }[field],
     s = String(text ?? '').trim();
-  if (!spec || !spec[0].test(s)) return null;
+  if (!form || !form.test(s)) return null;
   const n = Number(s.replace(',', '.').replace('−', '-'));
-  if (n < spec[1] || n > spec[2]) return null;
+  if (!within(field, n)) return null;
   return field === 'tilt' ? Math.abs(n) : n;
 }
 
@@ -251,8 +267,8 @@ function toCompare(fiche, who, cross) {
     need = {
       alt: !altSure(p),
       pos: unsure,
-      // le cap du secouriste donne la gauche et la droite, faute de cap face à la paroi dans la fiche
-      cap: unsure && who === 'sec' && !num(fiche.wall) && num(p.cap)
+      // le cap du secouriste donne la gauche et la droite, sauf si le cap face à la paroi de la fiche vient d'ailleurs
+      cap: unsure && who === 'sec' && num(p.cap) && (!num(fiche.wall) || (!!fiche.wallPhoto && fiche.wall === p.cap))
     };
   return Object.keys(EYE).filter((f) => (need[f] || doubt.includes(f)) && !seen.includes(f));
 }
@@ -306,11 +322,12 @@ export function photoChecks(fiche) {
     if (t && !t.ok) {
       const bad = suspect(p),
         first = bad ? ` Regarder d'abord ${CHECK_FIRST[bad]}.` : '';
+      // toutes les valeurs ont été montrées à la personne : une visée qui ne se recoupe toujours pas est à refaire
       out.push({
         id: 'triangle',
-        level: 'warn',
+        level: 'stop',
         who,
-        text: `Les valeurs lues sur la photo ${DU[who]} ne se recoupent pas : ${Math.round(t.gap)} m d'écart avec la distance laser.${first}`
+        text: `Les valeurs de la photo ${DU[who]} ne se recoupent pas : ${Math.round(t.gap)} m d'écart avec la distance laser.${first} Si elles sont justes, visez à nouveau.`
       });
     }
     const other = fiche[who === 'sec' ? 'ani' : 'sec'],

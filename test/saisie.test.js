@@ -21,6 +21,9 @@ import {
   withHow,
   withPoint,
   withMoved,
+  withPhotoCap,
+  withReview,
+  otherCap,
   pointOf,
   applyEntry,
   readStore
@@ -92,7 +95,7 @@ test('exemple de référence tapé d’affilée : relecture telle que tapée, pu
   assert.equal(pointOf(e, NOW), null, 'pas de point avant la relecture');
   e = type(e, '159>');
   assert.equal(e.step, 'review');
-  assert.deepEqual(texts(e), ['1354 m', "N 45° 13.243'", "E 5° 37.348'", '159°']);
+  assert.deepEqual(texts(e), ['1354 m', "45°13.243' N", "05°37.348' E", '159°']);
   const f = applyEntry(newFiche(), e, NOW);
   assert.deepEqual(f, { ...newFiche(), sec: P, wall: 159 });
   // l'animal : pas de cap demandé, la relecture vient après le dernier chiffre
@@ -105,7 +108,7 @@ test('exemple de référence tapé d’affilée : relecture telle que tapée, pu
 test('zéros gardés à la relecture ; ouest et sud négatifs', () => {
   const e = type(flipHemi(flipHemi(sec(), 'lat'), 'lon'), '980>0050000040>');
   assert.equal(e.step, 'review');
-  assert.deepEqual(texts(e), ['980 m', "S 45° 00.500'", "O 5° 00.040'", 'pas donné']);
+  assert.deepEqual(texts(e), ['980 m', "45°00.500' S", "05°00.040' W", 'pas donné']);
   const p = pointOf(e, NOW);
   assert.ok(Math.abs(p.lat + 45 + 0.5 / 60) < 1e-12 && Math.abs(p.lon + 5 + 0.04 / 60) < 1e-12);
   assert.deepEqual(flipHemi(flipHemi(sec(), 'lon'), 'lon').hemi, sec().hemi);
@@ -168,7 +171,7 @@ test('« Corriger » : une valeur reprise ramène à la relecture', () => {
   assert.equal(typeDigit(e, '1'), e, 'à la relecture, plus aucun chiffre');
   const c = type(pickField(b, 'latM'), '13244');
   assert.equal(c.step, 'review');
-  assert.equal(texts(c)[1], "N 45° 13.244'");
+  assert.equal(texts(c)[1], "45°13.244' N");
 });
 
 test('cap face à la paroi seul : modifié, vidé, refusé au-delà de 360', () => {
@@ -270,4 +273,102 @@ test('fiche gardée abîmée : nettoyée, jamais d’exception, porte fermée', 
   );
   assert.equal(r.last, null);
   assert.deepEqual([r.names.to, r.names.from.length, r.names.animal], ['Corde 1', 40, null]);
+});
+
+// ---------- Points lus sur photo ----------
+const PH = { rng: 74.1, asl: 1420.8, tilt: 63, doubt: [], seen: ['alt'] },
+  PP = { ...P, dist: 34, cap: 159, photo: PH },
+  QP = { ...Q, dist: 28, cap: 179, photo: { ...PH, rng: 86.5, tilt: 71, seen: [] } },
+  keep = (fiche) => readStore(JSON.stringify({ fiche })).fiche;
+
+test('fiche gardée : un point photo revient entier, avec ses contrôles', () => {
+  const f = { ...newFiche(), sec: PP, ani: QP, wall: 159, wallPhoto: true, moved: true };
+  assert.deepEqual(keep(f), f);
+  const far = { ...f, moved: null, ani: { ...QP, lat: QP.lat + 0.001 } };
+  assert.deepEqual(
+    announce(keep(far), NOW).checks.map((c) => c.id),
+    announce(far, NOW).checks.map((c) => c.id)
+  );
+  assert.ok(announce(keep(far), NOW).checks.some((c) => c.id === 'moved'));
+  // mélange photo et saisie ; distance et cap
+  assert.deepEqual(keep({ ...newFiche(), sec: PP, ani: Q }).ani, Q);
+  assert.deepEqual(keep({ ...newFiche('polar'), sec: PP }).sec, PP);
+});
+
+test('fiche gardée : photo nettoyée aussi strictement que le reste', () => {
+  const sec = (over, photo) => keep({ ...newFiche(), sec: { ...PP, ...over, photo: { ...PH, ...photo } } }).sec;
+  // sans distance laser possible, rien ne garde la visée : le point est à refaire, jamais pris pour un point tapé
+  for (const rng of [null, '74.1', 0, 2, 1201, undefined]) assert.equal(sec({}, { rng }), null, String(rng));
+  for (const photo of ['oui', 3, true, []]) assert.equal(keep({ ...newFiche(), sec: { ...PP, photo } }).sec, null);
+  assert.equal(sec({ alt: 5200 }), null);
+  assert.equal(sec({ lat: 95 }).lat, null);
+  assert.deepEqual([sec({ dist: 1500 }).dist, sec({ cap: 360 }).cap, sec({ dist: '34' }).dist], [null, null, null]);
+  assert.deepEqual(
+    [
+      [{ asl: 10000 }, 'asl'],
+      [{ asl: '1420' }, 'asl'],
+      [{ tilt: -63 }, 'tilt'],
+      [{ tilt: 91 }, 'tilt']
+    ].map(([o, k]) => sec({}, o).photo[k]),
+    [null, null, null, null]
+  );
+  assert.deepEqual(sec({}, { doubt: ['cap', 'x', 'alt', 'alt'], seen: ['pos', '<b>'], z: 1 }).photo, {
+    ...PH,
+    doubt: ['alt', 'cap'],
+    seen: ['pos']
+  });
+  // listes abîmées : tout est douteux, rien n'est comparé
+  assert.deepEqual(
+    [sec({}, { doubt: 'alt', seen: 'alt' }).photo].map((x) => [x.doubt, x.seen]),
+    [[['alt', 'pos', 'cap'], []]]
+  );
+});
+
+test('point photo relu au pavé : tel quel, ou corrigé, il garde ses autres valeurs', () => {
+  const f = { ...newFiche(), sec: { ...PP, read: false, photo: { ...PH, doubt: ['alt', 'cap'], seen: [] } }, ani: QP },
+    e = reviewEntry('sec', 'coord', f.sec),
+    p = pointOf(e, NOW + 9);
+  assert.deepEqual(p, { ...PP, photo: { ...PH, doubt: ['cap'], seen: ['alt', 'pos'] } });
+  const c = pointOf(type(pickField(editAgain(e), 'latM'), '13244'), NOW);
+  assert.ok(Math.abs(c.lat - (45 + 13.244 / 60)) < 1e-12);
+  assert.deepEqual([c.dist, c.cap, c.photo.rng, c.alt], [34, 159, 74.1, 1354]);
+  assert.equal(applyEntry({ ...f, moved: false }, e, NOW).moved, false, 'même mesure : la réponse donnée reste');
+  const dec = pointOf(reviewEntry('ani', 'polar', { ...QP, alt: 471.1 }), NOW);
+  assert.deepEqual([dec.alt, dec.lat, dec.photo.seen], [471.1, QP.lat, ['alt', 'cap']]);
+  assert.equal(reviewLines(textOf({ ...QP, alt: 471.1 }, 'coord'))[0].text, '471,1 m');
+});
+
+test('nouvelle mesure : la question du drone revient aussi en coordonnées, l’autre point reste', () => {
+  for (const moved of [true, false]) {
+    const f = withPoint({ ...newFiche(), sec: PP, ani: QP, moved }, 'ani', QP);
+    assert.deepEqual([f.moved, f.sec], [null, PP]);
+  }
+});
+
+test('cap face à la paroi : celui de la première photo du secouriste, puis seulement à la demande', () => {
+  const at = (cap) => ({ ...PP, cap });
+  let f = withPoint(newFiche(), 'ani', QP);
+  assert.equal(f.wall, null, 'la photo de l’animal ne le donne pas');
+  f = withPoint(f, 'sec', at(159));
+  assert.deepEqual([f.wall, f.wallPhoto, otherCap(f)], [159, true, null]);
+  f = withPoint(f, 'sec', at(170));
+  assert.deepEqual([f.wall, otherCap(f), wallCap(f)], [159, 170, 159]);
+  f = withPhotoCap(f);
+  assert.deepEqual([f.wall, otherCap(f)], [170, null]);
+  // corrigé à la relecture : le cap pris sur cette photo suit ; un cap saisi ne bouge pas
+  assert.equal(withReview(f, 'sec', at(171)).wall, 171);
+  const typed = { ...f, wall: 90, wallPhoto: false };
+  assert.deepEqual([withReview(typed, 'sec', at(171)).wall, withPoint(typed, 'sec', at(171)).wall], [90, 90]);
+  assert.equal(withPoint(newFiche(), 'sec', P).wall, null, 'point tapé : pas de cap');
+  // cap resaisi à la main, même valeur ou non
+  const w = newEntry({ who: 'wall', how: 'coord', wall: 170 });
+  assert.equal(applyEntry(f, type(w, '>'), NOW).wallPhoto, true);
+  assert.equal(applyEntry(f, type(w, '95>'), NOW).wallPhoto, false);
+});
+
+test('même mesure comparée : réponses gardées ; valeur changée : l’écart est à confirmer à nouveau', () => {
+  const f = { ...newFiche(), sec: PP, ani: QP, moved: false, far: true };
+  assert.deepEqual(withReview(f, 'ani', { ...QP }), f);
+  const g = withReview(f, 'ani', { ...QP, alt: 1340 });
+  assert.deepEqual([g.moved, g.far], [false, false]);
 });

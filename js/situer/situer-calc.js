@@ -6,7 +6,8 @@
    t (heure de la mesure, ms), read (valeurs relues par la personne), photo (seulement pour un point lu sur photo : voir
    visee-calc.js ; il porte alors lat, lon, dist et cap à la fois, dist et cap servant aux recoupements et au cap face à
    la paroi) }.
-   Fiche : { how: 'coord' | 'polar', sec, ani (Point ou null), wall (cap face à la paroi ou null), moved (le drone a-t-il
+   Fiche : { how: 'coord' | 'polar', sec, ani (Point ou null), wall (cap face à la paroi ou null), wallPhoto (wall est le
+   cap d'une photo du secouriste, pas un cap saisi), moved (le drone a-t-il
    bougé ? null : sans réponse ; demandé en 'polar', et en 'coord' quand deux photos ne donnent pas la même place du
    drone), far (écart de plus de 300 m confirmé) }. */
 import { distM, bearing } from '../core/geo.js';
@@ -97,7 +98,7 @@ export function checks(fiche, now) {
     if (!placed(p, fiche.how)) {
       missing = true;
       const what = polar ? 'la distance à plat et le cap' : 'la latitude et la longitude';
-      add('missing', 'stop', `Il manque la position ${du} : saisir ${what}.`, who);
+      add('missing', 'stop', `Il manque la position ${du} : photographier l'écran vidéo, ou taper ${what}.`, who);
     } else if (polar ? p.dist <= 0 || p.dist > LIMITS.range || p.cap < 0 || p.cap > 360 : badLatLon(p)) {
       const text = polar
         ? `Distance ou cap ${du} impossible : le télémètre porte à ${LIMITS.range} m, le cap va de 0 à 360°.`
@@ -114,12 +115,7 @@ export function checks(fiche, now) {
       );
     if (p.read !== true) add('read', 'ask', `Relire les valeurs ${du}, puis confirmer.`, who);
     if (now - p.t > LIMITS.old)
-      add(
-        'old',
-        'warn',
-        `La mesure ${du} date de ${Math.floor((now - p.t) / 60000)} minutes : l'animal ou le secouriste a pu bouger.`,
-        who
-      );
+      add('old', 'warn', `La mesure ${du} date de ${since(now - p.t)} : l'animal ou le secouriste a pu bouger.`, who);
   }
   if (!missing) {
     if (polar && fiche.moved === true)
@@ -137,6 +133,15 @@ export function checks(fiche, now) {
   }
   out.push(...photoChecks(fiche));
   return out.sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
+}
+// Âge d'une mesure, en mots ; une photo de la galerie peut être ancienne
+function since(ms) {
+  const m = Math.floor(ms / 60000);
+  return m < 120
+    ? `${m} minutes`
+    : m < 2880
+      ? `plus de ${Math.floor(m / 60)} heures`
+      : `plus de ${Math.floor(m / 1440)} jours`;
 }
 function badLatLon(p) {
   return Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180;

@@ -298,6 +298,15 @@
             <button class="btn sec big wide" type="button" data-key="edit">Corriger</button>
           </div>
         </div>
+        <div class="sit-form" id="sitPh" role="group" aria-labelledby="sitPhT" hidden>
+          <div class="sit-head">
+            <h3 class="sit-t" id="sitPhT" tabindex="-1"></h3>
+            <button class="btn sec" type="button" data-ph="cancel" id="sitPhX">Annuler</button>
+          </div>
+          <div class="sit-form" id="sitPhB"></div>
+        </div>
+        <input id="sitCam" type="file" accept="image/*" capture="environment" hidden>
+        <input id="sitGal" type="file" accept="image/*" hidden>
       </div>
     </details>
     <details class="block tile" id="sitRes" open>
@@ -319,7 +328,8 @@
         <ol class="how-steps">
           <li>Placez le drone face à la paroi, décalé des cordistes, jamais à leur aplomb.</li>
           <li>Visez au télémètre le rocher à côté du secouriste, puis le rocher à côté de l'animal. Pour viser, tournez le drone, pas la nacelle seule.</li>
-          <li>Tapez les valeurs lues sur la vidéo, relisez-les, puis annoncez la phrase à la radio.</li>
+          <li>Après chaque visée, laissez la distance laser (RNG) à l'écran et touchez « Photo » : cadrez tout l'écran de la radiocommande, bien droit. Comparez les valeurs lues, corrigez-les si besoin, puis annoncez la phrase à la radio.</li>
+          <li>Photo impossible (pluie, reflets) : « Taper », et recopiez les valeurs lues sur la vidéo.</li>
           <li>La gauche et la droite s'entendent face à la paroi, comme le secouriste sur corde.</li>
           <li>Quand le secouriste avance, seule sa mesure est refaite.</li>
         </ol>

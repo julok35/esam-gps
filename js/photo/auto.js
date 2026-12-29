@@ -1,7 +1,7 @@
 /* Photo affichée : enchaînement automatique après une photo (redressement, contraste et netteté, zone des coordonnées,
    lecture, confiance), étapes affichées avec leur résultat, reprises à la main. Une photo seule et une photo d'un lot
    passent par les mêmes fonctions : runShot (la lire), openShot (l'afficher telle que lue). */
-import { $, esc, openTile } from '../core/util.js';
+import { $, esc, openTile, ST_ICON as ICON } from '../core/util.js';
 import * as ocr from './ocr.js';
 import * as image from './image.js';
 import * as prep from './prep.js';
@@ -25,15 +25,6 @@ const STEPS = [
   ['read', 'Lecture'],
   ['trust', 'Confiance']
 ];
-// Icône de l'état d'une étape (tracé SVG, même trait que les icônes des tuiles)
-const ICON = {
-  wait: '<path d="M12 12h.01"/>',
-  run: '<path d="M7 12h.01M12 12h.01M17 12h.01"/>',
-  ok: '<path d="M5.5 12.5l4 4 9-9"/>',
-  warn: '<path d="M12 6.5v7M12 17.5h.01"/>',
-  fail: '<path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/>',
-  info: '<path d="M7 12h10"/>'
-};
 // Reprise à la main de chaque étape : ce que fait le bouton
 const ADJ = {
   level: 'Redresser',

@@ -232,6 +232,83 @@ const pave = async (page, keys) => {
     await pave(page, keys);
     await page.click('#sitOk');
   };
+// Écran Situer, photo : vraie photo de test/photos/ prise par le bouton sel, datée de maintenant ; attend la relecture
+// (ou le refus)
+const VISEE = (n) => join(ROOT, 'test/photos', n),
+  prendre = async (page, sel, name) => {
+    const [c] = await Promise.all([page.waitForEvent('filechooser'), page.click(sel)]);
+    await c.setFiles({ name, mimeType: 'image/jpeg', buffer: await readFile(VISEE(name)) });
+  },
+  lireVisee = async (page, sel, name) => {
+    await prendre(page, sel, name);
+    await page.waitForSelector('#sitPhB .st-list li');
+    await page.waitForFunction(() => document.querySelector('#sitPhB .rl, #sitPhB .hold'), null, { timeout: 90000 });
+  },
+  // relecture : { champ : [état, valeur écrite] }
+  relu = (page) =>
+    page.$$eval('#sitPhB .rl', (l) =>
+      Object.fromEntries(
+        l.map((e) => [
+          e.dataset.row,
+          [e.querySelector('.rl-st').textContent, e.querySelector('.rl-v').textContent.trim()]
+        ])
+      )
+    ),
+  agir = (page, f, act) => page.click(`#sitPhB [data-row="${f}"] [data-ph="${act}"]`),
+  // valeur non lue, tapée au pavé
+  taper = async (page, f, keys) => {
+    await agir(page, f, 'type');
+    for (const k of keys) await page.click(`#sitPhB [data-key="${k}"]`);
+    await page.click('#sitPhB [data-ph="typed"]');
+  },
+  // tout ce qui reste à régler, réglé avec les valeurs justes ; puis validé
+  valider = async (page, juste) => {
+    for (;;) {
+      const [f, [st]] = Object.entries(await relu(page)).find(([, [s]]) => /^À/.test(s)) || ['', ['']];
+      if (!f) break;
+      if (st === 'À comparer') await agir(page, f, 'yes');
+      else await taper(page, f, juste[f]);
+    }
+    await page.waitForSelector('#sitPhOk:enabled');
+    await page.click('#sitPhOk');
+  },
+  // tuile du résultat : lignes en gros, phrase, ce qui la ferme
+  dit = (page) =>
+    page.evaluate(() => {
+      const out = document.getElementById('sitOut'),
+        t = (sel) => [...out.querySelectorAll(sel)].map((e) => e.textContent);
+      return {
+        big: t('.sit-big'),
+        phrase: t('.sit-say-t').join(''),
+        hold: t('.hold').join(''),
+        warn: t('.sit-warn').join(''),
+        text: document.getElementById('sitRes').hidden ? '' : out.textContent
+      };
+    }),
+  gardee = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('esam-gps-situer'))?.fiche),
+  // valeurs justes des photos (test/photos/verite.json), telles qu'elles se tapent
+  JUSTE = {
+    'video-11.jpg': {
+      lat: '4518092',
+      lon: '0549118',
+      alt: '1294',
+      cap: '041',
+      dist: '158',
+      rng: '330,7',
+      asl: '1585,4',
+      tilt: '61'
+    },
+    'video-12.jpg': {
+      lat: '4518095',
+      lon: '0549122',
+      alt: '1282',
+      cap: '041',
+      dist: '164',
+      rng: '344,9',
+      asl: '1585,5',
+      tilt: '61'
+    }
+  };
 const pause = (page, ms) => page.waitForTimeout(ms || 400);
 // Fin de lecture d'une photo seule : un point, ou « Aucun point » (plus « Lecture en cours »)
 async function readOne(page, name, input) {
@@ -1562,8 +1639,8 @@ await scene('situer : deux mesures tapées au pavé, relues, puis la phrase radi
   // relecture : les valeurs comme sur la radiocommande ; rien n'est entré dans la fiche avant l'accord
   assert.deepEqual(await page.$$eval('#sitRead dd', (l) => l.map((d) => d.textContent)), [
     '1354 m',
-    "N 45° 13.243'",
-    "E 5° 37.348'",
+    "45°13.243' N",
+    "05°37.348' E",
     '159°'
   ]);
   assert.equal((await stored()).fiche.sec, null);
@@ -1633,6 +1710,230 @@ await scene('situer : deux mesures tapées au pavé, relues, puis la phrase radi
   const s = await stored();
   assert.deepEqual([s.fiche.sec, s.fiche.ani, s.fiche.wall, s.names.animal], [null, null, null, null]);
 });
+
+await scene(
+  'situer, deux photos du drone immobile : relues, corrigées aux molettes, puis la phrase radio',
+  async (op) => {
+    const page = await op();
+    await goTab(page, 'situer');
+    // secouriste : les étapes pendant la lecture, l'ancien résultat caché
+    await prendre(page, '#sitPts [data-v="sec:cam"]', 'video-12.jpg');
+    await page.waitForSelector('#sitPhB .st-run');
+    assert.ok(await page.isHidden('#sitRes'));
+    await page.waitForSelector('#sitPhB .rl', { timeout: 90000 });
+    let v = await relu(page);
+    assert.equal(Object.keys(v).length, 8);
+    // jamais une valeur fausse sans demander : ce qui est dit « Lue » est juste
+    assert.deepEqual(v.lat, ['Lue', "45°18.095' N"]);
+    assert.deepEqual(v.lon, ['Lue', "05°49.122' E"]);
+    assert.deepEqual(v.rng, ['Lue', '344,9 m']);
+    assert.deepEqual(v.alt, ['À comparer', '1282 m']);
+    // chaque valeur a son morceau de photo
+    assert.equal(await page.$$eval('#sitPhB .rl .rl-c canvas', (l) => l.filter((c) => c.width > 100).length), 8);
+    assert.ok(await page.isDisabled('#sitPhOk'), 'une valeur reste à comparer');
+    assert.equal((await gardee(page))?.sec, undefined);
+    await shot(page, 'situer-photo-relecture');
+
+    // molettes : valeur impossible refusée, « Retour » ne garde rien, puis une correction
+    await agir(page, 'alt', 'fix');
+    const molette = (n) => page.locator('#sitPhW .wh').nth(n);
+    assert.equal(await page.locator('#sitPhW .wh').count(), 5);
+    await molette(0).focus();
+    await page.keyboard.type('00000');
+    assert.ok(await page.isDisabled('#sitPhS'));
+    assert.match(await page.textContent('#sitPhV'), /entre 1 et 4999/);
+    await page.click('#sitPhX');
+    assert.deepEqual((await relu(page)).alt, ['À comparer', '1282 m']);
+    await agir(page, 'alt', 'fix');
+    await molette(3).click();
+    await page.click('#sitPhB [data-ph="plus"]');
+    assert.equal(await page.textContent('#sitPhV'), '1283 m');
+    // toute la photo : les molettes restent où elles sont
+    await page.click('#sitPhB [data-ph="whole"]');
+    assert.ok(await page.$eval('#sitPhB .whole', (e) => e.scrollWidth > e.clientWidth));
+    assert.equal(await page.textContent('#sitPhV'), '1283 m');
+    await shot(page, 'situer-photo-molettes');
+    await page.click('#sitPhB [data-ph="set"]');
+    assert.deepEqual((await relu(page)).alt, ['Corrigée', '1283 m']);
+    assert.ok(await page.isDisabled('#sitPhOk'), 'un rebond du doigt ne valide pas');
+    await page.waitForSelector('#sitPhOk:enabled');
+    await agir(page, 'alt', 'fix');
+    await molette(3).click();
+    await page.click('#sitPhB [data-ph="minus"]');
+    await page.click('#sitPhB [data-ph="set"]');
+    await page.waitForSelector('#sitPhOk:enabled');
+    await page.click('#sitPhOk');
+    let f = await gardee(page);
+    assert.deepEqual([f.sec.alt, f.sec.photo.rng, f.sec.photo.seen, f.wall], [1282, 344.9, ['alt'], 41]);
+    assert.match((await dit(page)).hold, /position de l'animal/);
+
+    // animal : trois valeurs à taper, la porte fermée jusqu'à la dernière
+    await lireVisee(page, '#sitPts [data-v="ani:gal"]', 'video-11.jpg');
+    v = await relu(page);
+    for (const [k, t] of Object.entries({ lat: "45°18.092' N", lon: "05°49.118' E", alt: '1294 m', dist: '158 m' }))
+      assert.deepEqual(v[k], ['Lue', t]);
+    for (const k of ['cap', 'rng', 'tilt']) assert.equal(v[k][0], 'À taper', k);
+    await agir(page, 'rng', 'type');
+    for (const k of '330') await page.click(`#sitPhB [data-key="${k}"]`);
+    await page.click('#sitPhB [data-ph="typed"]');
+    assert.match(await page.textContent('#sitPhB .sit-msg'), /après la virgule/);
+    await page.keyboard.type(',7');
+    await shot(page, 'situer-photo-taper');
+    await page.click('#sitPhB [data-ph="typed"]');
+    assert.deepEqual((await relu(page)).rng, ['Tapée', '330,7 m']);
+    assert.ok(await page.isDisabled('#sitPhOk'));
+    await valider(page, JUSTE['video-11.jpg']);
+    const PHRASE = 'Corde 1 de Drone. Animal plus haut, environ 12 mètres. Dans ton axe. Répète.';
+    const r = await dit(page);
+    assert.deepEqual([r.big, r.phrase, r.warn], [['12 m plus haut', 'Dans ton axe'], PHRASE, '']);
+    await shot(page, 'situer-photo-resultat');
+
+    // page rechargée : deux points photo, avec tout ce que leurs contrôles attendent
+    f = await gardee(page);
+    await page.reload();
+    await page.waitForSelector('#ver:not(:empty)');
+    await goTab(page, 'situer');
+    assert.equal((await dit(page)).phrase, PHRASE);
+    assert.match(await page.textContent('#sitPts'), /photo de/);
+    assert.deepEqual(await gardee(page), f);
+  }
+);
+
+await scene('situer, photo refusée : reprendre ou taper ; lecture abandonnée : rien ne change', async (op) => {
+  const page = await op();
+  await goTab(page, 'situer');
+  await lireVisee(page, '#sitPts [data-v="sec:cam"]', 'inactif-1.jpg');
+  assert.match(await page.textContent('#sitPhB .hold'), /Visez au laser, puis reprenez la photo/);
+  assert.equal(await page.locator('#sitPhB .rl').count(), 0);
+  await shot(page, 'situer-photo-refusee');
+  // fichier abîmé, repris depuis ce même panneau
+  const [c] = await Promise.all([page.waitForEvent('filechooser'), page.click('#sitPhB [data-ph="gal"]')]);
+  await c.setFiles(IMG.bad);
+  await page.waitForFunction(() => /Photo illisible/.test(document.getElementById('sitPhB').textContent));
+  await page.click('#sitPhB [data-ph="manual"]');
+  assert.ok(await page.isVisible('#sitForm'));
+  await pave(page, '1354>');
+  if (await page.$('#sitFields .on[data-field="latD"]')) await pave(page, '45');
+  await pave(page, '13243');
+  if (await page.$('#sitFields .on[data-field="lonD"]')) await pave(page, '5>');
+  await pave(page, '37348159>');
+  await page.click('#sitOk');
+  let f = await gardee(page);
+  assert.deepEqual([f.sec.alt, f.sec.photo, f.wall], [1354, undefined, 159]);
+
+  // abandon pendant la lecture : elle ne s'ouvre pas plus tard, la mesure d'avant reste
+  await prendre(page, '#sitPts [data-v="sec:cam"]', 'video-12.jpg');
+  await page.waitForSelector('#sitPhB .st-run');
+  await page.click('#sitPhX');
+  await pause(page, 7000);
+  assert.ok(await page.isHidden('#sitPh'));
+  assert.deepEqual((await gardee(page)).sec, f.sec);
+
+  // un point tapé et un point photo se mélangent
+  await lireVisee(page, '#sitPts [data-v="ani:gal"]', 'video-11.jpg');
+  await valider(page, JUSTE['video-11.jpg']);
+  f = await gardee(page);
+  assert.deepEqual([f.ani.photo.rng, f.sec.photo, f.wall], [330.7, undefined, 159], 'le cap saisi reste');
+});
+
+await scene(
+  'situer, contrôles des photos : comparer, corriger, reprendre, drone déplacé, cap de la paroi',
+  async (op) => {
+    const page = await op();
+    await goTab(page, 'situer');
+    const fiche = (fiche) =>
+        page.evaluate((x) => localStorage.setItem('esam-gps-situer', JSON.stringify({ fiche: x })), fiche),
+      rouvrir = async () => {
+        await page.reload();
+        await page.waitForSelector('#ver:not(:empty)');
+        await goTab(page, 'situer');
+      },
+      closed = async (re, what) => {
+        const v = await dit(page);
+        assert.deepEqual([v.big, v.phrase], [[], ''], what);
+        assert.match(v.hold, re, what);
+      },
+      t = Date.now(),
+      photo = { rng: 344.9, asl: 1585.5, tilt: 61, doubt: [], seen: [] },
+      P = { alt: 1282, lat: 45 + 18.095 / 60, lon: 5 + 49.122 / 60, dist: 164, cap: 41, t, read: true, photo },
+      Q = {
+        ...P,
+        alt: 1294,
+        lat: 45 + 18.092 / 60,
+        lon: 5 + 49.118 / 60,
+        dist: 158,
+        photo: { ...photo, rng: 330.7, asl: 1585.4 }
+      },
+      base = { how: 'coord', sec: P, ani: Q, wall: 41, wallPhoto: true, moved: null, far: false };
+
+    // une photo relue avec une distance laser fausse : dit avant de valider, porte fermée après
+    await lireVisee(page, '#sitPts [data-v="sec:cam"]', 'video-12.jpg');
+    await agir(page, 'rng', 'fix');
+    await page.locator('#sitPhW .wh').nth(1).focus();
+    await page.keyboard.press('ArrowUp');
+    await page.click('#sitPhB [data-ph="set"]');
+    await valider(page, JUSTE['video-12.jpg']);
+    await fiche({ ...(await gardee(page)), ani: Q });
+    await closed(/position de l'animal/);
+    await lireVisee(page, '#sitPts [data-v="ani:gal"]', 'video-11.jpg');
+    await valider(page, JUSTE['video-11.jpg']);
+    await closed(/ne se recoupent pas.*distance laser/, 'triangle');
+    await shot(page, 'situer-photo-triangle');
+    // corrigée : la photo est encore en mémoire, ses morceaux aussi
+    await page.click('#sitOut [data-sit="see"]');
+    assert.deepEqual((await relu(page)).rng, ['À comparer', '444,9 m']);
+    assert.ok(await page.locator('#sitPhB [data-row="rng"] canvas').count());
+    await agir(page, 'rng', 'fix');
+    await page.locator('#sitPhW .wh').nth(1).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.click('#sitPhB [data-ph="set"]');
+    await valider(page, {});
+    assert.match((await dit(page)).phrase, /environ 12 mètres/);
+
+    // après rechargement, plus de photo : comparer à l'écran de la radiocommande, ou reprendre
+    await fiche({ ...base, sec: { ...P, photo: { ...photo, doubt: ['alt', 'cap'] } } });
+    await rouvrir();
+    await closed(/Comparer à la photo l'altitude et le cap.*plus en mémoire/, 'à l’œil');
+    await page.click('#sitOut [data-sit="see"]');
+    assert.equal(await page.locator('#sitPhB canvas').count(), 0);
+    const v = await relu(page);
+    assert.deepEqual(
+      Object.keys(v).filter((k) => v[k][0] === 'À comparer'),
+      ['alt', 'cap']
+    );
+    await shot(page, 'situer-photo-sans-photo');
+    await valider(page, {});
+    assert.match((await dit(page)).phrase, /environ 12 mètres/);
+
+    // laser arrêté tout près : à reprendre
+    await fiche({ ...base, ani: { ...Q, photo: { ...Q.photo, rng: 3 } } });
+    await rouvrir();
+    await closed(/Distance laser de 3 m/);
+    assert.ok(await page.isVisible('#sitOut [data-v="ani:cam"]'));
+
+    // places du drone différentes : la question, puis les comparaisons ; la réponse n'est pas redemandée
+    await fiche({ ...base, ani: { ...Q, lat: Q.lat + 0.0003 } });
+    await rouvrir();
+    await closed(/a-t-il bougé/);
+    await tap(page, '#sitOut [data-sit="moved"][data-v="0"]');
+    for (const re of [/coordonnées et le cap du secouriste/, /coordonnées de l'animal/]) {
+      await closed(re);
+      await page.click('#sitOut [data-sit="see"]');
+      await valider(page, {});
+    }
+    const d = await dit(page);
+    assert.ok(d.phrase);
+    assert.match(d.warn, /ne se recoupent pas.*Revoir le secouriste.*Revoir l'animal/);
+
+    // cap face à la paroi : le premier reste, le dernier se prend d'un bouton
+    await fiche({ ...base, wall: 159 });
+    await rouvrir();
+    assert.match(await page.textContent('#sitPts'), /159°, cap d'une photo précédente/);
+    await page.click('#sitPts [data-sit="lastCap"]:has-text("(41°)")');
+    assert.equal((await gardee(page)).wall, 41);
+    assert.equal(await page.locator('#sitPts [data-sit="lastCap"]').count(), 0);
+  }
+);
 
 await scene('repère déplacé : rien ne bouge avant « Déplacer ici », à plat et en 3D', async (op) => {
   const page = await op();
@@ -1758,6 +2059,12 @@ await scene('terrain : commandes de 48 px au moins, aucun texte sous 13 px, en 3
       résultat: async () => {
         await page.click('#sitOk');
         await mesure(page, 'ani', '1339>1324537339');
+      },
+      'photo relue': () => lireVisee(page, '#sitPts [data-v="ani:cam"]', 'video-11.jpg'),
+      'photo, pavé': () => agir(page, 'rng', 'type'),
+      'photo, molettes': async () => {
+        await page.click('#sitPhX');
+        await agir(page, 'lon', 'fix');
       }
     };
   await openAll();

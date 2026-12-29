@@ -254,6 +254,16 @@ test('mesure de 11 minutes : alerte, la porte reste ouverte', () => {
   assert.deepEqual(ids(fiche({ ani: { ...ANI, t: NOW - LIMITS.old } })), []);
 });
 
+test('photo ancienne choisie dans la galerie : l’âge se dit en heures, puis en jours', () => {
+  const old = (h) =>
+    checks({ how: 'coord', sec: { alt: 1354, lat: 45, lon: 5, t: NOW - h * 3600000, read: true } }, NOW).find(
+      (c) => c.id === 'old'
+    ).text;
+  assert.match(old(1), /date de 60 minutes/);
+  assert.match(old(5.5), /date de plus de 5 heures/);
+  assert.match(old(80), /date de plus de 3 jours/);
+});
+
 test('ordre : stop, puis ask, puis warn', () => {
   const old = NOW - 20 * 60000,
     f = polar({ moved: null, sec: { ...SEC, t: old, read: false }, ani: { ...ANI, alt: 0 } });

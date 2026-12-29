@@ -6,6 +6,7 @@ import {
   judge,
   pointFrom,
   READ,
+  within,
   triangle,
   drop,
   altSure,
@@ -126,6 +127,20 @@ test('valeur lue : format et bornes de chaque champ', () => {
   assert.equal(value('inconnu', '12'), null);
 });
 
+test('bornes d’une valeur de photo : un nombre, et dans la plage', () => {
+  for (const [f, n, ok] of [
+    ['rng', 3, true],
+    ['rng', 2.9, false],
+    ['alt', 0, false],
+    ['cap', 359, true],
+    ['cap', 360, false],
+    ['asl', '1420', false],
+    ['tilt', NaN, false],
+    ['lat', 45, false]
+  ])
+    assert.equal(within(f, n), ok, `${f} ${n}`);
+});
+
 test('vote : ferme avec 3 lectures, 2 familles et 2 d’avance', () => {
   const reads = (...l) => l.map(([v, fam]) => ({ v, fam }));
   assert.deepEqual(vote(reads([1354, 'a'], [1354, 'b'], [1354, 'a'], [1854, 'b'])), {
@@ -221,15 +236,15 @@ test('porte : lecture douteuse, fermée jusqu’à la comparaison à la photo', 
   }
 });
 
-test('porte : triangle faux, altitude à comparer et alerte qui reste', () => {
+test('porte : triangle faux, fermée même une fois l’altitude comparée ; sans triangle, à comparer seulement', () => {
   const bad = with_(SEC, { alt: 1854 }),
     f = fiche({ sec: bad });
-  assert.deepEqual(ids(f), ['far:ask', 'eye:ask:sec', 'triangle:warn:sec']);
+  assert.deepEqual(ids(f), ['triangle:stop:sec', 'far:ask', 'eye:ask:sec']);
   assert.deepEqual(eyes(f), { sec: ['alt'] });
-  assert.match(checks(f, NOW)[2].text, /360 m d'écart.*d'abord les altitudes/);
+  assert.match(checks(f, NOW)[0].text, /360 m d'écart.*d'abord les altitudes.*visez à nouveau/);
   const seen = fiche({ sec: with_(bad, {}, { seen: ['alt'] }), far: true });
-  assert.deepEqual(ids(seen), ['triangle:warn:sec']);
-  assert.equal(announce(seen, NOW).ok, true);
+  assert.deepEqual(ids(seen), ['triangle:stop:sec']);
+  assert.equal(announce(seen, NOW).ok, false);
   // triangle impossible : à comparer aussi, sans alerte
   const blind = fiche({ ani: with_(ANI, {}, { rng: null }) });
   assert.deepEqual(ids(blind), ['eye:ask:ani']);
@@ -247,7 +262,12 @@ test('visée presque à l’horizontale : le triangle ne voit pas une altitude f
   assert.equal(altSure(wrong), false);
   const f = fiche({ sec: wrong, wall: 159, moved: true, far: true });
   assert.deepEqual(eyes(f).sec.includes('alt'), true);
-  assert.match(checks(f, NOW).find((c) => c.id === 'triangle').text, /nacelle : 9 m d'écart/);
+  // le triangle passe, la nacelle non : une alerte, la porte reste ouverte une fois tout comparé
+  const c = checks(f, NOW).find((x) => x.id === 'triangle');
+  assert.match(c.text, /nacelle : 9 m d'écart/);
+  assert.equal(c.level, 'warn');
+  const all = { seen: ['alt', 'pos', 'cap'] };
+  assert.equal(announce({ ...f, sec: with_(wrong, {}, all), ani: with_(ANI, {}, all) }, NOW).ok, true);
   // nacelle non lue : rien ne tient l'altitude, elle se compare à l'œil, sans alerte
   const blind = fiche({ sec: with_(flat, {}, { tilt: null }), wall: 159, moved: true, far: true });
   assert.equal(drop(blind.sec), null);
@@ -279,6 +299,9 @@ test('porte : places du drone différentes, la question et ses trois réponses',
   assert.equal(announce(f(true, seen), NOW).ok, true);
   // cap face à la paroi donné à la main : le cap de la visée ne sert pas
   assert.deepEqual(eyes(f(true, { wall: 159 })), { sec: ['pos'], ani: ['pos'] });
+  // pris sur cette photo même : il se compare comme le cap de la visée
+  assert.deepEqual(eyes(f(true, { wall: 159, wallPhoto: true })), { sec: ['pos', 'cap'], ani: ['pos'] });
+  assert.deepEqual(eyes(f(true, { wall: 120, wallPhoto: true })), { sec: ['pos'], ani: ['pos'] });
 });
 
 test('porte : un point photo et un point tapé, rien pour les recouper', () => {
