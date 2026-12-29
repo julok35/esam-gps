@@ -14,6 +14,7 @@
     "e2e:parcours": "node e2e/parcours.js",
     "index": "node outils/index.js",
     "favori": "node favori/build.js",
+    "essai": "node outils/essai-photos.js",
     "lint": "eslint .",
     "format": "prettier --write \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" \"outils/**/*.js\" eslint.config.js",
     "format:check": "prettier --check \"js/**/*.js\" sw.js \"test/**/*.js\" \"e2e/**/*.js\" \"relais/**/*.js\" \"favori/**/*.js\" \"outils/**/*.js\" eslint.config.js",

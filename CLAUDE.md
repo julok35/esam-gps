@@ -14,6 +14,7 @@ npm run index                           # refait js/CLAUDE.md après ajout, retr
 npm run favori                          # refait js/share/favori-code.js après modification de favori/patrouille.js
 npm run e2e:parcours -- --only <mot>    # scénarios navigateur dont le titre contient <mot> (30 s à 1 min)
 npm run e2e                             # tous les scénarios (3 à 4 min) : seulement avant de livrer
+npm run essai                           # lit les photos d'écran de test/photos (1 min) : ce qui est lu juste, faux, pas lu
 ```
 
 ## Où chercher

@@ -1,0 +1,29 @@
+{
+  "video-1.webp": {
+    "ecran": "video",
+    "sens": 270,
+    "valeurs": {
+      "coordonnees": "45°13.243' N, 05°37.348' E",
+      "msl": "1354",
+      "rng": "74.1",
+      "cap": "159",
+      "plat": "34",
+      "hauteur": "656.5",
+      "asl": "1420.8",
+      "nacelle": "63",
+      "signe": "-"
+    }
+  },
+  "pinpoint-1.webp": {
+    "ecran": "reperes",
+    "sens": 0,
+    "valeurs": { "coordonnees": "45°8.4138923' N, 5°49.7383294' E" },
+    "textes": ["Longitude", "49.7383294", "Latitude", "8.4138923", "ALT", "0.0"]
+  },
+  "pinpoint-2.webp": {
+    "ecran": "reperes",
+    "sens": 0,
+    "valeurs": { "coordonnees": "45°16.2770000' N, 5°56.0520000' E" },
+    "textes": ["Longitude", "56.0520000", "Latitude", "16.2770000", "ALT", "0.0"]
+  }
+}
