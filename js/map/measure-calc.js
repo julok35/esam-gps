@@ -98,7 +98,7 @@ const mins = (t) => (t < 60 ? `${t} min` : `${Math.floor(t / 60)} h ${String(t %
 export function measureLines(m) {
   const rows = [
       ['Distance à plat', fmtDist(m.d)],
-      ['Azimut', `${Math.round(m.b) % 360}° ${CARD[Math.round(m.b / 22.5) % 16]}`]
+      ['Cap', `${Math.round(m.b) % 360}° ${CARD[Math.round(m.b / 22.5) % 16]}`]
     ],
     notes = [];
   if (m.dz === undefined) return { rows, notes };

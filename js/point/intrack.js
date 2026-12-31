@@ -47,7 +47,7 @@ export function trackSlot(r) {
             `du point ${i} du suivi`
           )}`
         : `<button class="btn sec wide" type="button" data-track="1">${ico('add')}Ajouter au suivi${
-            n ? ` · ${esc(n)}` : ' des points'
+            n ? ` · ${esc(n)}` : ''
           }</button>`) +
       (ti && !i ? `<p class="flush">${esc(ti)}</p>` : '') +
       (n || i

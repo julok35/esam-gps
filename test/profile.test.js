@@ -1,7 +1,7 @@
 // Tests du relief du suivi (js/map/profile.js) : `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { samplePath, pointAlts, climbs, slope, profileSvg } from '../js/map/profile.js';
+import { samplePath, pointAlts, climbs, slope, profileSvg, profileWidth } from '../js/map/profile.js';
 
 const pts = [
   { lat: 45.1007, lon: 5.902133 },
@@ -52,4 +52,19 @@ test('profil SVG : points numérotés, null sans altitudes', () => {
     ),
     null
   );
+});
+test('profil SVG : dessiné à la largeur offerte, pour des textes à leur taille sur un téléphone', () => {
+  const s = samplePath(pts, 20),
+    zs = s.map((q) => 1280 + q.d * 0.18),
+    fmt = (d) => `${Math.round(d)} m`;
+  assert.equal(profileWidth(342), 342);
+  assert.equal(profileWidth(1200), 600); // écran large : le dessin grandit, ses textes aussi
+  assert.equal(profileWidth(0), 600); // tuile repliée, largeur inconnue
+  assert.equal(profileWidth(120), 280);
+  const p = profileSvg(s, zs, fmt, null, 342);
+  assert.match(p.svg, /viewBox="0 0 342 200"/);
+  assert.equal(p.w, 342);
+  // le dernier point reste dans le dessin, et la lecture au doigt se cale sur la largeur dessinée
+  assert.ok(p.x(p.dmax) <= 342 && p.x(0) >= 0);
+  assert.equal(profileSvg(s, zs, fmt).w, 600);
 });

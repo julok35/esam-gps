@@ -1,7 +1,7 @@
 /* Point d'entrée de l'appli : texte saisi ou collé, lecture affichée (render : ce qui est montré et ouvert selon la
    confiance), point repris du suivi ou d'un repère, événements, démarrage. Il relie les écrans entre eux ; ce qui
    n'appartient qu'à un écran va dans le module de cet écran (dessin de la tuile du point : js/point/point.js). */
-import { $, f6, copy, state, VERSION, initTiles, openTile, say } from './core/util.js';
+import { $, f6, copy, state, VERSION, initTiles, openTile, say, reveal } from './core/util.js';
 import { checkPoint, ddText } from './core/go.js';
 import { parse } from './core/parser.js';
 import { initMap, updateMap, startGeo } from './map/map.js';
@@ -97,6 +97,8 @@ function render() {
     lo = f6(c.lon);
   drawPoint({ r, c, all, chosen, ok, chk, sh: shown(), zone: r.ocr ? readZone() : null, from: fromText() });
   if (!ok) {
+    // tuile repliée : l'alerte ne se verrait pas
+    openTile('resCard');
     hideSend();
     showPlace();
     updateMap(!keepMap);
@@ -222,6 +224,12 @@ function settle() {
   typing = false;
   if (lastParse && !lastParse.ok && !lastParse.empty) render();
 }
+// Point douteux d'un texte collé ou déposé : son alerte et ses deux boutons viennent à l'écran. Jamais pendant la
+// frappe, ni quand le champ est quitté (l'écran glisserait sous le doigt qui touche un bouton). Une lecture de photo
+// le fait déjà (js/photo/auto.js)
+function showDoubt() {
+  if ($('resCard').dataset.state === 'check') reveal($('resCard'));
+}
 // Le point affiché entre dans l'historique dès qu'on s'en sert : jamais un point douteux, qui en ressortirait
 // comme un texte saisi, sans son doute
 function useCurrent() {
@@ -252,7 +260,9 @@ initGoBlock();
 // frappe : courte pause avant un état d'erreur ; texte collé ou déposé : résultat tout de suite
 src.addEventListener('input', (e) => {
   retryLookup();
-  typed(!/^insertFrom(Paste|Drop)/.test(e.inputType || ''));
+  const keyed = !/^insertFrom(Paste|Drop)/.test(e.inputType || '');
+  typed(keyed);
+  if (!keyed) showDoubt();
 });
 // champ quitté : la saisie est posée, le point affiché entre dans l'historique
 src.addEventListener('change', () => {
@@ -357,9 +367,15 @@ document.addEventListener('click', (e) => {
       clearZone();
       typed();
       openTile('resCard');
-      $('resCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reveal($('resCard'));
     }
   }
+});
+
+// Écran Suivi vide : « Ajouter le point » fait ce que fait « Ajouter au suivi » sous le point affiché
+$('trackAdd').addEventListener('click', () => {
+  const b = out.querySelector('[data-track]');
+  if (b) b.click();
 });
 
 // Type choisi sous le point affiché

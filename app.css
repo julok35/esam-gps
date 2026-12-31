@@ -40,6 +40,8 @@
   --r-s: 6px;
   --r-m: 8px;
   --r-l: 12px;
+  /* tuile : rayon de ses commandes (--r-m) plus sa marge intérieure (12 px), les angles restent parallèles */
+  --r-xl: 20px;
   --r-pill: 999px;
   --b-fin: 1.5px;
   --b-ctl: 2px;
@@ -48,6 +50,14 @@
   --hit: 48px;
   --ring: 0 0 0 2px var(--noir), 0 0 0 5px var(--jaune), 0 0 0 7px var(--noir);
   --ring-in: inset 0 0 0 2px var(--noir), inset 0 0 0 5px var(--jaune), inset 0 0 0 7px var(--noir);
+  /* couleurs fixes, les mêmes en clair et en sombre : papier et encre des surfaces « noir sur blanc » (saisie drone,
+     relecture, bulles et repères de la carte) et du texte posé sur une couleur vive ; bleu du téléphone et du suivi,
+     violet des repères et de la mesure, orange de ce qui masque la vue du drone */
+  --papier: #ffffff;
+  --encre: #000000;
+  --gps: #1e6fd9;
+  --repere: #6b2a86;
+  --obstacle: #ff8a00;
   --f-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
   --f-body: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
   --f-label: 'Roboto Condensed', 'Arial Narrow', 'Segoe UI', sans-serif;
@@ -80,6 +90,15 @@
 }
 [hidden] {
   display: none !important;
+}
+/* texte sélectionné et curseur de saisie : aux couleurs de l'appli, lisibles en clair comme en sombre */
+::selection {
+  background: var(--jaune);
+  color: var(--noir);
+}
+textarea,
+input {
+  caret-color: var(--fg);
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -190,7 +209,7 @@ body {
 .block {
   background: var(--surface);
   border: var(--b-fin) solid var(--line);
-  border-radius: var(--r-l);
+  border-radius: var(--r-xl);
   padding: 12px;
   min-width: 0;
 }
@@ -434,11 +453,7 @@ label.btn:has(:focus-visible) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
-.btn.wa {
-  background: #25d366;
-  border-color: #0e6b35;
-  color: #08301a;
-}
+
 .btn.big {
   min-height: 58px;
   font-size: var(--fs-md);
@@ -656,15 +671,15 @@ label.btn:has(:focus-visible) {
 }
 #resCard[data-state='check'] > summary {
   background: var(--pale);
-  border-radius: 10px 10px 0 0;
+  border-radius: calc(var(--r-xl) - 2px) calc(var(--r-xl) - 2px) 0 0;
 }
 #resCard[data-state='check'] > summary .ic {
   background: var(--rouge);
-  color: #ffffff;
+  color: var(--papier);
 }
 #resCard[data-state='verified'] > summary {
   background: var(--ok-bg);
-  border-radius: 10px 10px 0 0;
+  border-radius: calc(var(--r-xl) - 2px) calc(var(--r-xl) - 2px) 0 0;
 }
 #resCard[data-state='verified'] > summary .ic {
   background: var(--ok);
@@ -693,7 +708,7 @@ label.btn:has(:focus-visible) {
 }
 .pill.check {
   background: var(--rouge-fonce);
-  color: #ffffff;
+  color: var(--papier);
 }
 .pill.none,
 .pill.fmt {
@@ -983,7 +998,9 @@ label.btn:has(:focus-visible) {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* grand écran : une consigne ne dépasse pas 70 caractères par ligne environ */
 .hint {
+  max-width: 58ch;
   font-size: var(--fs-md);
   color: var(--muted);
   margin: 8px 0 0;
@@ -1009,7 +1026,7 @@ label.btn:has(:focus-visible) {
   width: 28px;
   height: 28px;
   background: var(--jaune);
-  border: var(--b-fort) solid #111;
+  border: var(--b-fort) solid var(--noir);
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -1017,11 +1034,11 @@ label.btn:has(:focus-visible) {
 .pin-me {
   width: 18px;
   height: 18px;
-  background: #1e6fd9;
-  border: var(--b-fort) solid #fff;
+  background: var(--gps);
+  border: var(--b-fort) solid var(--papier);
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px #1e6fd9,
+    0 0 0 2px var(--gps),
     0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
@@ -1057,7 +1074,7 @@ label.btn:has(:focus-visible) {
   color: var(--noir);
 }
 .qrimg {
-  background: #ffffff;
+  background: var(--papier);
   padding: 14px;
   border-radius: var(--r-m);
   border: var(--b-fin) solid var(--line);
@@ -1137,7 +1154,8 @@ label.btn:has(:focus-visible) {
   border: var(--b-ctl) solid var(--ctl);
   overflow-wrap: anywhere;
 }
-.links a.wide {
+/* nombre impair (« Autre appli GPS » retiré hors de France) : le dernier prend la rangée */
+.links a:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 .links a::after {
@@ -1230,19 +1248,27 @@ footer {
    noir sur blanc quel que soit le thème, chiffres aussi grands que la largeur le permet. La tuile déborde des marges
    de son écran (.scr), qui coupe ce qui dépasse sur le côté. */
 #pilotCard {
-  --surface: #ffffff;
-  --fg: #000000;
+  --surface: var(--papier);
+  --fg: var(--encre);
   --muted: #333333;
-  --line: #000000;
+  --line: var(--encre);
   --ok: #0b5a26;
   --ok-bg: #d7f0df;
   margin-inline: calc(50% - 50vw);
   margin-inline: calc(50% - 50cqi);
+  /* collée au bandeau, dont le filet noir lui sert de bord haut */
+  margin-top: -12px;
   border-radius: 0;
-  border-width: 3px 0;
-  background: #ffffff;
-  color: #000000;
+  border-width: 0 0 3px;
+  background: var(--papier);
+  color: var(--encre);
   color-scheme: light;
+}
+#pilotCard > summary {
+  width: 100%;
+  max-width: 1000px;
+  margin-inline: auto;
+  padding-inline: 10px;
 }
 #pilotCard > summary .ic {
   background: var(--jaune);
@@ -1285,9 +1311,9 @@ footer {
   min-width: 0;
   padding: 0.02em 0.14em;
   border-radius: 10px;
-  border: 3px solid #000000;
-  background: #ffffff;
-  color: #000000;
+  border: 3px solid var(--encre);
+  background: var(--papier);
+  color: var(--encre);
   cursor: pointer;
   font: 700 clamp(2rem, min(14vw, 8vh), 7rem)/1.1 var(--f-body);
   font-size: clamp(2rem, min(15cqi, 8vh), 7rem);
@@ -1345,8 +1371,8 @@ footer {
 .pl .asl {
   padding: 0 0.3em;
   border-radius: var(--r-s);
-  background: #000000;
-  color: #ffffff;
+  background: var(--encre);
+  color: var(--papier);
   letter-spacing: 0.08em;
 }
 .cp {
@@ -1368,7 +1394,7 @@ canvas.zone {
   object-fit: contain;
   border: var(--b-ctl) solid var(--noir);
   border-radius: var(--r-m);
-  background: #fff;
+  background: var(--papier);
 }
 .zoneview {
   display: grid;
@@ -1614,7 +1640,7 @@ main:has(#holdZone) #zoneCv {
 .tile > summary:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--ring-in);
-  border-radius: var(--r-l);
+  border-radius: var(--r-xl);
 }
 .ic {
   flex: none;
@@ -1739,7 +1765,7 @@ main:has(#holdZone) #zoneCv {
 }
 .st-warn .st-ic {
   background: var(--rouge-fonce);
-  color: #fff;
+  color: var(--papier);
 }
 .st-fail .st-ic {
   background: var(--noir);
@@ -1977,7 +2003,11 @@ main:has(#holdZone) #zoneCv {
   object-fit: contain;
   border: 2px solid var(--noir);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--papier);
+}
+/* dans la tuile du point, bordée de rouge quand il est douteux : le fond pâle suffit, pas de second cadre */
+#resCard .hold {
+  border: 0;
 }
 /* vérifié à la main : rappel discret de l'alerte d'origine, retour possible à l'état douteux */
 .vfy {
@@ -2026,7 +2056,7 @@ main:has(#holdZone) #zoneCv {
 .flash-bad[data-flash]::after {
   border-color: var(--rouge);
   background: var(--rouge);
-  color: #ffffff;
+  color: var(--papier);
 }
 .big1[data-flash]::after {
   top: auto;
@@ -2095,15 +2125,21 @@ main:has(#holdZone) #zoneCv {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 8px;
 }
+.tlist:empty {
+  display: none;
+}
+/* un point de la liste : séparé du suivant par un filet, la tuile est la seule boîte */
 .tp {
   display: grid;
   gap: 6px;
-  padding: 8px 10px;
-  border: var(--b-fin) solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--field);
+  padding: 10px 0;
+}
+.tp:first-child {
+  padding-top: 0;
+}
+.tp + .tp {
+  border-top: var(--b-fin) solid var(--line);
 }
 .tp-h {
   display: grid;
@@ -2115,8 +2151,8 @@ main:has(#holdZone) #zoneCv {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #1e6fd9;
-  color: #fff;
+  background: var(--gps);
+  color: var(--papier);
   display: grid;
   place-items: center;
   font: 700 var(--fs-sm)/1 var(--f-label);
@@ -2147,9 +2183,10 @@ main:has(#holdZone) #zoneCv {
   cursor: pointer;
   font-size: var(--fs-xl);
 }
+/* la date entière se lit dans son champ : elle prend plus de place que l'étiquette */
 .tp-e {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 6px;
 }
 .tp-e input {
@@ -2170,12 +2207,15 @@ main:has(#holdZone) #zoneCv {
 .tstats {
   margin-top: 0;
 }
+.tstats small {
+  white-space: normal;
+}
 .pin-n.cur {
   background: var(--jaune);
   color: var(--noir);
   border-color: var(--noir);
   box-shadow:
-    0 0 0 3px #1e6fd9,
+    0 0 0 3px var(--gps),
     0 2px 8px rgba(0, 0, 0, 0.5);
   transform: scale(1.3);
 }
@@ -2183,14 +2223,14 @@ main:has(#holdZone) #zoneCv {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #1e6fd9;
-  color: #fff;
-  border: var(--b-ctl) solid #fff;
+  background: var(--gps);
+  color: var(--papier);
+  border: var(--b-ctl) solid var(--papier);
   display: grid;
   place-items: center;
   font: 700 var(--fs-sm)/1 var(--f-label);
   box-shadow:
-    0 0 0 1.5px #1e6fd9,
+    0 0 0 1.5px var(--gps),
     0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .pin-n.multi {
@@ -2388,7 +2428,7 @@ main:has(#holdZone) #zoneCv {
   color: #c2410c;
 }
 .zt.down {
-  color: #1e6fd9;
+  color: var(--gps);
 }
 .zt.flat {
   color: var(--muted);
@@ -2446,13 +2486,13 @@ main:has(#holdZone) #zoneCv {
   stroke-linejoin: round;
 }
 .pf-p {
-  fill: #1e6fd9;
-  stroke: #fff;
+  fill: var(--gps);
+  stroke: var(--papier);
   stroke-width: 2;
 }
 .pf-n {
-  fill: #fff;
-  font: 700 12px var(--f-label);
+  fill: var(--papier);
+  font: 700 13px var(--f-label);
   pointer-events: none;
 }
 .pf-z {
@@ -2500,7 +2540,7 @@ main:has(#holdZone) #zoneCv {
   background: var(--soft);
 }
 .go-alt {
-  justify-self: end;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2515,7 +2555,6 @@ main:has(#holdZone) #zoneCv {
 .go-msg {
   background: var(--ok-bg);
   color: var(--ok);
-  border: var(--b-fin) solid var(--ok);
   border-radius: var(--r-m);
   padding: 10px 12px;
   font-weight: 700;
@@ -2592,10 +2631,10 @@ main:has(#holdZone) #zoneCv {
 .tp-name .lbl {
   margin: 0;
 }
+/* repli dans une tuile : un filet au-dessus, pas de cadre (la tuile est la seule boîte) */
 .tp-more,
 .eqhelp {
-  border: var(--b-ctl) solid var(--ctl);
-  border-radius: var(--r-m);
+  border-top: var(--b-fin) solid var(--line);
 }
 .tp-more > summary,
 .eqhelp > summary {
@@ -2606,7 +2645,7 @@ main:has(#holdZone) #zoneCv {
   justify-content: space-between;
   gap: 8px;
   min-height: var(--hit);
-  padding: 8px 12px;
+  padding: 8px 0;
   font: 700 var(--fs-md)/1.2 var(--f-label);
   letter-spacing: var(--ls-btn);
   text-transform: uppercase;
@@ -2640,7 +2679,7 @@ main:has(#holdZone) #zoneCv {
 .tp-more-b {
   display: grid;
   gap: 8px;
-  padding: 0 10px 10px;
+  padding: 0 0 4px;
 }
 .eqhelp > summary {
   text-transform: none;
@@ -2649,7 +2688,7 @@ main:has(#holdZone) #zoneCv {
 }
 .eqhelp dl {
   margin: 0;
-  padding: 0 12px 12px;
+  padding: 0 0 4px;
   display: grid;
   grid-template-columns: 3.4rem minmax(0, 1fr);
   gap: 6px 8px;
@@ -2745,8 +2784,8 @@ small {
   padding: 0;
   border: 0;
   border-radius: 2px;
-  background: #ffffff;
-  color: #111111;
+  background: var(--papier);
+  color: var(--noir);
   font: 700 var(--fs-lg)/1 var(--f-label);
   cursor: pointer;
 }
@@ -2778,27 +2817,27 @@ small {
   width: 26px;
   height: 26px;
   border-radius: var(--r-s);
-  background: #6b2a86;
-  color: #ffffff;
-  border: var(--b-ctl) solid #ffffff;
+  background: var(--repere);
+  color: var(--papier);
+  border: var(--b-ctl) solid var(--papier);
   display: grid;
   place-items: center;
   font: 700 var(--fs-md)/1 var(--f-label);
   box-shadow:
-    0 0 0 1.5px #6b2a86,
+    0 0 0 1.5px var(--repere),
     0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .pin-l i {
   position: absolute;
   padding: 3px 6px;
   border-radius: var(--r-s);
-  background: #6b2a86;
-  color: #ffffff;
+  background: var(--repere);
+  color: var(--papier);
   font: 600 var(--fs-sm)/1.1 var(--f-label);
   white-space: nowrap;
 }
 .tp-n.mk {
-  background: #6b2a86;
+  background: var(--repere);
   border-radius: var(--r-s);
 }
 .mk-name,
@@ -2888,6 +2927,14 @@ small {
 .los-pick .lbl {
   margin: 0;
 }
+/* réglages puis bouton, l'un sous l'autre : le bouton prend la largeur de la tuile, comme les autres */
+#losPick {
+  display: grid;
+  gap: 10px;
+}
+#losPick .los-pick {
+  margin: 0;
+}
 .los-h {
   margin: 10px 0 0;
   padding: 10px 12px;
@@ -2911,9 +2958,9 @@ small {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #ff8a00;
-  color: #111111;
-  border: 2px solid #111111;
+  background: var(--obstacle);
+  color: var(--noir);
+  border: 2px solid var(--noir);
   font: 700 var(--fs-md)/1 var(--f-label);
 }
 .los-t {
@@ -2942,13 +2989,13 @@ small {
   stroke-dasharray: 4 8;
 }
 .cut-o {
-  fill: #ff8a00;
-  stroke: #111111;
+  fill: var(--obstacle);
+  stroke: var(--noir);
   stroke-width: 2;
 }
 .cut-d {
-  fill: #111111;
-  stroke: #ffffff;
+  fill: var(--noir);
+  stroke: var(--papier);
   stroke-width: 2;
 }
 #losClear {
@@ -2988,8 +3035,8 @@ small {
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--r-m);
-  background: #111111;
-  color: #ffffff;
+  background: var(--noir);
+  color: var(--papier);
   font-size: var(--fs-md);
   line-height: 1.3;
   text-align: center;
@@ -3019,13 +3066,13 @@ small {
   height: 16px;
   border-radius: 50%;
   background: var(--jaune);
-  border: 2px solid #111111;
+  border: 2px solid var(--noir);
 }
 #map .maplibregl-popup {
   z-index: 3;
 }
 #map .maplibregl-popup-content {
-  color: #111111;
+  color: var(--noir);
   font: 400 var(--fs-md)/1.4 var(--f-body);
 }
 /* repères de la carte : zone de prise de 48 px autour du dessin */
@@ -3127,8 +3174,10 @@ small {
   width: 28px;
   height: 28px;
 }
+/* WhatsApp : un bouton secondaire comme les autres (un seul bouton plein par groupe), reconnu à son pictogramme vert */
 .btn.wa .bi {
   stroke-width: 2.2;
+  color: var(--ok);
 }
 
 /* Barre des écrans, en bas, sous le pouce : un pictogramme et un mot par écran ; l'écran affiché est en jaune.
@@ -3209,11 +3258,11 @@ small {
 }
 .tab-b-warn {
   background: var(--rouge-fonce);
-  color: #ffffff;
+  color: var(--papier);
 }
 .tab-b-n {
-  background: #1e6fd9;
-  color: #ffffff;
+  background: var(--gps);
+  color: var(--papier);
 }
 @media (prefers-color-scheme: dark) {
   .tabs {
@@ -3261,6 +3310,11 @@ input[type='range'] {
 .scr-none .hint {
   justify-self: stretch;
 }
+/* un point douteux attend : le pictogramme prend le rouge de la tuile du point */
+.scr-none.warn .none-ic {
+  background: var(--rouge);
+  color: var(--papier);
+}
 .none-ic {
   width: 46px;
   height: 46px;
@@ -3275,26 +3329,28 @@ input[type='range'] {
   stroke-linejoin: round;
 }
 
-/* Aide : les écrans de l'appli (un bouton par écran), puis « quelle appli, où toucher » */
+/* Aide : les écrans de l'appli, une ligne par écran séparée par un filet (la tuile est la seule boîte), puis « quelle
+   appli, où toucher » */
 .scr-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 6px;
+}
+.scr-list li + li {
+  border-top: var(--b-fin) solid var(--line);
 }
 .scr-go {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: 34px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   width: 100%;
-  min-height: var(--hit);
-  padding: 8px 10px;
+  min-height: 60px;
+  padding: 8px 0;
   text-align: left;
-  border: var(--b-ctl) solid var(--ctl);
+  border: 0;
   border-radius: var(--r-m);
-  background: var(--surface);
+  background: none;
   color: var(--fg);
   font: 500 var(--fs-md)/1.35 var(--f-body);
   cursor: pointer;
@@ -3305,8 +3361,23 @@ input[type='range'] {
   letter-spacing: var(--ls-btn);
   text-transform: uppercase;
 }
+/* chevron : la ligne mène à un écran */
+.scr-go::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 0 4px;
+  border-right: 2.5px solid var(--fg);
+  border-bottom: 2.5px solid var(--fg);
+  transform: rotate(-45deg);
+}
 .scr-go:active {
   background: var(--soft);
+}
+.how,
+.how-steps,
+.sit-rules {
+  max-width: 58ch;
 }
 .how {
   margin: 0;
@@ -3397,7 +3468,7 @@ body.map-full {
 /* Types de points (js/core/kinds.js) : couleur et pictogramme, les mêmes dans les listes, sur la carte et dans l'aide. Blanc sur
    ces fonds : 4,5:1 au moins. Le numéro (ou la lettre du repère) est une petite pastille dans le coin. */
 .k {
-  --k: #1e6fd9;
+  --k: var(--gps);
 }
 .k-garmin {
   --k: #176a33;
@@ -3424,19 +3495,19 @@ body.map-full {
   width: 30px;
   height: 30px;
   background: var(--k);
-  color: #ffffff;
+  color: var(--papier);
 }
 .pin-n.k,
 .pin-l.k {
-  border-color: #ffffff;
+  border-color: var(--papier);
   box-shadow:
     0 0 0 1.5px var(--k),
     0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .pin-n.k.cur {
   background: var(--k);
-  color: #ffffff;
-  border-color: #ffffff;
+  color: var(--papier);
+  border-color: var(--papier);
   box-shadow:
     0 0 0 4px var(--jaune),
     0 0 0 6px var(--noir);
@@ -3454,9 +3525,9 @@ body.map-full {
   height: 18px;
   padding: 0 4px;
   border-radius: 9px;
-  border: 1.5px solid #111111;
-  background: #ffffff;
-  color: #111111;
+  border: 1.5px solid var(--noir);
+  background: var(--papier);
+  color: var(--noir);
   display: grid;
   place-items: center;
   font: 700 var(--fs-xs)/1 var(--f-label);
@@ -3493,9 +3564,9 @@ body.map-full {
   max-width: 150px;
   padding: 2px 5px;
   border-radius: var(--r-s);
-  border: 1px solid #111111;
-  background: #ffffff;
-  color: #111111;
+  border: 1px solid var(--noir);
+  background: var(--papier);
+  color: var(--noir);
   font: 500 var(--fs-xs)/1.15 var(--f-label);
   text-align: left;
   white-space: nowrap;
@@ -3536,7 +3607,7 @@ body.map-full {
 .pin-l.coming {
   box-shadow:
     0 0 0 4px var(--jaune),
-    0 0 0 6px #111111;
+    0 0 0 6px var(--noir);
 }
 /* téléphone à l'horizontale : la question et ses boutons sur une ligne, la carte garde sa hauteur */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -3582,8 +3653,8 @@ body.map-full {
 }
 .leaflet-popup .use-b,
 .m3d .use-b {
-  background: #ffffff;
-  color: #111111;
+  background: var(--papier);
+  color: var(--noir);
   border-color: #6b7380;
 }
 .pop-c {
@@ -3593,7 +3664,7 @@ body.map-full {
   padding: 0;
   border: 0;
   background: none;
-  color: #111111;
+  color: var(--noir);
   font: 700 var(--fs-md) var(--f-body);
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -3614,10 +3685,9 @@ body.map-full {
   top: -12px;
   z-index: 5;
   padding: 6px 10px;
-  border: var(--b-fin) solid var(--ctl);
   border-radius: var(--r-m);
   background: var(--pale);
-  font: 600 var(--fs-xs)/1.3 var(--f-label);
+  font: 600 var(--fs-sm)/1.3 var(--f-label);
   letter-spacing: 0.01em;
 }
 .seg2 {
@@ -3738,7 +3808,7 @@ body.map-full {
 }
 .sit-v.bad {
   border-color: var(--rouge);
-  background: #ffffff;
+  background: var(--papier);
   color: var(--rouge-fonce);
 }
 /* lettre N / S, E / O : teinte et forme à part, comme sur les molettes */
@@ -3748,7 +3818,8 @@ body.map-full {
   background: var(--glacier);
   color: var(--noir);
 }
-/* choix d'une mesure : la photo d'abord, en jaune ; galerie et saisie à côté */
+/* choix d'une mesure : trois boutons de même largeur, le dessin au-dessus du mot ; la photo d'abord, seule en jaune
+   pour la prochaine mesure à prendre */
 .sit-pt > .sit-pick,
 .sit-pt > .btn.wide {
   grid-column: 1 / -1;
@@ -3756,7 +3827,7 @@ body.map-full {
 .sit-pick,
 .sit-pt > .sit-pick {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .sit-pick .btn,
@@ -3888,7 +3959,7 @@ body.map-full {
 }
 .rl-sum:not(.done) .st-ic {
   background: var(--rouge-fonce);
-  color: #ffffff;
+  color: var(--papier);
 }
 .rl-sum.done .st-ic {
   background: var(--ok-bg);
@@ -3959,7 +4030,7 @@ body.map-full {
   max-height: 60px;
   object-fit: contain;
   border-radius: var(--r-s);
-  background: #000000;
+  background: var(--encre);
 }
 .rl.todo .rl-c canvas,
 .rl-c.one canvas {
@@ -3991,8 +4062,8 @@ body.map-full {
 .rl.todo .rl-v {
   padding: 6px 8px;
   border-radius: var(--r-s);
-  background: #ffffff;
-  color: #000000;
+  background: var(--papier);
+  color: var(--encre);
   font-size: clamp(1.8rem, 10vw, 3.2rem);
   text-align: center;
 }
@@ -4059,7 +4130,7 @@ body.map-full {
 }
 .rl-t.bad {
   border-color: var(--rouge);
-  background: #ffffff;
+  background: var(--papier);
   color: var(--rouge-fonce);
 }
 .pave.short button {
@@ -4094,8 +4165,8 @@ body.map-full {
   padding: 0 2px;
   border: var(--b-ctl) solid var(--noir);
   border-radius: var(--r-m);
-  background: #ffffff;
-  color: #000000;
+  background: var(--papier);
+  color: var(--encre);
   font: 700 2rem/1 var(--f-label);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -4119,10 +4190,10 @@ body.map-full {
 .sit-res,
 .sit-say {
   margin: 0;
-  border: var(--b-fort) solid #000000;
+  border: var(--b-fort) solid var(--encre);
   border-radius: var(--r-m);
-  background: #ffffff;
-  color: #000000;
+  background: var(--papier);
+  color: var(--encre);
   color-scheme: light;
 }
 .sit-read {
@@ -4151,7 +4222,7 @@ body.map-full {
   padding: 10px 8px;
 }
 .sit-big + .sit-big {
-  border-top: var(--b-ctl) solid #000000;
+  border-top: var(--b-ctl) solid var(--encre);
 }
 .sit-arrow {
   display: grid;
@@ -4210,7 +4281,7 @@ body.map-full {
 }
 /* rien n'est faux, il manque seulement une mesure : pas de rouge */
 .hold.todo {
-  border-color: var(--ctl);
+  border: 0;
   background: var(--soft);
 }
 .sit-rules {

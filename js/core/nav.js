@@ -2,7 +2,7 @@
    du doigt ou que l'on choisit par la barre de pictogrammes du bas. Le glissement est celui du navigateur
    (défilement horizontal à crans, voir .pager dans app.css) : ce module ne fait que tenir la barre à jour, mener
    à un écran sur demande et dire, sur chaque pictogramme, ce qui attend dans son écran. */
-import { $ } from './util.js';
+import { $, calm, openTile } from './util.js';
 
 // Écrans, dans l'ordre de la page ; chacun est la section #scr-<nom>, son onglet le bouton [data-nav="<nom>"]
 export const SCREENS = ['point', 'send', 'drone', 'situer', 'map', 'track', 'help'];
@@ -31,8 +31,34 @@ export function badges(s) {
   return out;
 }
 
+/**
+ * Ce que disent Envoyer et Drone quand ils n'ont rien à montrer. state : état du point. Un point douteux n'est pas un
+ * point absent : l'écran nomme ce qui bloque et son bouton y mène. Retour : { send, drone }, chacun { title, hint, go }.
+ */
+export function waiting(state) {
+  if (state === 'check') {
+    const hint = 'Sa lecture est douteuse : corrigez-la ou confirmez-la.';
+    return {
+      send: {
+        title: 'Point à vérifier avant l\u2019envoi',
+        hint: `${hint} Rien n\u2019est transmis avant.`,
+        go: 'Vérifier le point'
+      },
+      drone: {
+        title: 'Point à vérifier avant le drone',
+        hint: `${hint} Les valeurs à recopier s\u2019affichent ensuite.`,
+        go: 'Vérifier le point'
+      }
+    };
+  }
+  const hint = 'Lisez d\u2019abord des coordonnées : photo du GPS ou texte collé.';
+  return {
+    send: { title: 'Pas encore de point à envoyer', hint, go: 'Lire un point' },
+    drone: { title: 'Pas encore de point pour le drone', hint, go: 'Lire un point' }
+  };
+}
+
 let cur = 0;
-const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Onglet de l'écran affiché : marqué (aria-current), les autres non
 function mark(i) {
@@ -72,7 +98,27 @@ function sync() {
   put($('sendEmpty'), 'hidden', send);
   put($('droneEmpty'), 'hidden', drone);
   put($('trackEmpty'), 'hidden', !$('trackCard').hidden);
-  const b = badges({ state: $('resCard').dataset.state, send, drone, track });
+  // suivi vide, point sûr affiché et pas encore au suivi : l'écran propose de l'y ajouter, avant d'en lire un autre
+  const add = !!document.querySelector('#result [data-track]');
+  put($('trackAdd'), 'hidden', !add);
+  $('trackRead').classList.toggle('sec', add);
+  put(
+    $('trackNone'),
+    'textContent',
+    add
+      ? 'Le point affiché n\u2019y est pas encore.'
+      : 'Un point sûr lu sur une photo y entre de lui-même. Pour un texte collé, touchez « Ajouter au suivi » sous le point.'
+  );
+  const state = $('resCard').dataset.state,
+    w = waiting(state);
+  for (const k of ['send', 'drone']) {
+    const el = $(`${k}Empty`);
+    put(el.querySelector('.tt'), 'textContent', w[k].title);
+    put(el.querySelector('.hint'), 'textContent', w[k].hint);
+    put(el.querySelector('.none-go'), 'textContent', w[k].go);
+    el.classList.toggle('warn', state === 'check');
+  }
+  const b = badges({ state, send, drone, track });
   SCREENS.forEach((k) => {
     const el = $(`tb-${k}`),
       tab = document.querySelector(`#tabs .tab[data-nav="${k}"]`),
@@ -115,7 +161,13 @@ export function initNav() {
     const b = e.target.closest('[data-nav]');
     if (!b) return;
     const same = b.classList.contains('tab') && b.dataset.nav === SCREENS[cur];
-    goScreen(b.dataset.nav, { top: same || !b.classList.contains('tab') });
+    // « Vérifier le point » : droit sur l'alerte, sous la tuile de lecture
+    const alert = b.closest('.scr-none.warn');
+    goScreen(b.dataset.nav, { top: !alert && (same || !b.classList.contains('tab')) });
+    if (alert) {
+      openTile('resCard');
+      $('resCard').scrollIntoView({ block: 'start' });
+    }
   });
   // tuiles qui paraissent ou disparaissent, état du point, points du suivi : pastilles et messages suivent
   const mo = new MutationObserver(sync);

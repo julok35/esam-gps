@@ -158,7 +158,7 @@ function tell() {
 function show() {
   const { m, s, zs, wait } = last,
     L = measureLines(m);
-  last.prof = zs ? profileSvg(s, zs, fmtDist, ['De', 'À']) : null;
+  last.prof = zs ? profileSvg(s, zs, fmtDist, ['De', 'À'], $('measOut').clientWidth || window.innerWidth - 50) : null;
   $('measOut').innerHTML =
     `<dl class="meas">${L.rows.map(([k, v]) => `<dt>${k}</dt><dd>${glue(v)}</dd>`).join('')}</dl>${
       last.prof ? last.prof.svg : ''
@@ -179,7 +179,7 @@ function touchProfile(e) {
   const svg = e.target.closest('svg.pf');
   if (!svg || !last || !last.prof) return;
   const r = svg.getBoundingClientRect(),
-    x = ((e.clientX - r.left) / r.width) * 600,
+    x = ((e.clientX - r.left) / r.width) * last.prof.w,
     far = (q) => Math.abs(last.prof.x(q.d) - x);
   probe(last.s.reduce((u, v) => (far(v) < far(u) ? v : u)));
 }

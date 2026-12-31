@@ -1,5 +1,5 @@
 /* Correction de la lecture à la main : chaque chiffre devient une molette, comme un cadenas à code. */
-import { $, f6 } from '../core/util.js';
+import { $, f6, reveal } from '../core/util.js';
 import { parse } from '../core/parser.js';
 import { distM } from '../core/geo.js';
 import { DIGITS, cell, initWheels } from '../core/wheels.js';
@@ -94,7 +94,7 @@ export function openFix(c) {
   }
   $('fixCard').hidden = false;
   $('fixCard').open = true;
-  $('fixCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  reveal($('fixCard'));
 }
 export function closeFix() {
   $('fixCard').hidden = true;

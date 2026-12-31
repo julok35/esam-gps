@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { SCREENS, screenAt, badges } from '../js/core/nav.js';
+import { SCREENS, screenAt, badges, waiting } from '../js/core/nav.js';
 import { KINDS } from '../js/core/kinds.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -16,6 +16,27 @@ test('écran affiché : le plus proche de la position de défilement, jamais hor
   assert.equal(screenAt(6 * 390 + 40, 390, 7), 6, 'rebond en bout de course');
   assert.equal(screenAt(-30, 390, 7), 0);
   assert.equal(screenAt(800, 0, 7), 0, 'page pas encore mesurée');
+});
+
+test('écran sans rien à montrer : un point douteux est nommé, il n’est pas dit absent', () => {
+  const none = waiting('empty'),
+    doubt = waiting('check');
+  for (const k of ['send', 'drone']) {
+    assert.match(none[k].title, /^Pas encore de point/);
+    assert.equal(none[k].go, 'Lire un point');
+    assert.match(doubt[k].title, /^Point à vérifier/);
+    assert.match(doubt[k].hint, /douteuse.*corrigez-la ou confirmez-la/, 'la cause, et comment en sortir');
+    assert.equal(doubt[k].go, 'Vérifier le point');
+  }
+  assert.match(doubt.send.hint, /Rien n’est transmis/);
+  assert.deepEqual(waiting('ok'), none, 'tout autre état : le texte du point absent');
+  // la page porte ce que le module remplit
+  for (const id of ['sendEmpty', 'droneEmpty']) {
+    const at = html.indexOf(`id="${id}"`),
+      part = html.slice(at, html.indexOf('</div>', at));
+    for (const cls of ['class="tt"', 'class="hint flush"', 'class="none-go"'])
+      assert.ok(part.includes(cls), `${id} : ${cls}`);
+  }
 });
 
 test('pastilles : rien sans point, point prêt, point à vérifier, points du suivi', () => {

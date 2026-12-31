@@ -2,7 +2,7 @@
    perspective) et les réglages sous la photo. Ce module garde la photo et le cadre ; à part : outils d'image sans état
    (image.js), gestes des doigts (gestures.js), image préparée et zone lue (prep.js), lecture (reader.js),
    enchaînement automatique des étapes (auto.js). */
-import { $, flash } from '../core/util.js';
+import { $, flash, reveal } from '../core/util.js';
 import {
   AUTO_GAIN,
   clamp,
@@ -449,7 +449,7 @@ export function openStage(m) {
   $('enhBox').hidden = true; // un réglage à la fois : un seul « Fermer » à l'écran
   setTab(m || 'frame'); // les coins de perspective se posent sur la photo non tournée
   applyView();
-  $('cropBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  reveal($('cropBox'));
 }
 export function getSel() {
   return { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
