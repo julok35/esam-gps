@@ -20,6 +20,7 @@
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path stroke-width="3.4" d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01"/></symbol>
   <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/><circle cx="8" cy="12" r="1.6"/><path d="M3 17l4-4 3 3 2-2 4 4"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
@@ -200,19 +201,19 @@
     <div class="block scr-none" id="sendEmpty">
       <svg class="none-ic" aria-hidden="true"><use href="#i-share"/></svg>
       <h2 class="tt">Pas encore de point à envoyer</h2>
-      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé. Un point douteux doit être corrigé ou confirmé avant tout envoi.</p>
-      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé.</p>
+      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg><span class="none-go">Lire un point</span></button>
     </div>
     <details class="block tile" id="shareCard" open hidden>
-      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg><h2 class="tt">Transmettre le point</h2><small class="ts" id="shareSum"></small></summary>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg><h2 class="tt">Envoyer le point</h2><small class="ts" id="shareSum"></small></summary>
       <div class="tile-b">
         <div class="grid2">
           <button class="btn pic" type="button" id="shareBtn"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Partager le point</button>
-          <button class="btn pic wa" type="button" id="waBtn"><svg class="bi" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp</button>
-          <button class="btn pic sec" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrBox"><svg class="bi" aria-hidden="true"><use href="#i-qr"/></svg>QR code du point</button>
+          <button class="btn pic sec wa" type="button" id="waBtn"><svg class="bi" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp</button>
+          <button class="btn pic sec" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrBox"><svg class="bi" aria-hidden="true"><use href="#i-qr"/></svg>QR code</button>
           <button class="btn pic sec" type="button" id="copyMsg"><svg class="bi" aria-hidden="true"><use href="#i-copy"/></svg>Copier le message</button>
         </div>
-        <button class="btn sec wide gpx-btn" type="button" id="gpxBtn"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX du point</button>
+        <button class="btn sec wide gpx-btn" type="button" id="gpxBtn"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX</button>
         <p class="sent" id="shareDone" role="status" hidden></p>
       <div class="qr" id="qrBox" hidden>
         <div class="seg3" role="group" aria-label="Contenu du QR code">
@@ -234,8 +235,8 @@
         <p class="hint flush">Touchez un format pour le copier.</p>
         <div class="eq" id="eq"></div>
         <div class="grid2">
-          <button class="btn" type="button" id="eqShare">Partager les formats</button>
-          <button class="btn sec" type="button" id="eqCopy">Copier les formats</button>
+          <button class="btn" type="button" id="eqShare">Partager tout</button>
+          <button class="btn sec" type="button" id="eqCopy">Copier tout</button>
         </div>
         <details class="eqhelp">
           <summary>Que veulent dire DD, DMM, DMS, UTM ?</summary>
@@ -253,13 +254,13 @@
     <div class="block scr-none" id="droneEmpty">
       <svg class="none-ic" aria-hidden="true"><use href="#i-drone"/></svg>
       <h2 class="tt">Pas encore de point pour le drone</h2>
-      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé. Les valeurs à recopier dans DJI Pilot 2 s'affichent ici dès que le point est sûr.</p>
-      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+      <p class="hint flush">Lisez d'abord des coordonnées : photo du GPS ou texte collé.</p>
+      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg><span class="none-go">Lire un point</span></button>
     </div>
     <details class="block tile" id="pilotCard" open hidden>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M7.5 7.5l2.5 2.5M16.5 7.5L14 10M7.5 16.5l2.5-2.5M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg><h2 class="tt">Saisie drone DJI Pilot 2</h2></summary>
       <div class="tile-b">
-        <p class="hint flush pilot-how">Dans Pilot 2, <b>Modifier les repères</b> : recopiez les champs dans cet ordre, longitude, latitude, puis altitude. Un toucher copie une valeur.</p>
+        <p class="hint flush pilot-how">Dans Pilot 2, <b>Modifier les repères</b> : recopiez dans cet ordre. Un toucher copie une valeur.</p>
         <div class="pilot" id="pilot"></div>
       </div>
     </details>
@@ -270,7 +271,8 @@
       <summary><svg class="ic" aria-hidden="true"><use href="#i-situer"/></svg><h2 class="tt">Mesures</h2></summary>
       <div class="tile-b">
         <div class="sit-list" id="sitList">
-          <div class="seg3 seg2" role="group" aria-label="Valeurs lues sur la vidéo">
+          <span class="lbl" id="sitHowL">Valeurs lues sur la vidéo</span>
+          <div class="seg3 seg2" role="group" aria-labelledby="sitHowL">
             <button type="button" data-sit="how" data-v="coord">Coordonnées</button>
             <button type="button" data-sit="how" data-v="polar">Distance et cap</button>
           </div>
@@ -397,8 +399,8 @@
     <details class="block tile" id="losCard" open>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drone"/></svg><h2 class="tt">Vue directe du drone</h2><small class="ts" id="losSum"></small></summary>
       <div class="tile-b">
-        <p class="hint flush">Vérifie que le relief ne coupe pas la liaison radio entre votre décollage et la zone de recherche. Sous la carte : « Outils », « Décollage drone », puis touchez l'endroit du décollage.</p>
-        <p class="hint flush" id="losNone">Il faut le point de l'animal et un décollage : votre position ou un endroit touché sur la carte.</p>
+        <p class="hint flush">Le relief coupe-t-il la liaison radio entre le décollage et la zone de recherche ?</p>
+        <p class="hint flush" id="losNone">Il faut le point de l'animal et un décollage : votre position, ou « Outils », « Décollage drone » sous la carte.</p>
         <div id="losPick" hidden>
           <div class="los-pick">
             <label class="lbl" for="losA">Décollage</label><select id="losA"></select>
@@ -415,7 +417,7 @@
     <details class="block tile" id="measCard" open>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18L15 6z"/><path d="M3 19l12-13"/></svg><h2 class="tt">Repères et mesures</h2></summary>
       <div class="tile-b">
-        <p class="hint flush">Pour poser un repère (piste, parking, point d'écoute...) : « Outils » sous la carte, « Poser un repère », puis touchez l'endroit. « Déplacer » le change de place, après confirmation.</p>
+        <p class="hint flush">Poser un repère (piste, parking, point d'écoute) : « Outils » sous la carte, « Poser un repère ».</p>
         <ul class="tlist" id="markList" aria-label="Repères posés"></ul>
         <p class="hint flush" id="measNone">Il faut deux points pour mesurer : le point affiché, votre position, un repère ou un point du suivi.</p>
         <div class="meas-pick" id="measPick" hidden>
@@ -437,9 +439,10 @@
     <div class="block scr-none" id="trackEmpty">
       <svg class="none-ic" aria-hidden="true"><use href="#i-track"/></svg>
       <h2 class="tt">Aucun point au suivi</h2>
-      <p class="hint flush">Un point sûr lu sur une photo y entre de lui-même. Pour un texte collé, touchez « Ajouter au suivi » sous le point.</p>
-      <button class="btn wide" type="button" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
-      <label class="btn sec wide" for="trackFile">Importer un suivi (GPX ou lien)</label>
+      <p class="hint flush" id="trackNone">Un point sûr lu sur une photo y entre de lui-même. Pour un texte collé, touchez « Ajouter au suivi » sous le point.</p>
+      <button class="btn wide" type="button" id="trackAdd" hidden><svg class="bi" aria-hidden="true"><use href="#i-add"/></svg>Ajouter le point</button>
+      <button class="btn wide" type="button" id="trackRead" data-nav="point"><svg class="bi" aria-hidden="true"><use href="#i-pin"/></svg>Lire un point</button>
+      <label class="btn sec wide" for="trackFile"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Importer un suivi</label>
     </div>
     <details class="block tile" id="trackCard" open hidden>
       <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="8" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M6.8 16.2l3.8-6M13.8 9.4l3.6 2.9"/></svg><h2 class="tt">Suivi des points</h2><small class="ts" id="trackSum"></small></summary>
@@ -453,15 +456,15 @@
           <button class="btn pic" type="button" id="trackShare"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Partager le suivi</button>
           <button class="btn pic sec" type="button" id="trackCopy"><svg class="bi" aria-hidden="true"><use href="#i-copy"/></svg>Copier le suivi</button>
         </div>
-        <button class="btn sec wide gpx-btn" type="button" id="trackGpx"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX du suivi</button>
+        <button class="btn sec wide gpx-btn" type="button" id="trackGpx"><svg class="bi" aria-hidden="true"><use href="#i-file"/></svg>Fichier GPX</button>
         <p class="hint flush" id="trackMsg" role="status" hidden></p>
-        <p class="hint flush">Choisissez le type de chaque point ; corrigez sa date si le signalement est plus ancien. Les boutons dessous reprennent le point, sans nouvelle photo.</p>
+        <p class="hint flush">Pour chaque point : son type, et sa date si le signalement est plus ancien.</p>
         <ol class="tlist" id="trackList"></ol>
         <p class="hint flush" id="trackOne" hidden>Un seul point : ajoutez le signalement suivant pour mesurer le trajet.</p>
         <div class="dist tstats" id="trackStats"></div>
         <div class="tprof" id="trackProfile"></div>
         <details class="tp-more" id="trackMore">
-          <summary>Poursuivre plus tard ou sur un autre téléphone</summary>
+          <summary>Poursuivre sur un autre téléphone</summary>
           <div class="tp-more-b">
             <p class="hint flush">Le lien, ouvert dans GPS ESAM, y installe le suivi ; le GPX (fichier de trace) s'ouvre dans les applis de carte et les GPS.</p>
             <p class="hint flush name-msg" id="gpxName" hidden>Sans nom de l'animal (champ « Nom de l'animal » plus haut), le lien et le GPX partent sans.</p>
@@ -481,13 +484,13 @@
     <details class="block tile" id="helpNav" open>
       <summary><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><h2 class="tt">Les écrans de l'appli</h2></summary>
       <div class="tile-b">
-        <p class="hint flush">Touchez un pictogramme en bas de l'écran, ou faites glisser l'écran vers la gauche ou la droite.</p>
+        <p class="hint flush">Touchez un pictogramme en bas, ou faites glisser l'écran de côté.</p>
         <ul class="scr-list">
-        <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, corriger, AirOps, itinéraire.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli, autres formats.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Saisie du repère dans DJI Pilot 2.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="situer"><svg class="ic" aria-hidden="true"><use href="#i-situer"/></svg><span><b>Situer</b>À l'essai. Dire à la radio où est l'animal par rapport au secouriste sur corde, d'après deux visées au télémètre du drone : plus haut ou plus bas, à gauche ou à droite.</span></button></li>
-        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Carte, distance, cap et dénivelé jusqu'au point. Barre sous la carte : zoom, « Centrer », « 3D » (deux doigts pour tourner et incliner), « Outils », « Agrandir ». Dans « Outils » : poser un repère ; décollage du drone, pour vérifier que le relief ne masque pas la zone de recherche (en orange, ce qui bloque ; touchez la zone pour une coupe du terrain) ; étiquettes à côté des points (faute de place, il en manque : zoomez ou agrandissez la carte) ; fonds, dont le plan IGN avec relief, et relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout. Plus bas : distance, dénivelé, pente et passages raides entre deux points. En 3D, une ligne droite en l'air relie ces deux points, de la radiocommande au drone : verte tant que rien ne gêne, rouge après l'obstacle ; « Centrer » la montre de côté.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="point"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span><b>Point</b>Lire une photo du GPS ou un texte reçu, le corriger.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="send"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span><b>Envoyer</b>Partager le point, l'ouvrir dans une autre appli.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="drone"><svg class="ic" aria-hidden="true"><use href="#i-drone"/></svg><span><b>Drone</b>Recopier le point dans DJI Pilot 2.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="situer"><svg class="ic" aria-hidden="true"><use href="#i-situer"/></svg><span><b>Situer</b>À l'essai. Dire à la radio où est l'animal par rapport au secouriste sur corde.</span></button></li>
+        <li><button class="scr-go" type="button" data-nav="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span><b>Carte</b>Distance, cap et dénivelé jusqu'au point, vue directe du drone.</span></button></li>
         <li><button class="scr-go" type="button" data-nav="track"><svg class="ic" aria-hidden="true"><use href="#i-track"/></svg><span><b>Suivi</b>Signalements successifs d'un même animal.</span></button></li>
         </ul>
       </div>
@@ -500,13 +503,27 @@
           <dt>Google Maps</dt><dd>Écran <b>Envoyer</b>, « Google Maps » : le point sur la carte. Écran <b>Point</b>, « Itinéraire » : le trajet en voiture depuis votre position.</dd>
           <dt>Waze, OsmAnd, Organic Maps</dt><dd>Écran <b>Envoyer</b>, « Autre appli GPS » : le téléphone propose les applis installées.</dd>
           <dt>Cartes IGN</dt><dd>Écran <b>Envoyer</b>, « Appli Cartes IGN ».</dd>
-          <dt>Whympr, autre appli de carte, GPS</dt><dd>Écran <b>Envoyer</b>, « Fichier GPX du point ». Sur Android, le fichier est téléchargé : touchez « Ouvrir » dans le bandeau du navigateur, puis choisissez votre appli.</dd>
+          <dt>Whympr, autre appli de carte, GPS</dt><dd>Écran <b>Envoyer</b>, « Fichier GPX ». Sur Android, le fichier est téléchargé : touchez « Ouvrir » dans le bandeau du navigateur, puis choisissez votre appli.</dd>
           <dt>DJI Pilot 2</dt><dd>Écran <b>Drone</b> : recopiez longitude, latitude puis altitude dans « Modifier les repères ».</dd>
           <dt>AirOps</dt><dd>Écran <b>Point</b>, « AirOps » : les coordonnées sont copiées et la carte s'ouvre. Collez-les dans la recherche d'AirOps.</dd>
-          <dt>Un collègue</dt><dd>Écran <b>Envoyer</b> : « Partager le point », « WhatsApp », ou « QR code du point » qu'il lit avec son appareil photo.</dd>
+          <dt>Un collègue</dt><dd>Écran <b>Envoyer</b> : « Partager le point », « WhatsApp », ou « QR code » qu'il lit avec son appareil photo.</dd>
           <dt>Radio, carte papier, autre</dt><dd>Écran <b>Envoyer</b>, « Autres formats » : DD, DMM, DMS, UTM. Un toucher copie le format.</dd>
         </dl>
         <button class="btn sec wide" type="button" data-nav="send"><svg class="bi" aria-hidden="true"><use href="#i-share"/></svg>Aller à l'écran Envoyer</button>
+      </div>
+    </details>
+    <details class="block tile" id="helpMap">
+      <summary><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><h2 class="tt">Se servir de la carte</h2></summary>
+      <div class="tile-b">
+        <dl class="how">
+          <dt>Barre sous la carte</dt><dd>Zoom, « Centrer », « 3D » (deux doigts pour tourner et incliner), « Outils », « Agrandir ».</dd>
+          <dt>Poser un repère</dt><dd>« Outils », « Poser un repère », puis touchez l'endroit : piste, parking, point d'écoute. « Déplacer » le change de place, après confirmation.</dd>
+          <dt>Vue directe du drone</dt><dd>« Outils », « Décollage drone », puis touchez l'endroit du décollage : l'appli vérifie que le relief ne masque pas la zone de recherche. En orange, ce qui bloque ; touchez la zone pour une coupe du terrain.</dd>
+          <dt>Étiquettes</dt><dd>À côté des points. Faute de place, il en manque : zoomez ou agrandissez la carte.</dd>
+          <dt>Fonds et relief</dt><dd>Dans « Outils » : plan IGN avec relief, relief LiDAR du sol (sans les arbres) ou du sursol (arbres, bâtiments), pas encore publié partout.</dd>
+          <dt>Mesure entre deux points</dt><dd>Sous la carte : distance, dénivelé, pente et passages raides. En 3D, une ligne droite en l'air relie les deux points, de la radiocommande au drone : verte tant que rien ne gêne, rouge après l'obstacle ; « Centrer » la montre de côté.</dd>
+        </dl>
+        <button class="btn sec wide" type="button" data-nav="map"><svg class="bi" aria-hidden="true"><use href="#i-map"/></svg>Aller à l'écran Carte</button>
       </div>
     </details>
     <details class="block tile" id="helpInstall">
@@ -528,7 +545,7 @@
           <li>Écran <b>Suivi</b> : saisissez le nom de l'animal et corrigez la date d'un point si le signalement est plus ancien. L'appli calcule distance, cap, durée et vitesse entre les points.</li>
           <li>Choisissez le type de chaque point : son pictogramme s'affiche dans la liste et sur la carte. Le trajet ne relie que les positions de l'animal, pas celles des personnes.</li>
           <li>Pour resservir d'un point sans reprendre la photo : « Drone » (valeurs à saisir dans Pilot 2) ou « Envoyer » (partage, QR code, formats), sous le point dans la liste ou dans sa bulle sur la carte.</li>
-          <li>« Partager le suivi » envoie le message. « Fichier GPX du suivi » s'ouvre dans les applis de carte.</li>
+          <li>« Partager le suivi » envoie le message. « Fichier GPX » s'ouvre dans les applis de carte.</li>
           <li>Pour continuer sur un autre téléphone : « Partager le lien du suivi ». Ouvert dans GPS ESAM, le lien y installe le suivi.</li>
           <li>À l'ouverture de l'appli, un suivi déjà enregistré est proposé : le continuer ou repartir de zéro.</li>
         </ol>

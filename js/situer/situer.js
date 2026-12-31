@@ -65,11 +65,20 @@ const btn = (act, v, label, cls = '') =>
   `<button class="btn${cls}" type="button" data-sit="${act}" data-v="${v}">${label}</button>`;
 
 // ---------- Mesures ----------
-// Mesurer un point : la photo d'abord ; taper reste toujours possible
-const pick = (who) =>
-  `<div class="sit-pick" role="group" aria-label="Mesure ${DU[who]}"><button class="btn" type="button" data-sit="photo" data-v="${who}:cam">${ico(
+// Mesurer un point : la photo d'abord ; taper reste toujours possible. Trois boutons de même largeur, le dessin
+// au-dessus du mot ; main : c'est la prochaine mesure à prendre, « Photo » est le seul bouton plein de l'écran
+const pick = (who, main) =>
+  `<div class="sit-pick" role="group" aria-label="Mesure ${DU[who]}"><button class="btn pic${
+    main ? '' : ' sec'
+  }" type="button" data-sit="photo" data-v="${who}:cam">${ico(
     'cam'
-  )}Photo</button><button class="btn sec" type="button" data-sit="photo" data-v="${who}:gal">Galerie</button><button class="btn sec" type="button" data-sit="measure" data-v="${who}">Taper</button></div>`;
+  )}Photo</button><button class="btn pic sec" type="button" data-sit="photo" data-v="${who}:gal">${ico(
+    'photos'
+  )}Galerie</button><button class="btn pic sec" type="button" data-sit="measure" data-v="${who}">${ico(
+    'pad'
+  )}Taper</button></div>`;
+// Prochaine mesure à prendre : le secouriste, puis l'animal ; aucune quand les deux sont là
+const nextWho = () => (!st.fiche.sec ? 'sec' : !st.fiche.ani ? 'ani' : '');
 function pointRow(who) {
   const p = st.fiche[who],
     how = st.fiche.how,
@@ -78,7 +87,7 @@ function pointRow(who) {
           .map((l) => `<span>${esc(how === 'polar' && l.k !== 'Altitude' ? `${l.k} ${l.text}` : l.text)}</span>`)
           .join('')}<small>${p.photo ? 'photo de' : 'mesuré à'} ${hour(p.t)}</small>`
       : '<small>à mesurer</small>';
-  return `<div class="sit-pt${p ? '' : ' todo'}"><div><b>${WHO[who]}</b>${vals}</div>${pick(who)}</div>`;
+  return `<div class="sit-pt${p ? '' : ' todo'}"><div><b>${WHO[who]}</b>${vals}</div>${pick(who, who === nextWho())}</div>`;
 }
 // Cap utilisé pour la gauche et la droite, et d'où il vient
 function wallText() {
@@ -159,7 +168,8 @@ function holdHtml(a) {
   let title = 'Rien à annoncer pour l’instant',
     text = c.text,
     act;
-  if (c.id === 'missing') act = pick(w);
+  // mesure manquante : ses boutons sont juste au-dessus, dans « Mesures » ; ils ne sont pas répétés ici
+  if (c.id === 'missing') act = '';
   else if (c.id === 'near' || c.id === 'triangle') act = again(w) + see(c, 0, w, 'Corriger les valeurs');
   else if (c.id === 'eye') {
     const here = hasPhoto(w, st.fiche[w]);
@@ -179,7 +189,7 @@ function holdHtml(a) {
     // deux boutons de même poids : la réponse ne se devine pas
     act = btn('moved', '0', 'Non, il n’a pas bougé', ' sec') + btn('moved', '1', 'Oui, il a bougé', ' sec');
   } else if (c.id === 'moved') act = btn('measure', 'sec', 'Refaire les deux mesures');
-  else act = pick(w);
+  else act = pick(w, true);
   return `<section class="hold${c.id === 'missing' ? ' todo' : ''}" aria-labelledby="sitHoldT"><h3 class="hold-t" id="sitHoldT">${title}</h3><p class="flush">${esc(
     text
   )}</p>${act}</section>`;

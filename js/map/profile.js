@@ -69,12 +69,16 @@ function step(range) {
 export const PW = 600,
   PH = 200,
   PAD = { l: 60, r: 26, t: 22, b: 26 };
+// Largeur du dessin : celle de la place offerte, pour qu'une unité vaille un pixel et que les textes gardent leur
+// taille sur un téléphone ; 600 au plus (au-delà le dessin grandit avec l'écran), 280 au moins
+export const profileWidth = (px) => Math.min(PW, Math.max(280, Math.round(px) || PW));
 
 /**
  * Profil SVG : terrain (aire), points du suivi numérotés avec leur altitude ; x : distance, y : altitude.
- * names : nom des points, à défaut leur numéro. Retour : { svg, x(d), y(z) } ou null si pas assez d'altitudes.
+ * names : nom des points, à défaut leur numéro. width : largeur offerte en pixels (profileWidth), à défaut 600.
+ * Retour : { svg, x(d), y(z), dmax, w : largeur dessinée } ou null si pas assez d'altitudes.
  */
-export function profileSvg(samples, zs, fmtDist, names) {
+export function profileSvg(samples, zs, fmtDist, names, width) {
   const ok = samples.filter((s, i) => typeof zs[i] === 'number');
   if (ok.length < 2) return null;
   const zv = zs.filter((z) => typeof z === 'number');
@@ -89,7 +93,8 @@ export function profileSvg(samples, zs, fmtDist, names) {
   const y0 = Math.floor(zmin / st) * st;
   const y1 = Math.ceil(zmax / st) * st;
   const dmax = samples[samples.length - 1].d || 1;
-  const w = PW - PAD.l - PAD.r;
+  const W = profileWidth(width);
+  const w = W - PAD.l - PAD.r;
   const h = PH - PAD.t - PAD.b;
   const x = function (d) {
     return PAD.l + (d / dmax) * w;
@@ -103,7 +108,7 @@ export function profileSvg(samples, zs, fmtDist, names) {
   let s = '';
   // graduations d'altitude
   for (let z = y0; z <= y1 + 0.1; z += st)
-    s += `<line class="pf-g" x1="${PAD.l}" x2="${PW - PAD.r}" y1="${r1(y(z))}" y2="${r1(
+    s += `<line class="pf-g" x1="${PAD.l}" x2="${W - PAD.r}" y1="${r1(y(z))}" y2="${r1(
       y(z)
     )}"/><text class="pf-t" x="${PAD.l - 6}" y="${r1(y(z) + 4)}" text-anchor="end">${Math.round(z).toLocaleString(
       'fr-FR'
@@ -113,7 +118,7 @@ export function profileSvg(samples, zs, fmtDist, names) {
     PH - PAD.b
   }"/><polyline class="pf-l" points="${line}"/>`;
   // distances : début et fin
-  s += `<text class="pf-t" x="${PAD.l}" y="${PH - 6}">0</text><text class="pf-t" x="${PW - PAD.r}" y="${
+  s += `<text class="pf-t" x="${PAD.l}" y="${PH - 6}">0</text><text class="pf-t" x="${W - PAD.r}" y="${
     PH - 6
   }" text-anchor="end">${fmtDist(dmax)}</text>`;
   // points du suivi : pastille numérotée ; points trop proches réunis en une pastille « 2-3 » ;
@@ -134,7 +139,7 @@ export function profileSvg(samples, zs, fmtDist, names) {
       nm = (k) => (names ? names[k] : String(k + 1)),
       lab = n === 1 ? nm(g.ks[0]) : `${nm(g.ks[0])}-${nm(g.ks[n - 1])}`,
       w = Math.max(18, 8 + lab.length * 8),
-      px = r1(Math.min(Math.max(g.px, PAD.l + w / 2 - 9), PW - PAD.r + 9 - w / 2)),
+      px = r1(Math.min(Math.max(g.px, PAD.l + w / 2 - 9), W - PAD.r + 9 - w / 2)),
       py = r1(g.py),
       lo = Math.min.apply(null, g.zs),
       hi = Math.max.apply(null, g.zs),
@@ -145,7 +150,7 @@ export function profileSvg(samples, zs, fmtDist, names) {
     }" height="18" rx="9"/><text class="pf-n" x="${px}" y="${r1(py + 4)}" text-anchor="middle">${lab}</text>${
       show
         ? `<text class="pf-z" x="${px}" y="${r1(py - 14)}" text-anchor="${
-            px > PW - PAD.r - 30 ? 'end' : px < PAD.l + 30 ? 'start' : 'middle'
+            px > W - PAD.r - 30 ? 'end' : px < PAD.l + 30 ? 'start' : 'middle'
           }">${zt}</text>`
         : ''
     }`;
@@ -153,9 +158,10 @@ export function profileSvg(samples, zs, fmtDist, names) {
   });
   s += `<line class="pf-c" id="pfCur" x1="0" x2="0" y1="${PAD.t}" y2="${PH - PAD.b}" visibility="hidden"/>`;
   return {
-    svg: `<svg class="pf" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Profil du terrain">${s}</svg>`,
+    svg: `<svg class="pf" viewBox="0 0 ${W} ${PH}" role="img" aria-label="Profil du terrain">${s}</svg>`,
     x,
     y,
-    dmax
+    dmax,
+    w: W
   };
 }

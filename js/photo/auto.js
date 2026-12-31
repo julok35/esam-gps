@@ -1,7 +1,7 @@
 /* Photo affichée : enchaînement automatique après une photo (redressement, contraste et netteté, zone des coordonnées,
    lecture, confiance), étapes affichées avec leur résultat, reprises à la main. Une photo seule et une photo d'un lot
    passent par les mêmes fonctions : runShot (la lire), openShot (l'afficher telle que lue). */
-import { $, esc, openTile, ST_ICON as ICON } from '../core/util.js';
+import { $, esc, openTile, ST_ICON as ICON, reveal } from '../core/util.js';
 import * as ocr from './ocr.js';
 import * as image from './image.js';
 import * as prep from './prep.js';
@@ -145,7 +145,7 @@ function begin() {
 }
 function scrollTo(id) {
   openTile(id);
-  $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  reveal($(id));
 }
 
 /**
@@ -399,7 +399,7 @@ function openEnh() {
   $('cropBox').hidden = true;
   $('enhBox').hidden = false;
   previewEnh();
-  $('enhBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  reveal($('enhBox'));
 }
 function previewEnh() {
   if (!ocr.hasPhoto()) return;

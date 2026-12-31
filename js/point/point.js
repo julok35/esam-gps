@@ -1,7 +1,7 @@
 /* Tuile « Point de la victime », son dessin : état de la tuile, point absent (attente, lecture en cours, lien sans
    coordonnées), point sûr, point douteux à comparer avec sa source, puis autres cartes et autres formats. Ce qui est
    montré est décidé par js/app.js (render). */
-import { $, esc, f6, fmtWhen, ico } from '../core/util.js';
+import { $, esc, f6, fmtWhen } from '../core/util.js';
 import { ddText, geoUrl, ignUrl } from '../core/go.js';
 import { SRC } from '../photo/shot.js';
 import { srcLines, goStop, warnings, eqRows, undoable } from './point-calc.js';
@@ -195,15 +195,15 @@ export function drawOthers(c, chk) {
   // règle d'AirOps et d'Itinéraire : pas hors de France métropolitaine ni pour un point qui semble inversé.
   $('linksHint').textContent = `${
     chk.ok ? 'Waze, OsmAnd, Organic Maps : « Autre appli GPS ». ' : ''
-  }Whympr, autre appli de carte ou GPS : « Fichier GPX du point ».`;
+  }Whympr, autre appli de carte ou GPS : « Fichier GPX ».`;
   $('links').innerHTML =
-    `<a class="wide" target="_blank" rel="noopener" href="${ignUrl(c.lat, c.lon)}">Appli Cartes IGN</a>` +
+    `<a target="_blank" rel="noopener" href="${ignUrl(c.lat, c.lon)}">Appli Cartes IGN</a>` +
     `<a target="_blank" rel="noopener" href="https://cartes.gouv.fr/explorer-les-cartes/?c=${lo},${
       la
     }&z=16&permalink=yes">cartes.gouv.fr</a>` +
     `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${la},${
       lo
-    }">Google Maps</a>${chk.ok ? `<a class="wide" data-go="1" href="${geoUrl(c.lat, c.lon)}">${ico('nav')}Autre appli GPS</a>` : ''}`;
+    }">Google Maps</a>${chk.ok ? `<a data-go="1" href="${geoUrl(c.lat, c.lon)}">Autre appli GPS</a>` : ''}`;
 
   // autres formats : chaque ligne se copie d'un toucher, le tout se partage
   $('eq').innerHTML = eqRows(c)

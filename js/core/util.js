@@ -1,6 +1,6 @@
 /* Petits outils partagés : DOM, échappement, formats, copie. */
 // Version affichée dans le bandeau ; doit suivre le cache V de sw.js (vérifié par les tests)
-export const VERSION = '1.64';
+export const VERSION = '1.65';
 
 export const $ = function (id) {
   return document.getElementById(id);
@@ -183,6 +183,12 @@ export const ST_ICON = {
 // lecteurs d'écran (le libellé du bouton suffit)
 export function ico(name) {
   return `<svg class="bi" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+// Le téléphone demande moins de mouvement (réglage d'accessibilité) : rien ne glisse, tout se place d'un coup
+export const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Amène un élément en haut de son écran
+export function reveal(el) {
+  if (el) el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
 }
 // Ouvre la tuile qui contient un élément (avant d'y faire défiler l'écran)
 export function openTile(id) {

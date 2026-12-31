@@ -2,7 +2,7 @@
    des points, relief, partage, reprise d'un suivi enregistré ; les calculs (étapes, bilan, message, lien, GPX) sont dans
    track-calc.js. */
 import { distM, bearing } from '../core/geo.js';
-import { fmtDist, fmtWhen, f6, $, esc, copy, openTile } from '../core/util.js';
+import { fmtDist, fmtWhen, f6, $, esc, copy, openTile, reveal } from '../core/util.js';
 import { setTrack, fitTrack, probe } from '../map/map.js';
 import { shareText, shareFile, gpxSaid } from '../share/share.js';
 import { altitudes, fmtAlt, fmtDelta } from '../map/place.js';
@@ -183,7 +183,7 @@ function openTrack(scroll) {
   const d = $('trackCard');
   d.hidden = false;
   d.open = true;
-  if (scroll) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) reveal(d);
 }
 // valeur d'un champ datetime-local (heure locale, sans secondes)
 function localVal(t) {
@@ -261,7 +261,8 @@ function drawProfile() {
           R.samples,
           R.zs,
           fmtDist,
-          R.ids.map((i) => String(i + 1))
+          R.ids.map((i) => String(i + 1)),
+          box.clientWidth || window.innerWidth - 50
         )
       : null;
   if (prof) {
@@ -281,7 +282,7 @@ function readProfile(e) {
   const svg = e.target.closest && e.target.closest('svg.pf');
   if (!svg || !prof || !relief.zs) return;
   const r = svg.getBoundingClientRect();
-  const vx = ((e.clientX - r.left) / r.width) * 600;
+  const vx = ((e.clientX - r.left) / r.width) * prof.w;
   let best = -1;
   let bd = Infinity;
   relief.samples.forEach((q, i) => {
@@ -342,7 +343,7 @@ export function drawTrack() {
           p.t
         )}" aria-label="Date et heure du point ${i + 1}"><input type="text" data-tl="${i}" value="${esc(
           p.label || ''
-        )}" placeholder="Étiquette (ex. collier 8 h)" aria-label="Étiquette du point ${i + 1}"></div>${kindSelect(
+        )}" placeholder="Étiquette" aria-label="Étiquette du point ${i + 1}"></div>${kindSelect(
           p.kind,
           `data-tp="${i}"`,
           `du point ${i + 1}`
@@ -482,7 +483,7 @@ export function initTrack(onChange) {
   $('trackFit').addEventListener('click', () => {
     openTile('map');
     fitTrack();
-    $('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    reveal($('mapCard'));
   });
   $('trackClear').addEventListener('click', () => {
     if (

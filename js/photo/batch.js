@@ -1,7 +1,7 @@
 /* Lot de photos : la liste (ordre des dates de prise de vue, réordonnable au doigt, retrait) et une boucle de lecture.
    Chaque photo a sa fiche (shot.js) et passe par les fonctions d'une photo seule : readShot pour la lire, sendShot
    pour le suivi, auto.openShot pour l'afficher telle que lue. Ni affichage du point ni règle de suivi ici. */
-import { $, esc, f6, fmtWhen, openTile } from '../core/util.js';
+import { $, esc, f6, fmtWhen, openTile, reveal } from '../core/util.js';
 import * as image from './image.js';
 import * as prep from './prep.js';
 import * as reader from './reader.js';
@@ -45,7 +45,7 @@ function take(files) {
     if (one) runShot(shots[0]);
     else {
       openTile('batchList');
-      $('batchCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reveal($('batchCard'));
     }
   });
 }

@@ -31,7 +31,7 @@ test('mesure d’une pente régulière : les valeurs du cas Vanda', () => {
   assert.ok(m.step > 9 && m.step < 11, 'tronçons de 10 m');
   assert.deepEqual(m.steep, []);
   assert.deepEqual(walk(m), [25, 30]);
-  assert.equal(row(m, 'Azimut'), '178° S');
+  assert.equal(row(m, 'Cap'), '178° S');
   assert.equal(row(m, 'Pente moyenne'), '56 %, soit 29,4°');
 });
 
@@ -57,7 +57,7 @@ test('sans altitudes, ou trop espacées : rien d’inventé', () => {
   for (const zs of [null, [], even.map((z, i) => (i === 3 ? null : z))]) {
     const m = measure(S, zs);
     assert.equal(m.dz, undefined);
-    assert.equal(measureLines(m).rows.length, 2, 'distance et azimut seulement');
+    assert.equal(measureLines(m).rows.length, 2, 'distance et cap seulement');
   }
   const m = measure(S, even, true);
   assert.equal(m.steep, undefined);

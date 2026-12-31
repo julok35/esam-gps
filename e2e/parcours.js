@@ -1041,7 +1041,7 @@ await scene(
         pin: document.querySelector('.leaflet-marker-icon').getAttribute('aria-label')
       };
     });
-    assert.ok(sure.open, '« Transmettre le point » ouvert');
+    assert.ok(sure.open, '« Envoyer le point » ouvert');
     assert.equal(sure.first, 'shareCard', 'la transmission en tête de l’écran Envoyer');
     assert.ok(sure.seen, 'partage, WhatsApp, QR code, copie et GPX à l’écran sans défiler');
     assert.match(sure.pin, /Point de l’animal/);
@@ -1335,9 +1335,9 @@ await scene('carte en 3D, repère posé à la main (à plat et en 3D), mesure en
   assert.equal(await page.locator('.m3d').count(), 0, 'retour à plat');
   // de A à B, inversé, puis B retiré ; A gardé au rechargement
   await page.selectOption('#measB', 'mA');
-  const there = (await meas())['Azimut'];
+  const there = (await meas())['Cap'];
   await tap(page, '#measSwap');
-  assert.notEqual((await meas())['Azimut'], there, 'sens inversé');
+  assert.notEqual((await meas())['Cap'], there, 'sens inversé');
   await tap(page, '[data-mdel="B"]');
   assert.equal(await page.locator('#markList li').count(), 1);
   assert.equal(await page.locator('#map .pin-l').count(), 1);
@@ -1560,7 +1560,7 @@ await scene(
       'map',
       'track'
     ]);
-    assert.match(await page.$eval('#helpSend', (e) => e.textContent), /Whympr.*Fichier GPX du point/s);
+    assert.match(await page.$eval('#helpSend', (e) => e.textContent), /Whympr.*« Fichier GPX »/s);
     await shot(page, 'ecran-aide');
     await tap(page, '#helpNav .scr-go[data-nav="drone"]');
     await settled(page, 'drone');

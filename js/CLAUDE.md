@@ -29,7 +29,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : KINDS, cleanKind, kindName, kindFrom, isAnimal, kindPin, kindCls, kindSelect, useButtons.
   Tests : kinds.test.js.
 - `core/nav.js` : Écrans de l'appli : sept écrans côte à côte (Point, Envoyer, Drone, Situer, Carte, Suivi, Aide), que l'on fait glisser du doigt ou que l'on choisit…
-  Exporte : SCREENS, screenAt, badges, screen, goScreen, initNav.
+  Exporte : SCREENS, screenAt, badges, waiting, screen, goScreen, initNav.
   Tests : nav.test.js.
 - `core/parser.js` : Moteur de détection de coordonnées dans un texte bruité (lecture OCR, copier-coller, saisie).
   Exporte : normalize, parse.
@@ -38,7 +38,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : confidence, trusted, carryDoubt.
   Tests : trust.test.js.
 - `core/util.js` : Petits outils partagés : DOM, échappement, formats, copie.
-  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ST_ICON, ico, openTile.
+  Exporte : VERSION, $, esc, f6, fmtDist, CARD, state, fmtWhen, flash, say, copy, execCopy, clip, tilesFor, initTiles, ST_ICON, ico, calm, reveal, openTile.
   Tests : tiles.test.js, version.test.js.
 - `core/wheels.js` : Molettes : une valeur dont chaque chiffre se tourne, comme un cadenas à code.
   Exporte : DIGITS, cell, initWheels.
@@ -207,7 +207,7 @@ tests ; le chercher ici avant d'ouvrir des fichiers. Une fonction se lit sans li
   Exporte : fmtAlt, fmtDelta, altitudes, knownAlt, altitude, commune, kindOf, nearby, lieux, showPlace, updateRelief, reliefNow, placeText, initPlace.
   Tests : place.test.js.
 - `map/profile.js` : Relief du suivi (sans DOM, testé sous Node) : échantillons le long du parcours en ligne droite entre les points, dénivelés entre points, profil du…
-  Exporte : samplePath, pointAlts, climbs, slope, PW, PH, PAD, profileSvg.
+  Exporte : samplePath, pointAlts, climbs, slope, PW, PH, PAD, profileWidth, profileSvg.
   Tests : profile.test.js.
 
 ## track/ (écran Suivi)

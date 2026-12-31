@@ -8,7 +8,8 @@ const RADIUS = 2000,
 const memo = {};
 const done = {};
 const failed = {};
-let meAt = null;
+let meAt = null,
+  meFail = false; // altitude sous le téléphone demandée sans réponse : le dénivelé le dit, au lieu d'attendre
 let meAlt = null;
 
 function key(p) {
@@ -288,7 +289,7 @@ function paint(c) {
       wait
         ? 'Lieu du point : recherche…'
         : navigator.onLine
-          ? 'Commune, altitude et lieux proches : indisponibles pour l\u2019instant.'
+          ? 'Commune, altitude et lieux proches : service injoignable. Le point reste bon.'
           : 'Commune, altitude et lieux proches : réseau nécessaire.'
     }</p>`;
     paintPilot(undefined, wait);
@@ -352,25 +353,35 @@ export function showPlace() {
 // Dénivelé : altitude du terrain au point moins altitude du terrain sous le téléphone
 // (l'altitude GPS du téléphone dérive de plusieurs dizaines de mètres)
 export function updateRelief() {
-  const c = state.current,
-    me = state.me,
-    el = $('dZ'),
-    sub = $('dZme');
-  if (!el) return;
+  const me = state.me;
+  if (!$('dZ')) return;
   if (me && navigator.onLine && (!meAt || distM(meAt, me) > 25)) {
     const at = (meAt = { lat: me.lat, lon: me.lon });
     altitude(at).then(
       (z) => {
         if (at === meAt) {
           meAlt = z;
+          meFail = false;
           updateRelief();
         }
       },
       () => {
-        if (at === meAt) meAt = null;
+        if (at !== meAt) return;
+        meAt = null; // nouvel essai au prochain relevé GPS
+        meFail = true;
+        drawRelief();
       }
-    ); // nouvel essai au prochain relevé GPS
+    );
   }
+  drawRelief();
+}
+// « … » tant qu'une réponse est attendue ; service sans réponse : « - », et « pas reçu » dessous
+function drawRelief() {
+  const c = state.current,
+    me = state.me,
+    el = $('dZ'),
+    sub = $('dZme');
+  if (!el) return;
   sub.textContent = me && meAlt !== null ? `vous ${fmtAlt(meAlt)}` : '';
   const zc = c ? known('alt', c) : undefined;
   if (!c || !me) {
@@ -379,8 +390,10 @@ export function updateRelief() {
     return;
   }
   if (zc === undefined || meAlt === null) {
-    el.textContent = navigator.onLine ? '…' : '-';
+    const wait = navigator.onLine && (pending('alt', c) || (zc !== undefined && !meFail));
+    el.textContent = wait ? '…' : '-';
     el.title = '';
+    if (!wait && navigator.onLine && meAlt === null) sub.textContent = 'pas reçu';
     return;
   }
   el.textContent = fmtDelta(zc - meAlt);
